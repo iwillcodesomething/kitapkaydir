@@ -147,7 +147,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun WeeksCard(s: StatsState) {
-    val fmt = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("tr"))
+    val fmt = DateTimeFormatter.ofPattern("d.MM", Locale.forLanguageTag("tr"))
     SectionCard("Son 8 hafta") {
         Text(
             "Haftalık okuma günleri · hedefin ${s.weeklyGoal} gün",
