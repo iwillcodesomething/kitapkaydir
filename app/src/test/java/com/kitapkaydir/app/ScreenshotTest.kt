@@ -151,7 +151,7 @@ class ScreenshotTest {
 
     @Test
     fun kutuphanem() = shoot("05-kutuphanem", waitText = "Küçük Prens") {
-        LibraryScreen(vm, onOpenBook = {})
+        LibraryScreen(vm, onOpenBook = {}, onAddBook = {})
     }
 
     @Test
