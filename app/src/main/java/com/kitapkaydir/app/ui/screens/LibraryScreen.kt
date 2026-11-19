@@ -1,0 +1,174 @@
+package com.kitapkaydir.app.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalLibrary
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.LibraryStats
+import com.kitapkaydir.app.ui.components.BookTile
+import com.kitapkaydir.app.ui.components.EmptyState
+import java.text.Collator
+import java.util.Locale
+
+private val tabs = listOf(
+    ReadingStatus.READ to "Okuduklarım",
+    ReadingStatus.READING to "Okuyorum",
+    ReadingStatus.WANT to "Okuma listem",
+    ReadingStatus.UNSURE to "Sonra bakarım",
+    ReadingStatus.DROPPED to "Bıraktıklarım",
+)
+
+@Composable
+fun LibraryScreen(
+    vm: AppViewModel,
+    onOpenBook: (String) -> Unit,
+) {
+    val library by vm.library.collectAsStateWithLifecycle()
+    val stats by vm.stats.collectAsStateWithLifecycle()
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+
+    val trCollator = Collator.getInstance(Locale.forLanguageTag("tr-TR"))
+    val status = tabs[selected].first
+    val filtered = library
+        .filter { it.status == status }
+        .filter {
+            query.isBlank() ||
+                it.book.title.lowercase(Locale.forLanguageTag("tr")).contains(query.trim().lowercase(Locale.forLanguageTag("tr"))) ||
+                it.book.author.lowercase(Locale.forLanguageTag("tr")).contains(query.trim().lowercase(Locale.forLanguageTag("tr")))
+        }
+        .sortedWith { a, b -> trCollator.compare(a.book.title, b.book.title) }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 108.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(top = 24.dp)) {
+                Text("Kütüphanem", style = MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.height(14.dp))
+                IdentityCard(stats)
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                ScrollableTabRow(
+                    selectedTabIndex = selected,
+                    edgePadding = 0.dp,
+                    containerColor = MaterialTheme.colorScheme.background,
+                ) {
+                    tabs.forEachIndexed { i, (s, label) ->
+                        val count = library.count { it.status == s }
+                        Tab(
+                            selected = i == selected,
+                            onClick = { selected = i },
+                            text = { Text(if (count > 0) "$label ($count)" else label) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    placeholder = { Text("Kitap ya da yazar ara") },
+                    shape = MaterialTheme.shapes.medium,
+                )
+            }
+        }
+        if (filtered.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(
+                    icon = Icons.Filled.LocalLibrary,
+                    title = if (query.isBlank()) "Bu raf henüz boş" else "Sonuç bulunamadı",
+                    body = when {
+                        query.isNotBlank() -> "Farklı bir kelimeyle aramayı dene."
+                        status == ReadingStatus.READ -> "Keşfet'teki \"Okuduklarımı ekle\" ile geçmişte okuduğun kitapları hızlıca kaydedebilirsin."
+                        status == ReadingStatus.DROPPED -> "Bıraktığın kitaplar burada durur. Bir kitabı bırakmak başarısızlık değil, doğru kitabı aramaktır."
+                        else -> "Keşfet ekranında kaydırdıkça burası dolacak."
+                    },
+                )
+            }
+        } else {
+            items(filtered, key = { it.book.id }) { item ->
+                BookTile(
+                    book = item.book,
+                    caption = item.user?.rating?.let { "★".repeat(it) },
+                    modifier = Modifier.clickable { onOpenBook(item.book.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdentityCard(stats: LibraryStats) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text(
+                "Okur kimliğin",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                Stat(stats.readCount.toString(), "kitap okudun")
+                Stat(stats.readingDays.toString(), "okuma günü")
+                Stat(formatHours(stats.totalMinutes), "kitapla geçen")
+            }
+        }
+    }
+}
+
+private fun formatHours(minutes: Int): String =
+    if (minutes < 60) "$minutes dk" else "${minutes / 60} sa"
+
+@Composable
+private fun Stat(value: String, label: String) {
+    Column {
+        Text(value, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
+    }
+}

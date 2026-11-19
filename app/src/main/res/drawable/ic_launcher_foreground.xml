@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Özgün ikon: üst üste duran, sağa kayan iki kitap kartı. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- arka kart -->
+    <path
+        android:fillColor="#FFC8664A"
+        android:pathData="M36,34 L64,30 Q67,29.6 67.4,32.6 L72,68 Q72.4,71 69.4,71.4 L41.4,75.4 Q38.4,75.8 38,72.8 L33.4,37.2 Q33,34.4 36,34 Z" />
+    <!-- ön kart -->
+    <path
+        android:fillColor="#FFFBF6EE"
+        android:pathData="M44,36 L70,36 Q73,36 73,39 L73,75 Q73,78 70,78 L44,78 Q41,78 41,75 L41,39 Q41,36 44,36 Z" />
+    <!-- sırt şeridi -->
+    <path
+        android:fillColor="#FF1F4E5F"
+        android:pathData="M47,36 L50,36 L50,78 L47,78 Z" />
+    <!-- başlık çizgileri -->
+    <path
+        android:fillColor="#FF1F4E5F"
+        android:pathData="M54,46 L68,46 L68,49 L54,49 Z M54,52 L64,52 L64,54.5 L54,54.5 Z" />
+    <!-- onay işareti -->
+    <path
+        android:fillColor="#FF3C8D5A"
+        android:pathData="M55,66 L59,70 L67,61 L69,63 L59,74 L53,68 Z" />
+</vector>

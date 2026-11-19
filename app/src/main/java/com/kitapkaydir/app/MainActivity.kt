@@ -1,0 +1,177 @@
+package com.kitapkaydir.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.LocalLibrary
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.LocalLibrary
+import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.screens.BookDetailScreen
+import com.kitapkaydir.app.ui.screens.DiscoverScreen
+import com.kitapkaydir.app.ui.screens.LibraryScreen
+import com.kitapkaydir.app.ui.screens.RecommendationsScreen
+import com.kitapkaydir.app.ui.screens.SessionScreen
+import com.kitapkaydir.app.ui.screens.TodayScreen
+import com.kitapkaydir.app.ui.theme.KitapKaydirTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val repository = (application as KitapKaydirApp).repository
+        setContent {
+            KitapKaydirTheme {
+                val vm: AppViewModel = viewModel(
+                    factory = viewModelFactory { initializer { AppViewModel(repository) } },
+                )
+                AppRoot(vm)
+            }
+        }
+    }
+}
+
+private enum class Tab(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val icon: ImageVector,
+) {
+    TODAY("today", "Bugün", Icons.Filled.WbSunny, Icons.Outlined.WbSunny),
+    DISCOVER("discover", "Keşfet", Icons.Filled.Style, Icons.Outlined.Style),
+    RECS("recs", "Önerilenler", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
+    LIBRARY("library", "Kütüphanem", Icons.Filled.LocalLibrary, Icons.Outlined.LocalLibrary),
+}
+
+private fun NavHostController.switchTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun AppRoot(vm: AppViewModel) {
+    val nav = rememberNavController()
+    val backStack by nav.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    val showBar = Tab.entries.any { it.route == currentRoute }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (showBar) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Tab.entries.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { nav.switchTab(tab.route) },
+                            icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = nav,
+            startDestination = Tab.TODAY.route,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .consumeWindowInsets(padding),
+        ) {
+            composable(Tab.TODAY.route) {
+                TabContainer { TodayScreen(
+                    vm = vm,
+                    onStartSession = { id -> nav.navigate("session/${id ?: "none"}") },
+                    onOpenBook = { nav.navigate("book/$it") },
+                    onFindBook = { nav.switchTab(Tab.RECS.route) },
+                ) }
+            }
+            composable(Tab.DISCOVER.route) {
+                TabContainer { DiscoverScreen(
+                    vm = vm,
+                    onOpenBook = { nav.navigate("book/$it") },
+                    onGoRead = { nav.switchTab(Tab.TODAY.route) },
+                ) }
+            }
+            composable(Tab.RECS.route) {
+                TabContainer { RecommendationsScreen(
+                    vm = vm,
+                    onOpenBook = { nav.navigate("book/$it") },
+                    onDiscover = { nav.switchTab(Tab.DISCOVER.route) },
+                ) }
+            }
+            composable(Tab.LIBRARY.route) {
+                TabContainer { LibraryScreen(vm = vm, onOpenBook = { nav.navigate("book/$it") }) }
+            }
+            composable(
+                "book/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                BookDetailScreen(
+                    vm = vm,
+                    bookId = id,
+                    onBack = { nav.popBackStack() },
+                    onStartSession = { nav.navigate("session/$it") },
+                )
+            }
+            composable(
+                "session/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id")?.takeIf { it != "none" }
+                SessionScreen(vm = vm, bookId = id, onClose = { nav.popBackStack() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabContainer(content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+    ) { content() }
+}

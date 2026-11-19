@@ -1,9 +1,24 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+__pycache__/
 node_modules/
-.expo/
-android/
+
+# Gizli bilgiler ve imzalama dosyaları depoya girmez
 .env
 .env.*
 !.env.example
 *.keystore
 *.jks
+keystore.properties
+google-services.json
+
+# Derleme çıktıları (APK'lar önizleme sürümünde yayımlanır)
 *.apk
+*.aab
