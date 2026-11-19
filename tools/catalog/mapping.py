@@ -42,10 +42,23 @@ GENRE_KEYWORDS = [
     ("tarih", ("history", "historical", "historiography", "memoir", "biography", "autobiography")),
 ]
 
+# Bu türlerdeki eserler kataloğa alınmaz (kutsal/dinî metinler, siyasi manifesto ve propaganda).
+EXCLUDE_GENRE_KEYWORDS = (
+    "religio", "scripture", "sacred", "holy book", "hindu text", "theolog", "sutra", "veda",
+    "manifesto", "propaganda", "political", "law", "legal", "constitution", "dictionary", "encyclopedia",
+)
+
 # Kurmaca dışı eserler için yalnızca bu kategoriler kabul edilir.
 NONFICTION_OK = {"felsefe", "bilim", "tarih", "gelisim", "cocuk"}
 
 CLASSIC_BEFORE_YEAR = 1950
+
+# Wikidata'da romanlar çoğunlukla "edebi eser" sınıfında, biçimi (P7937) ya da türü (P136) "novel"
+# olarak kayıtlıdır. Bu anahtar kelimeler kurmaca olduğunu gösterir.
+FICTION_KEYWORDS = (
+    "novel", "novella", "short story", "fiction", "poetry", "poem", "play", "drama",
+    "fable", "fairy tale", "epic", "tale", "romance",
+)
 
 
 @dataclass
@@ -62,6 +75,7 @@ class WorkRow:
     genre_labels: set[str] = field(default_factory=set)
     countries: set[str] = field(default_factory=set)
     languages: set[str] = field(default_factory=set)
+    form_labels: set[str] = field(default_factory=set)
     series_title: str | None = None
     series_index: int | None = None
     sitelinks: int = 0
@@ -120,11 +134,28 @@ def genre_category(row: WorkRow) -> str | None:
 
 
 def is_fiction(row: WorkRow) -> bool:
-    return bool(row.classes & FICTION_CLASSES.keys())
+    strict = {k for k in FICTION_CLASSES if k != "Q7725634"}
+    if row.classes & strict:
+        return True
+    labels = " | ".join(sorted(row.form_labels | row.genre_labels)).lower()
+    # "non-fiction" içindeki "fiction" kurmaca sayılmamalı.
+    labels = labels.replace("non-fiction", "").replace("nonfiction", "").replace("non fiction", "")
+    if any(k in labels for k in FICTION_KEYWORDS):
+        return True
+    # Türk eserlerinde biçim/tür çoğu zaman eksik; Türkçe açıklama ("... romanı") yol gösterir.
+    desc = (row.description_tr or "").lower()
+    return any(k in desc for k in ("roman", "öykü", "hikâye", "hikaye", "novella", "şiir kitabı", "masal"))
+
+
+def is_excluded(row: WorkRow) -> bool:
+    labels = " | ".join(sorted(row.genre_labels | row.form_labels)).lower()
+    return any(k in labels for k in EXCLUDE_GENRE_KEYWORDS)
 
 
 def categorize(row: WorkRow) -> str | None:
     """Eserin uygulamadaki kategorisini belirler; uygun kategori yoksa None (eser alınmaz)."""
+    if is_excluded(row):
+        return None
     genre = genre_category(row)
     fiction = is_fiction(row)
 
@@ -133,14 +164,16 @@ def categorize(row: WorkRow) -> str | None:
         # Yalnızca tanınan bir kurmaca dışı türe sahip olanları alırız.
         return genre if genre in NONFICTION_OK else None
 
-    if genre in ("bilimkurgu", "fantastik", "polisiye", "cocuk"):
+    turkish = is_turkish(row)
+    # 1900 öncesi yabancı polisiye/bilim kurgu (ör. Suç ve Ceza) klasik sayılır.
+    old = row.year is None or row.year < 1900
+    if genre in ("fantastik", "cocuk") or (genre in ("bilimkurgu", "polisiye") and (turkish or not old)):
         return genre
-    if is_turkish(row):
+    if turkish:
         return "turk"
-    if row.year is not None and row.year < CLASSIC_BEFORE_YEAR:
+    # Yılı bilinmeyen yabancı kurmaca çoğunlukla eski eserlerdir (destanlar, antik metinler).
+    if row.year is None or row.year < CLASSIC_BEFORE_YEAR:
         return "klasik"
-    if genre == "tarih":
-        return "roman"
     return "roman"
 
 
