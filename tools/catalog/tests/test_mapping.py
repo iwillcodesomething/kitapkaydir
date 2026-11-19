@@ -70,6 +70,12 @@ class MappingTest(unittest.TestCase):
         r = row(classes={"Q7725634"}, author_countries={"Q43"}, description_tr="Sabahattin Ali'nin romanı")
         self.assertEqual(m.categorize(r), "turk")
 
+    def test_kurmaca_disi_etiketi_kurmaca_sayilmaz(self):
+        r = row(classes={"Q571"}, genre_labels={"non-fiction"}, author_countries={"Q43"})
+        self.assertIsNone(m.categorize(r))
+        r = row(classes={"Q571"}, genre_labels={"non-fiction", "history"}, author_countries={"Q43"})
+        self.assertEqual(m.categorize(r), "tarih")
+
     def test_kalite_kapisi(self):
         ok = {"title": "A", "author": "B", "category": "roman", "description": "Bir roman", "coverId": None}
         self.assertTrue(m.quality_gate(ok)[0])

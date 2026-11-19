@@ -44,7 +44,7 @@ GENRE_KEYWORDS = [
 
 # Bu türlerdeki eserler kataloğa alınmaz (kutsal/dinî metinler, siyasi manifesto ve propaganda).
 EXCLUDE_GENRE_KEYWORDS = (
-    "religious text", "scripture", "sacred text", "holy book", "religious book",
+    "religio", "scripture", "sacred", "holy book", "hindu text", "theolog", "sutra", "veda",
     "manifesto", "propaganda", "political", "law", "legal", "constitution", "dictionary", "encyclopedia",
 )
 
@@ -138,6 +138,8 @@ def is_fiction(row: WorkRow) -> bool:
     if row.classes & strict:
         return True
     labels = " | ".join(sorted(row.form_labels | row.genre_labels)).lower()
+    # "non-fiction" içindeki "fiction" kurmaca sayılmamalı.
+    labels = labels.replace("non-fiction", "").replace("nonfiction", "").replace("non fiction", "")
     if any(k in labels for k in FICTION_KEYWORDS):
         return True
     # Türk eserlerinde biçim/tür çoğu zaman eksik; Türkçe açıklama ("... romanı") yol gösterir.
