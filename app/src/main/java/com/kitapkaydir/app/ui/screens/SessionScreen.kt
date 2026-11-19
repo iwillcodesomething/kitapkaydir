@@ -49,7 +49,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import android.app.NotificationManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -86,9 +88,23 @@ fun SessionScreen(
     var saved by rememberSaveable { mutableStateOf(false) }
 
     val view = LocalView.current
+    val context = LocalContext.current
+    val settings by vm.settings.collectAsStateWithLifecycle()
     DisposableEffect(Unit) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
+    }
+    // Rahatsız Etmeyin: yalnızca kullanıcı ayarlardan açtıysa ve izin verdiyse; oturum bitince eski hale döner.
+    DisposableEffect(settings.dndDuringSession) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        var previous: Int? = null
+        if (settings.dndDuringSession && nm.isNotificationPolicyAccessGranted) {
+            previous = nm.currentInterruptionFilter
+            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        }
+        onDispose {
+            previous?.let { runCatching { nm.setInterruptionFilter(it) } }
+        }
     }
 
     LaunchedEffect(running, finishing) {
@@ -134,6 +150,8 @@ fun SessionScreen(
                 onDiscard = onClose,
             )
             else -> TimerView(
+                dndActive = settings.dndDuringSession &&
+                    context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted,
                 title = item?.book?.title,
                 author = item?.book?.author,
                 elapsedMs = elapsedMs,
@@ -158,6 +176,7 @@ private fun format(ms: Long): String {
 
 @Composable
 private fun TimerView(
+    dndActive: Boolean,
     title: String?,
     author: String?,
     elapsedMs: Long,
@@ -202,7 +221,8 @@ private fun TimerView(
         )
         Spacer(Modifier.weight(1f))
         Text(
-            "Telefonu ters çevir, kitabına dön. Bitirdiğinde buradayız.",
+            if (dndActive) "Bildirimler sessizde. Kitabına dön; bitirdiğinde buradayız."
+            else "Telefonu ters çevir, kitabına dön. Bitirdiğinde buradayız.",
             color = SessionMuted,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,

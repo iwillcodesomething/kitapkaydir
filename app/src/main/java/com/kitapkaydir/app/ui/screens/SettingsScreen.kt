@@ -133,6 +133,23 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
             Toggle("Okuma anı hatırlatması", "Günde en fazla bir kez; o gün okuduysan gelmez.", settings.remindersEnabled) { v ->
                 vm.updateSettings { it.copy(remindersEnabled = v) }
             }
+            Toggle(
+                "Okurken Rahatsız Etmeyin",
+                "Okuma oturumunda bildirimler sessize alınır, bitince eski haline döner.",
+                settings.dndDuringSession,
+            ) { v ->
+                val nm = context.getSystemService(android.app.NotificationManager::class.java)
+                if (v && !nm.isNotificationPolicyAccessGranted) {
+                    scope.launch { snackbar.showSnackbar("Açılan ekranda KitapKaydır'a Rahatsız Etmeyin izni ver.") }
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+                vm.updateSettings { it.copy(dndDuringSession = v) }
+            }
             Toggle("Haftalık özet", "Pazar akşamı haftanın kısa özeti.", settings.weeklySummary) { v ->
                 vm.updateSettings { it.copy(weeklySummary = v) }
             }

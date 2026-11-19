@@ -23,6 +23,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val cardBreak: Int = Prefs.DAILY_CARD_BREAK,
     val reduceMotion: Boolean = false,
+    /** Okuma oturumunda Rahatsız Etmeyin modunu aç (izin verilirse). */
+    val dndDuringSession: Boolean = false,
 )
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("kitapkaydir", Context.MODE_PRIVATE)
@@ -55,6 +57,7 @@ class Prefs(context: Context) {
         theme = runCatching { ThemeMode.valueOf(sp.getString("theme", "SYSTEM")!!) }.getOrDefault(ThemeMode.SYSTEM),
         cardBreak = sp.getInt("card_break", DAILY_CARD_BREAK),
         reduceMotion = sp.getBoolean("reduce_motion", false),
+        dndDuringSession = sp.getBoolean("dnd_session", false),
     )
 
     fun updateSettings(transform: (Settings) -> Settings) {
@@ -72,6 +75,7 @@ class Prefs(context: Context) {
             .putString("theme", s.theme.name)
             .putInt("card_break", s.cardBreak)
             .putBoolean("reduce_motion", s.reduceMotion)
+            .putBoolean("dnd_session", s.dndDuringSession)
             .apply()
         _settings.value = s
     }
