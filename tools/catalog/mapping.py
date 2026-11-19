@@ -47,6 +47,13 @@ NONFICTION_OK = {"felsefe", "bilim", "tarih", "gelisim", "cocuk"}
 
 CLASSIC_BEFORE_YEAR = 1950
 
+# Wikidata'da romanlar çoğunlukla "edebi eser" sınıfında, biçimi (P7937) ya da türü (P136) "novel"
+# olarak kayıtlıdır. Bu anahtar kelimeler kurmaca olduğunu gösterir.
+FICTION_KEYWORDS = (
+    "novel", "novella", "short story", "fiction", "poetry", "poem", "play", "drama",
+    "fable", "fairy tale", "epic", "tale", "romance",
+)
+
 
 @dataclass
 class WorkRow:
@@ -62,6 +69,7 @@ class WorkRow:
     genre_labels: set[str] = field(default_factory=set)
     countries: set[str] = field(default_factory=set)
     languages: set[str] = field(default_factory=set)
+    form_labels: set[str] = field(default_factory=set)
     series_title: str | None = None
     series_index: int | None = None
     sitelinks: int = 0
@@ -120,7 +128,11 @@ def genre_category(row: WorkRow) -> str | None:
 
 
 def is_fiction(row: WorkRow) -> bool:
-    return bool(row.classes & FICTION_CLASSES.keys())
+    strict = {k for k in FICTION_CLASSES if k != "Q7725634"}
+    if row.classes & strict:
+        return True
+    labels = " | ".join(sorted(row.form_labels | row.genre_labels)).lower()
+    return any(k in labels for k in FICTION_KEYWORDS)
 
 
 def categorize(row: WorkRow) -> str | None:

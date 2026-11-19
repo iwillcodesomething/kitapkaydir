@@ -45,6 +45,16 @@ class MappingTest(unittest.TestCase):
         self.assertIsNone(m.categorize(row(classes={"Q571"}, genre_labels={"religious text"})))
         self.assertEqual(m.categorize(row(classes={"Q571"}, genre_labels={"popular science"})), "bilim")
 
+    def test_edebi_eser_bicimi_roman_ise_kurmaca_sayilir(self):
+        r = row(classes={"Q7725634"}, form_labels={"novel"}, author_countries={"Q43"}, year=1943)
+        self.assertEqual(m.categorize(r), "turk")
+        r = row(classes={"Q7725634"}, genre_labels={"novel"}, year=1866)
+        self.assertEqual(m.categorize(r), "klasik")
+
+    def test_bicimsiz_edebi_eser_yalnizca_kurmaca_disi_turle_alinir(self):
+        self.assertIsNone(m.categorize(row(classes={"Q7725634"}, author_countries={"Q43"})))
+        self.assertEqual(m.categorize(row(classes={"Q7725634"}, genre_labels={"philosophy"})), "felsefe")
+
     def test_kalite_kapisi(self):
         ok = {"title": "A", "author": "B", "category": "roman", "description": "Bir roman", "coverId": None}
         self.assertTrue(m.quality_gate(ok)[0])

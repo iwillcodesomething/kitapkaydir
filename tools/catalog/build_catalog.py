@@ -50,6 +50,7 @@ SELECT ?work (SAMPLE(?tTr) AS ?titleTr) (SAMPLE(?tEn) AS ?titleEn) (SAMPLE(?dTr)
   (GROUP_CONCAT(DISTINCT ?aName; separator="|") AS ?authors)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?ac), "entity/"); separator="|") AS ?authorCountries)
   (GROUP_CONCAT(DISTINCT ?gEn; separator="|") AS ?genres)
+  (GROUP_CONCAT(DISTINCT ?fEn; separator="|") AS ?forms)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?c), "entity/"); separator="|") AS ?countries)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?l), "entity/"); separator="|") AS ?langs)
   (SAMPLE(?sName) AS ?seriesLabel) (SAMPLE(?ord) AS ?ordinal)
@@ -69,6 +70,7 @@ WHERE {
   }
   OPTIONAL { ?work wdt:P577 ?p . }
   OPTIONAL { ?work wdt:P136 ?g . ?g rdfs:label ?gEn . FILTER(LANG(?gEn) = "en") }
+  OPTIONAL { ?work wdt:P7937 ?f . ?f rdfs:label ?fEn . FILTER(LANG(?fEn) = "en") }
   OPTIONAL { ?work wdt:P495 ?c . }
   OPTIONAL { ?work wdt:P407 ?l . }
   OPTIONAL {
@@ -132,6 +134,7 @@ def fetch_wikidata() -> dict[str, m.WorkRow]:
             if year is not None and (w.year is None or year < w.year):
                 w.year = year
             w.genre_labels.update(split("genres"))
+            w.form_labels.update(split("forms"))
             w.countries.update(split("countries"))
             w.languages.update(split("langs"))
             if v.get("seriesLabel") and not w.series_title:

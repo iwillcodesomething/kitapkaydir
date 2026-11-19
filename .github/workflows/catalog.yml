@@ -34,8 +34,8 @@ jobs:
       - name: Veri hattı testleri
         run: python -m unittest discover -s tools/catalog/tests -v
 
-      - name: Open Library önbelleği
-        uses: actions/cache@v4
+      - name: Open Library önbelleğini geri yükle
+        uses: actions/cache/restore@v4
         with:
           path: tools/catalog/.cache
           key: ol-cache-${{ github.run_id }}
@@ -44,8 +44,17 @@ jobs:
       - name: Katalogu üret
         run: python tools/catalog/build_catalog.py --limit "${{ inputs.limit || '3000' }}"
 
+      - name: Open Library önbelleğini kaydet
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: tools/catalog/.cache
+          key: ol-cache-${{ github.run_id }}
+
       - name: Rapor
-        run: cat tools/catalog/out/report.md >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          cat tools/catalog/out/report.md
+          cat tools/catalog/out/report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dala gönder
         run: |
@@ -53,4 +62,4 @@ jobs:
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
           git add app/src/main/assets/catalog.json.gz tools/catalog/out/report.md
           git commit -m "Katalog güncellendi (Wikidata + Open Library)" || echo "Değişiklik yok"
-          git push
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push && break; sleep 5; done
