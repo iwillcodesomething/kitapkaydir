@@ -98,15 +98,31 @@ def http_get_json(url: str, retries: int = 4, timeout: int = 120) -> dict:
     raise RuntimeError(f"İstek başarısız: {url[:120]} ({last})")
 
 
+TURKISH_FILTER = """
+  VALUES ?cls { wd:Q7725634 wd:Q8261 wd:Q47461344 wd:Q571 wd:Q149537 wd:Q1279564 }
+  ?work wdt:P31 ?cls .
+  { ?work wdt:P407 wd:Q256 } UNION { ?work wdt:P407 wd:Q36730 } UNION
+  { ?work wdt:P50/wdt:P27 wd:Q43 } UNION { ?work wdt:P50/wdt:P27 wd:Q12560 }
+"""
+
+
+def turkish_query(minlinks: int) -> str:
+    """Türk eserleri için ayrı, daha düşük eşikli sorgu (genel sorguda az site bağlantısı nedeniyle eleniyorlar)."""
+    q = QUERY.replace("  ?work wdt:P31 wd:%(cls)s .\n", TURKISH_FILTER)
+    return q % {"minlinks": minlinks}
+
+
 def fetch_wikidata() -> dict[str, m.WorkRow]:
     """Sınıf başına gruplanmış sorgu. Zaman aşımında site bağlantısı eşiği yükseltilerek yeniden denenir."""
     works: dict[str, m.WorkRow] = {}
-    for cls in list(m.FICTION_CLASSES) + list(m.GENERAL_CLASSES):
+    jobs = [("tr", None)] + [("cls", c) for c in list(m.FICTION_CLASSES) + list(m.GENERAL_CLASSES)]
+    for kind, cls in jobs:
         rows = None
-        for minlinks in (3, 5, 8, 12):
-            url = SPARQL + "?" + urllib.parse.urlencode(
-                {"query": QUERY % {"cls": cls, "minlinks": minlinks}, "format": "json"}
-            )
+        thresholds = (1, 2, 3, 5) if kind == "tr" else (3, 5, 8, 12)
+        for minlinks in thresholds:
+            query = turkish_query(minlinks) if kind == "tr" else QUERY % {"cls": cls, "minlinks": minlinks}
+            cls = cls or "Türk eserleri"
+            url = SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
             try:
                 rows = http_get_json(url, retries=2, timeout=90)["results"]["bindings"]
                 print(f"Wikidata {cls} (en az {minlinks} site bağlantısı): {len(rows)} eser", flush=True)
@@ -122,7 +138,10 @@ def fetch_wikidata() -> dict[str, m.WorkRow]:
             split = lambda key: [x for x in (v.get(key) or "").split("|") if x]  # noqa: E731
             w = works.get(qid) or m.WorkRow(qid=qid, title_tr=v["titleTr"])
             works[qid] = w
-            w.classes.add(cls)
+            if cls in m.FICTION_CLASSES or cls in m.GENERAL_CLASSES:
+                w.classes.add(cls)
+            else:
+                w.classes.add("Q7725634")
             w.sitelinks = max(w.sitelinks, int(float(v.get("sitelinks", "0"))))
             w.title_en = w.title_en or v.get("titleEn")
             w.description_tr = w.description_tr or v.get("descTr")

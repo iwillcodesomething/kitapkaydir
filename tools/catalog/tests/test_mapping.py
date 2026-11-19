@@ -55,6 +55,21 @@ class MappingTest(unittest.TestCase):
         self.assertIsNone(m.categorize(row(classes={"Q7725634"}, author_countries={"Q43"})))
         self.assertEqual(m.categorize(row(classes={"Q7725634"}, genre_labels={"philosophy"})), "felsefe")
 
+    def test_eski_ve_yili_bilinmeyen_yabanci_eserler_klasik(self):
+        self.assertEqual(m.categorize(row(classes={"Q7725634"}, form_labels={"epic poem"})), "klasik")
+        r = row(classes={"Q7725634"}, form_labels={"novel"}, genre_labels={"crime novel"}, year=1866)
+        self.assertEqual(m.categorize(r), "klasik")
+        r = row(classes={"Q7725634"}, form_labels={"novel"}, genre_labels={"crime novel"}, year=1934)
+        self.assertEqual(m.categorize(r), "polisiye")
+
+    def test_dini_ve_siyasi_metinler_alinmaz(self):
+        self.assertIsNone(m.categorize(row(classes={"Q7725634"}, genre_labels={"religious text"})))
+        self.assertIsNone(m.categorize(row(classes={"Q571"}, genre_labels={"political manifesto", "autobiography"})))
+
+    def test_turkce_aciklamadan_roman_tespiti(self):
+        r = row(classes={"Q7725634"}, author_countries={"Q43"}, description_tr="Sabahattin Ali'nin romanı")
+        self.assertEqual(m.categorize(r), "turk")
+
     def test_kalite_kapisi(self):
         ok = {"title": "A", "author": "B", "category": "roman", "description": "Bir roman", "coverId": None}
         self.assertTrue(m.quality_gate(ok)[0])
