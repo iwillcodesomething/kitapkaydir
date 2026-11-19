@@ -7,8 +7,18 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+__pycache__/
+node_modules/
+
+# Gizli bilgiler ve imzalama dosyaları depoya girmez
+.env
+.env.*
+!.env.example
 *.keystore
 *.jks
-google-services.json
 keystore.properties
-__pycache__/
+google-services.json
+
+# Derleme çıktıları (APK'lar önizleme sürümünde yayımlanır)
+*.apk
+*.aab
