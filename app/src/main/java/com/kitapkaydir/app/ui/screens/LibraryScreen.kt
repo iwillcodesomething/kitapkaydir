@@ -2,6 +2,7 @@ package com.kitapkaydir.app.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,10 +16,12 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LocalLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -55,6 +58,7 @@ private val tabs = listOf(
 fun LibraryScreen(
     vm: AppViewModel,
     onOpenBook: (String) -> Unit,
+    onAddBook: () -> Unit,
 ) {
     val library by vm.library.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -72,10 +76,11 @@ fun LibraryScreen(
         }
         .sortedWith { a, b -> trCollator.compare(a.book.title, b.book.title) }
 
+    Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 108.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -136,6 +141,15 @@ fun LibraryScreen(
                 )
             }
         }
+    }
+    ExtendedFloatingActionButton(
+        onClick = onAddBook,
+        icon = { Icon(Icons.Filled.Add, null) },
+        text = { Text("Kitap ekle") },
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(20.dp),
+    )
     }
 }
 

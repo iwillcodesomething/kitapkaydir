@@ -41,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.screens.AddBookScreen
 import com.kitapkaydir.app.ui.screens.BookDetailScreen
 import com.kitapkaydir.app.ui.screens.DiscoverScreen
 import com.kitapkaydir.app.ui.screens.LibraryScreen
@@ -142,7 +143,22 @@ private fun AppRoot(vm: AppViewModel) {
                 ) }
             }
             composable(Tab.LIBRARY.route) {
-                TabContainer { LibraryScreen(vm = vm, onOpenBook = { nav.navigate("book/$it") }) }
+                TabContainer {
+                    LibraryScreen(
+                        vm = vm,
+                        onOpenBook = { nav.navigate("book/$it") },
+                        onAddBook = { nav.navigate("add") },
+                    )
+                }
+            }
+            composable("add") {
+                AddBookScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onOpenBook = { id ->
+                        nav.navigate("book/$id") { popUpTo("add") { inclusive = true } }
+                    },
+                )
             }
             composable(
                 "book/{id}",

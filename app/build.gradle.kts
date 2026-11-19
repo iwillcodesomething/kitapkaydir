@@ -13,8 +13,8 @@ android {
         applicationId = "com.kitapkaydir.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-faz1"
+        versionCode = 2
+        versionName = "0.2.0-faz2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -70,6 +70,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    implementation(libs.coil.compose)
+    implementation(libs.play.services.code.scanner)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

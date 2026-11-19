@@ -31,6 +31,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kitapkaydir.app.data.Book
 import com.kitapkaydir.app.data.categoryEnum
+import com.kitapkaydir.app.data.coverUrl
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 
 enum class CoverSize { Small, Medium, Large }
 
@@ -133,6 +138,17 @@ fun BookCover(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        // Gerçek kapak (Open Library, kapak kimliğiyle). Yüklenene kadar ya da bulunamazsa
+        // altındaki özgün tipografik kapak görünür (Yönerge v2, 6.4).
+        val url = book.coverUrl(large = size == CoverSize.Large)
+        if (url != null) {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(true).build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
             )
         }
     }

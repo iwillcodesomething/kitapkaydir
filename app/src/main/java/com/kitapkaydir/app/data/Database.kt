@@ -9,6 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,6 +23,19 @@ interface BookDao {
 
     @Query("SELECT * FROM books")
     fun observeAll(): Flow<List<Book>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(books: List<Book>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(book: Book)
+
+    /** Kullanıcının hiç ilişki kurmadığı örnek kitapları siler. */
+    @Query("DELETE FROM books WHERE isSample = 1 AND id NOT IN (SELECT bookId FROM user_books)")
+    suspend fun deleteUnusedSamples()
+
+    @Query("SELECT * FROM books WHERE isbns LIKE '%' || :isbn || '%' LIMIT 1")
+    suspend fun findByIsbn(isbn: String): Book?
 }
 
 @Dao
@@ -64,7 +79,7 @@ interface SessionDao {
 
 @Database(
     entities = [Book::class, UserBook::class, SwipeEvent::class, ReadingSession::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -74,7 +89,18 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
 
     companion object {
+        /** v1 -> v2: popülerlik, ISBN ve kaynak sütunları (Faz 2). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE books ADD COLUMN popularity INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE books ADD COLUMN isbns TEXT")
+                db.execSQL("ALTER TABLE books ADD COLUMN source TEXT NOT NULL DEFAULT 'sample'")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "kitapkaydir.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "kitapkaydir.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

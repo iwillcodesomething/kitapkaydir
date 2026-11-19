@@ -52,6 +52,59 @@ class LibraryRepository(
         if (db.bookDao().count() == 0) db.bookDao().insertAll(SampleCatalog.books)
     }
 
+    /**
+     * Gömülü katalog varsa ve sürümü değiştiyse kurar; yoksa örnek kataloğa düşer.
+     * Kullanıcının durumları ve kendi eklediği kitaplar korunur.
+     */
+    suspend fun installCatalog(read: () -> CatalogInstaller.Catalog?) {
+        val catalog = read()
+        if (catalog == null || catalog.books.isEmpty()) {
+            seedIfEmpty()
+            return
+        }
+        if (prefs.catalogVersion >= catalog.version && db.bookDao().count() > 0) return
+        db.withTransaction {
+            db.bookDao().upsertAll(catalog.books)
+            db.bookDao().deleteUnusedSamples()
+        }
+        prefs.catalogVersion = catalog.version
+    }
+
+    suspend fun findByIsbn(isbn: String): Book? = db.bookDao().findByIsbn(isbn)
+
+    /** Kullanıcının elle ya da ISBN ile eklediği kitap; yalnızca kendi kütüphanesinde görünür. */
+    suspend fun addUserBook(
+        title: String,
+        author: String,
+        category: Category,
+        pages: Int?,
+        year: Int?,
+        isbn: String?,
+        coverId: Long?,
+    ): String {
+        val id = "user-" + (isbn ?: System.currentTimeMillis().toString())
+        db.bookDao().upsert(
+            Book(
+                id = id,
+                title = title.trim(),
+                author = author.trim(),
+                year = year,
+                category = category.id,
+                pages = pages,
+                description = null,
+                coverId = coverId,
+                series = null,
+                seriesIndex = null,
+                easyEntry = false,
+                isSample = false,
+                popularity = 0,
+                isbns = isbn,
+                source = SOURCE_USER,
+            ),
+        )
+        return id
+    }
+
     suspend fun recordSwipe(bookId: String, status: ReadingStatus, mode: SwipeMode) {
         db.withTransaction {
             val previous = db.userBookDao().get(bookId)

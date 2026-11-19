@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.data.SOURCE_CATALOG
+import com.kitapkaydir.app.data.SOURCE_USER
 import com.kitapkaydir.app.data.categoryEnum
 import com.kitapkaydir.app.ui.AppViewModel
 import com.kitapkaydir.app.ui.components.BookCover
@@ -122,8 +124,18 @@ fun BookDetailScreen(
                 MetaChip(book.categoryEnum.label)
                 book.year?.let { MetaChip("İlk yayın $it") }
                 book.series?.let { s -> MetaChip(if (book.seriesIndex != null) "$s #${book.seriesIndex}" else s) }
+                book.pages?.let { MetaChip("$it sayfa") }
                 if (book.easyEntry) MetaChip("Kolay başlangıç", highlight = true)
                 if (book.isSample) MetaChip("Örnek katalog")
+            }
+            book.description?.let {
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Spacer(Modifier.height(24.dp))
@@ -223,6 +235,20 @@ fun BookDetailScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
+
+            Spacer(Modifier.height(28.dp))
+            Text(
+                when (book.source) {
+                    SOURCE_CATALOG -> "Kaynak: Wikidata (CC0) ve Open Library / Internet Archive" +
+                        (book.isbns?.let { "\nISBN: ${it.split(',').first()}" } ?: "")
+                    SOURCE_USER -> "Bu kitabı sen ekledin; yalnızca senin kütüphanende görünür."
+                    else -> "Örnek katalog kaydı."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
