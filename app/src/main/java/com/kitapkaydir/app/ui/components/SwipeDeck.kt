@@ -370,17 +370,19 @@ private fun ActionButton(
             .widthIn(min = 72.dp)
             .semantics { contentDescription = label.replace("\n", " ") },
     ) {
-        FilledTonalIconButton(
-            onClick = onClick,
-            enabled = enabled,
-            shape = CircleShape,
-            modifier = Modifier.size(if (large) 64.dp else 56.dp),
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = color.copy(alpha = 0.14f),
-                contentColor = color,
-            ),
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(if (large) 30.dp else 24.dp))
+        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+            FilledTonalIconButton(
+                onClick = onClick,
+                enabled = enabled,
+                shape = CircleShape,
+                modifier = Modifier.size(if (large) 64.dp else 56.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = color.copy(alpha = if (large) 0.2f else 0.14f),
+                    contentColor = color,
+                ),
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(if (large) 30.dp else 24.dp))
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text(

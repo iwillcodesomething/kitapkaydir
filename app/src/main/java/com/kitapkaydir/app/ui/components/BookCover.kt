@@ -54,11 +54,19 @@ fun BookCover(
         CoverSize.Large -> 16.dp
     }
     val shape = RoundedCornerShape(topStart = radius / 2, bottomStart = radius / 2, topEnd = radius, bottomEnd = radius)
+    // Uzun kelimeler kapakta ortadan bölünmesin diye yazı boyutu en uzun kelimeye göre küçültülür.
+    val maxCharsPerLine = when (size) {
+        CoverSize.Small -> 9f
+        CoverSize.Medium -> 10.5f
+        CoverSize.Large -> 14f
+    }
+    val longestWord = book.title.split(' ', '-').maxOfOrNull { it.length } ?: 1
+    val fit = (maxCharsPerLine / longestWord).coerceIn(0.6f, 1f)
     val titleSize = when (size) {
         CoverSize.Small -> 11.sp
         CoverSize.Medium -> 15.sp
         CoverSize.Large -> 26.sp
-    }
+    } * fit
     val authorSize = when (size) {
         CoverSize.Small -> 8.sp
         CoverSize.Medium -> 10.sp

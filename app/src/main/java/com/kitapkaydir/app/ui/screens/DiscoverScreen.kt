@@ -145,7 +145,7 @@ fun DiscoverScreen(
             }
         }
 
-        if (state.mode == SwipeMode.DISCOVER && !state.onBreak && state.deck.isNotEmpty()) {
+        if (state.mode == SwipeMode.DISCOVER && !state.onBreak && state.deck.isNotEmpty() && state.seenToday > 0) {
             Text(
                 "Bugün ${state.seenToday} kitaba baktın",
                 style = MaterialTheme.typography.labelSmall,
