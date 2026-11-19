@@ -327,7 +327,7 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, onDone: () ->
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (readCount > 0) L.t("$readCount kitap okudun", "$readCount books read") else L.t("Henüz kitap seçmedin", "No books picked yet"),
+                if (readCount > 0) L.t("$readCount kitap okudun", if (readCount == 1) "1 book read" else "$readCount books read") else L.t("Henüz kitap seçmedin", "No books picked yet"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )

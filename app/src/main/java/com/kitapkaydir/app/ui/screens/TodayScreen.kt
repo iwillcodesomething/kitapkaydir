@@ -190,7 +190,7 @@ private fun HabitCard(habit: HabitSnapshot, onClick: () -> Unit) {
                 if (habit.graduated) {
                     BigNumber(habit.totalReadingDays.toString(), L.t("okuma günü", "reading days"))
                 } else {
-                    BigNumber(habit.streakWeeks.toString(), L.t("haftalık seri", "week streak"))
+                    BigNumber(habit.streakWeeks.toString(), L.t("haftalık seri", if (habit.streakWeeks == 1) "week streak" else "weeks streak"))
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
@@ -200,7 +200,7 @@ private fun HabitCard(habit: HabitSnapshot, onClick: () -> Unit) {
                         color = on,
                     )
                     Text(
-                        if (habit.restDaysBanked > 0) L.t("${habit.restDaysBanked} dinlenme günü hazır", "${habit.restDaysBanked} rest days ready") else L.t("Bu haftanın hedefi", "This week's goal"),
+                        if (habit.restDaysBanked > 0) L.t("${habit.restDaysBanked} dinlenme günü hazır", if (habit.restDaysBanked == 1) "1 rest day ready" else "${habit.restDaysBanked} rest days ready") else L.t("Bu haftanın hedefi", "This week's goal"),
                         style = MaterialTheme.typography.labelMedium,
                         color = on.copy(alpha = 0.75f),
                     )
