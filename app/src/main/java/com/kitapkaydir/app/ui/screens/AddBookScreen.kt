@@ -95,7 +95,12 @@ fun AddBookScreen(
 
     val q = query.foldForSearch()
     val results = if (q.length < 2) {
-        emptyList()
+        // Arama yokken: henüz kütüphanede olmayan, en çok okunan eserler.
+        library.asSequence()
+            .filter { it.status == null }
+            .sortedByDescending { it.book.popularity }
+            .take(30)
+            .toList()
     } else {
         library.asSequence()
             .filter {
@@ -199,9 +204,19 @@ fun AddBookScreen(
             }
 
             when {
-                q.length < 2 -> Hint("Katalogda ${library.size} kitap var. Aradığın kitabın adını, yazarını ya da ISBN'ini yaz.")
-                results.isEmpty() -> Hint("Katalogda bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.")
+                q.length >= 2 && results.isEmpty() ->
+                    Hint("Katalogda bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.")
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                    if (q.length < 2) {
+                        item {
+                            Hint("Katalogda ${library.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.")
+                            Text(
+                                "Sık okunanlar",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp),
+                            )
+                        }
+                    }
                     items(results, key = { it.book.id }) { item ->
                         Row(
                             Modifier
