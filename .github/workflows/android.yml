@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,24 +25,34 @@ jobs:
       - name: Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Birim testleri
+      - name: Birim ve ekran görüntüsü testleri
         run: ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest
+
+      - name: Başarısız testlerin özeti
+        if: failure()
+        run: |
+          for f in $(find . -path "*/test-results/*" -name "*.xml"); do
+            grep -l "<failure" "$f" >/dev/null 2>&1 && { echo "== $f"; grep -A 15 "<failure" "$f" | head -60; }
+          done || true
 
       - name: APK derle
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Test raporları
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-raporlari
-          path: |
-            core/habit/build/reports/tests/
-            app/build/reports/tests/
-          if-no-files-found: ignore
-
-      - name: APK yükle
-        uses: actions/upload-artifact@v4
-        with:
-          name: kitapkaydir-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+      # Hesabın artifact kotası dolu olabildiği için APK ve ekran görüntüleri
+      # dal başına güncellenen bir önizleme sürümüne (GitHub Release) eklenir.
+      - name: Önizleme sürümünü yayınla
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="onizleme-${GITHUB_REF_NAME}"
+          SHORT="${GITHUB_SHA::7}"
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/KitapKaydir-${GITHUB_REF_NAME}-${SHORT}.apk"
+          if [ -d app/build/outputs/screenshots ]; then cp app/build/outputs/screenshots/*.png dist/ || true; fi
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" dist/* \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Önizleme: ${GITHUB_REF_NAME} (${SHORT})" \
+            --notes "Otomatik üretilen test APK'sı ve ekran görüntüleri. Google Play sürümü değildir; hata ayıklama imzasıyla imzalanmıştır."
