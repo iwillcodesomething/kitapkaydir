@@ -195,6 +195,41 @@ class LibraryRepository(
         }
     }
 
+    suspend fun exportJson(): String =
+        DataPorter.exportJson(db.bookDao().all(), db.userBookDao().all(), db.sessionDao().all())
+
+    suspend fun exportCsv(): String = DataPorter.exportCsv(db.bookDao().all(), db.userBookDao().all())
+
+    /** Yedeği içe aktarır; mevcut kayıtların üzerine yazar, oturumları tekrar eklemez. Eklenen durum sayısını döndürür. */
+    suspend fun importJson(text: String): Int {
+        val data = DataPorter.parseJson(text)
+        return db.withTransaction {
+            data.books.forEach { db.bookDao().upsert(it) }
+            val known = db.bookDao().all().map { it.id }.toSet()
+            val statuses = data.statuses.filter { it.bookId in known }
+            statuses.forEach { db.userBookDao().upsert(it) }
+            val existing = db.sessionDao().all().map { it.bookId to it.startedAt }.toSet()
+            data.sessions.filter { (it.bookId to it.startedAt) !in existing }.forEach { db.sessionDao().insert(it) }
+            statuses.size
+        }
+    }
+
+    /** Hesap ve veri silme: tüm kişisel veriler ve ayarlar silinir, katalog kalır. */
+    suspend fun deleteAllPersonalData() {
+        db.withTransaction {
+            db.userBookDao().deleteAll()
+            db.sessionDao().deleteAll()
+            db.swipeEventDao().deleteAll()
+            db.bookDao().deleteUserAdded()
+        }
+        prefs.resetPersonal()
+    }
+
+    suspend fun hasReadToday(): Boolean {
+        val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        return db.sessionDao().countReadingSince(since) > 0
+    }
+
     private suspend fun upsertStatus(bookId: String, status: ReadingStatus, current: UserBook?) {
         db.userBookDao().upsert(
             (current ?: UserBook(bookId = bookId, status = status.name, updatedAt = now()))
