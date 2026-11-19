@@ -190,7 +190,7 @@ private fun HabitCard(habit: HabitSnapshot, onClick: () -> Unit) {
                 if (habit.graduated) {
                     BigNumber(habit.totalReadingDays.toString(), L.t("okuma günü", "reading days"))
                 } else {
-                    BigNumber(habit.streakWeeks.toString(), L.t("haftalık seri", if (habit.streakWeeks == 1) "week streak" else "weeks streak"))
+                    BigNumber(habit.streakWeeks.toString(), L.t("haftalık seri", "week streak"))
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
