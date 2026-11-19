@@ -1,36 +1,36 @@
 # Katalog raporu — sürüm 2026111923
 
-- Wikidata'dan gelen benzersiz eser: 3418
-- Kataloğa giren: 1597
-- Kapağı olan: 1279 (%80)
-- Sayfa sayısı olan: 1366 (%85)
-- Tanıtım cümlesi olan: 1059 (%66)
-- ISBN'i olan: 1325
-- Kolay başlangıç işaretli: 527
+- Wikidata'dan gelen benzersiz eser: 3904
+- Kataloğa giren: 1695
+- Kapağı olan: 1364 (%80)
+- Sayfa sayısı olan: 1451 (%85)
+- Tanıtım cümlesi olan: 1104 (%65)
+- ISBN'i olan: 1411
+- Kolay başlangıç işaretli: 560
 
 ## Kategoriler
 
 | Kategori | Eser |
 | --- | ---: |
-| turk | 269 |
+| turk | 268 |
 | klasik | 457 |
-| cocuk | 61 |
-| roman | 297 |
-| bilimkurgu | 142 |
-| fantastik | 138 |
-| polisiye | 151 |
-| tarih | 64 |
-| felsefe | 12 |
-| bilim | 3 |
+| cocuk | 66 |
+| roman | 334 |
+| bilimkurgu | 154 |
+| fantastik | 154 |
+| polisiye | 160 |
+| tarih | 76 |
+| felsefe | 19 |
+| bilim | 4 |
 | gelisim | 3 |
 
 ## Elenenler
 
 | Neden | Sayı |
 | --- | ---: |
-| kategori yok | 962 |
-| yazar yok | 430 |
-| ne tanıtım ne kapak var | 299 |
+| kategori yok | 1174 |
+| yazar yok | 490 |
+| ne tanıtım ne kapak var | 342 |
 
 ## En popüler 25 eser
 
@@ -42,7 +42,6 @@
 - Yüzüklerin Efendisi — J. R. R. Tolkien (fantastik, 1954)
 - Don Kişot — Miguel de Cervantes (klasik, 1605)
 - Ramayana — Valmiki (klasik, ?)
-- Bhagavat Gita — Vyasa (klasik, ?)
 - İlahi Komedya — Dante (klasik, ?)
 - Şehnâme — Firdevsi, Dakiki (klasik, ?)
 - Alis Harikalar Diyarında — Lewis Carroll (cocuk, 1865)
@@ -59,3 +58,4 @@
 - Robinson Crusoe — Daniel Defoe (klasik, 1719)
 - Harry Potter ve Sırlar Odası — J. K. Rowling (fantastik, 1998)
 - Sefiller — Victor Hugo (klasik, 1862)
+- Savaş ve Barış — Lev Tolstoy (klasik, 1869)
