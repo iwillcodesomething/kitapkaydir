@@ -1,0 +1,168 @@
+package com.kitapkaydir.app.domain
+
+import com.kitapkaydir.app.data.Book
+import com.kitapkaydir.app.data.Category
+import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.data.UserBook
+import com.kitapkaydir.app.data.categoryEnum
+import com.kitapkaydir.app.data.statusEnum
+
+data class Recommendation(val book: Book, val score: Double, val reason: String)
+
+/**
+ * Faz 1 öneri ve "okumuş olabileceklerin" motoru. Yönerge v2, Bölüm 7.
+ *
+ * Cihaz üzerinde, açıklanabilir kurallarla çalışır. Faz 2'de zengin kitap profili, Faz 4'te
+ * anonim eş-okuma verisi bu motora eklenecek.
+ */
+object Recommender {
+
+    private data class Profile(
+        val category: Map<String, Double>,
+        val author: Map<String, Double>,
+        val readAuthors: Set<String>,
+        val readSeries: Map<String, Int>,
+        val rejectedSeries: Map<String, Int>,
+    )
+
+    private fun profile(books: List<Book>, user: Map<String, UserBook>): Profile {
+        val cat = HashMap<String, Double>()
+        val auth = HashMap<String, Double>()
+        val readAuthors = HashSet<String>()
+        val readSeries = HashMap<String, Int>()
+        val rejectedSeries = HashMap<String, Int>()
+        for (book in books) {
+            val u = user[book.id] ?: continue
+            val weight = when (u.statusEnum) {
+                ReadingStatus.READ -> 1.0 + ((u.rating ?: 3) - 3) * 0.5
+                ReadingStatus.READING -> 1.5
+                ReadingStatus.WANT -> 1.5
+                ReadingStatus.DROPPED -> -0.5
+                ReadingStatus.NOT_READ -> -0.1
+                ReadingStatus.UNSURE, null -> 0.0
+            }
+            cat[book.category] = (cat[book.category] ?: 0.0) + weight
+            auth[book.author] = (auth[book.author] ?: 0.0) + weight
+            val s = book.series
+            val idx = book.seriesIndex
+            if (u.statusEnum == ReadingStatus.READ) {
+                readAuthors += book.author
+                if (s != null && idx != null) readSeries[s] = maxOf(readSeries[s] ?: 0, idx)
+            }
+            if (u.statusEnum == ReadingStatus.NOT_READ && s != null && idx != null) {
+                rejectedSeries[s] = minOf(rejectedSeries[s] ?: Int.MAX_VALUE, idx)
+            }
+        }
+        return Profile(cat, auth, readAuthors, readSeries, rejectedSeries)
+    }
+
+    /** Sıralamayı günden güne hafifçe değiştiren, ama gün içinde sabit kalan küçük bir çeşitlilik değeri. */
+    private fun jitter(id: String, seed: Long): Double =
+        ((id.hashCode().toLong() * 31 + seed).mod(1000L)) / 1000.0 * 0.3
+
+    /** Önerilenler: okunmamış, okuma listesinde olmayan, bırakılmamış eserler. */
+    fun recommend(
+        books: List<Book>,
+        user: Map<String, UserBook>,
+        earlyHabit: Boolean,
+        seed: Long,
+        limit: Int = 20,
+    ): List<Recommendation> {
+        val p = profile(books, user)
+        val excluded = setOf(ReadingStatus.READ, ReadingStatus.READING, ReadingStatus.WANT, ReadingStatus.DROPPED)
+        val scored = books
+            .filter { user[it.id]?.statusEnum !in excluded }
+            .map { book ->
+                val cat = p.category[book.category] ?: 0.0
+                val author = p.author[book.author] ?: 0.0
+                val nextInSeries = book.series != null && book.seriesIndex != null &&
+                    (p.readSeries[book.series] ?: -1) == book.seriesIndex - 1
+                val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
+                val score = cat + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + jitter(book.id, seed)
+                val reason = when {
+                    nextInSeries -> "Serinin devamı: ${book.series}"
+                    author >= 1.0 -> "${book.author} kitaplarını seviyorsun"
+                    cat >= 1.0 -> "${book.categoryEnum.label} okumalarına yakın"
+                    easy > 0 -> "Akıcı ve giriş kolay bir kitap"
+                    else -> "Keşfetmeye değer"
+                }
+                Recommendation(book, score, reason)
+            }
+            .sortedByDescending { it.score }
+        return diversify(scored, limit)
+    }
+
+    /** Aynı yazardan en fazla 2 öneri. */
+    private fun diversify(list: List<Recommendation>, limit: Int): List<Recommendation> {
+        val perAuthor = HashMap<String, Int>()
+        val result = ArrayList<Recommendation>()
+        for (r in list) {
+            val c = perAuthor[r.book.author] ?: 0
+            if (c >= 2) continue
+            perAuthor[r.book.author] = c + 1
+            result += r
+            if (result.size >= limit) break
+        }
+        return result
+    }
+
+    /** Başlangıç için: giriş kolaylığı yüksek, henüz ilişki kurulmamış eserler. */
+    fun starters(books: List<Book>, user: Map<String, UserBook>, seed: Long, limit: Int = 10): List<Recommendation> =
+        books.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
+            .sortedByDescending { jitter(it.id, seed) }
+            .take(limit)
+            .map { Recommendation(it, 1.0, "Kısa sürede içine çeken bir başlangıç") }
+
+    /** Keşfet destesi: hiç kaydırılmamış eserler, öneri puanına göre. */
+    fun discoverDeck(
+        books: List<Book>,
+        user: Map<String, UserBook>,
+        category: Category?,
+        earlyHabit: Boolean,
+        seed: Long,
+    ): List<Book> {
+        val candidates = books.filter { user[it.id] == null && (category == null || it.category == category.id) }
+        val order = recommend(candidates, user, earlyHabit, seed, limit = Int.MAX_VALUE)
+            .associate { it.book.id to it.score }
+        val p = profile(books, user)
+        return candidates.sortedByDescending { book ->
+            val base = order[book.id] ?: 0.0
+            val catBoost = p.category[book.category] ?: 0.0
+            base + catBoost * 0.2
+        }
+    }
+
+    /**
+     * "Okumuş olabileceklerin" sıralaması (arşiv modu). Yönerge v2, Bölüm 7.2.
+     * Okunan serinin devamı ve okunan yazarlar öne alınır; reddedilen serinin devamı gösterilmez.
+     */
+    fun archiveDeck(books: List<Book>, user: Map<String, UserBook>, seed: Long): List<Book> {
+        val p = profile(books, user)
+        return books
+            .filter { user[it.id] == null }
+            .filterNot { b ->
+                val s = b.series
+                val i = b.seriesIndex
+                s != null && i != null && (p.rejectedSeries[s] ?: Int.MAX_VALUE) < i
+            }
+            .map { b ->
+                val s = b.series
+                val i = b.seriesIndex
+                var score = 0.0
+                if (s != null && i != null) {
+                    val readUpTo = p.readSeries[s] ?: 0
+                    score += when {
+                        readUpTo == i - 1 && i > 1 -> 3.0
+                        i == 1 -> 0.5
+                        else -> -1.0
+                    }
+                }
+                if (b.author in p.readAuthors) score += 1.0
+                if (b.easyEntry) score += 0.3
+                score += (p.category[b.category] ?: 0.0) * 0.3
+                b to score + jitter(b.id, seed)
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+}

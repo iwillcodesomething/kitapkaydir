@@ -1,0 +1,153 @@
+package com.kitapkaydir.app.data
+
+import androidx.room.withTransaction
+import com.kitapkaydir.habit.HabitEngine
+import com.kitapkaydir.habit.HabitSnapshot
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+enum class SwipeMode(val key: String) { DISCOVER("discover"), ARCHIVE("archive") }
+
+class LibraryRepository(
+    private val db: AppDatabase,
+    val prefs: Prefs,
+) {
+    private val zone: ZoneId get() = ZoneId.systemDefault()
+
+    val books: Flow<List<Book>> = db.bookDao().observeAll()
+
+    val userBooks: Flow<Map<String, UserBook>> =
+        db.userBookDao().observeAll().map { list -> list.associateBy { it.bookId } }
+
+    val sessions: Flow<List<ReadingSession>> = db.sessionDao().observeAll()
+
+    val library: Flow<List<BookWithStatus>> =
+        combine(books, userBooks) { b, u -> b.map { BookWithStatus(it, u[it.id]) } }
+
+    val habit: Flow<HabitSnapshot> =
+        combine(sessions, prefs.weeklyGoal) { list, goal ->
+            HabitEngine.compute(
+                readingDays = readingDays(list),
+                weeklyGoal = goal,
+                startDate = prefs.startDate,
+                today = LocalDate.now(zone),
+            )
+        }
+
+    fun readingDays(list: List<ReadingSession>): Set<LocalDate> =
+        list.filter { HabitEngine.countsAsReadingDay(it.minutes, it.pagesRead) }
+            .map { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() }
+            .toSet()
+
+    fun discoverCountToday(): Flow<Int> {
+        val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        return db.swipeEventDao().observeCountSince(since, SwipeMode.DISCOVER.key)
+    }
+
+    suspend fun seedIfEmpty() {
+        if (db.bookDao().count() == 0) db.bookDao().insertAll(SampleCatalog.books)
+    }
+
+    suspend fun recordSwipe(bookId: String, status: ReadingStatus, mode: SwipeMode) {
+        db.withTransaction {
+            val previous = db.userBookDao().get(bookId)
+            db.swipeEventDao().insert(
+                SwipeEvent(
+                    bookId = bookId,
+                    action = status.name,
+                    previousStatus = previous?.status,
+                    timestamp = System.currentTimeMillis(),
+                    mode = mode.key,
+                ),
+            )
+            upsertStatus(bookId, status, previous)
+        }
+    }
+
+    /** Son kaydırmayı geri alır; geri alınan kitabın kimliğini döndürür. */
+    suspend fun undoLastSwipe(): String? = db.withTransaction {
+        val last = db.swipeEventDao().last() ?: return@withTransaction null
+        val previous = ReadingStatus.from(last.previousStatus)
+        if (previous == null) {
+            db.userBookDao().delete(last.bookId)
+        } else {
+            upsertStatus(last.bookId, previous, db.userBookDao().get(last.bookId))
+        }
+        db.swipeEventDao().delete(last.id)
+        last.bookId
+    }
+
+    suspend fun setStatus(bookId: String, status: ReadingStatus) {
+        upsertStatus(bookId, status, db.userBookDao().get(bookId))
+    }
+
+    suspend fun clearStatus(bookId: String) = db.userBookDao().delete(bookId)
+
+    suspend fun drop(bookId: String, reason: String) {
+        val current = db.userBookDao().get(bookId)
+        db.userBookDao().upsert(
+            (current ?: UserBook(bookId = bookId, status = ReadingStatus.DROPPED.name, updatedAt = now()))
+                .copy(status = ReadingStatus.DROPPED.name, dropReason = reason, updatedAt = now()),
+        )
+    }
+
+    suspend fun setRating(bookId: String, rating: Int?) {
+        val current = db.userBookDao().get(bookId) ?: return
+        db.userBookDao().upsert(current.copy(rating = rating, updatedAt = now()))
+    }
+
+    suspend fun setNote(bookId: String, note: String?) {
+        val current = db.userBookDao().get(bookId) ?: return
+        db.userBookDao().upsert(current.copy(note = note?.takeIf { it.isNotBlank() }, updatedAt = now()))
+    }
+
+    suspend fun saveSession(
+        bookId: String?,
+        startedAt: Long,
+        endedAt: Long,
+        minutes: Int,
+        pagesRead: Int,
+        endPage: Int?,
+        note: String?,
+        mood: Int?,
+    ) {
+        db.withTransaction {
+            db.sessionDao().insert(
+                ReadingSession(
+                    bookId = bookId,
+                    startedAt = startedAt,
+                    endedAt = endedAt,
+                    minutes = minutes,
+                    pagesRead = pagesRead,
+                    endPage = endPage,
+                    note = note?.takeIf { it.isNotBlank() },
+                    mood = mood,
+                ),
+            )
+            if (bookId != null) {
+                val current = db.userBookDao().get(bookId)
+                val base = current ?: UserBook(bookId = bookId, status = ReadingStatus.READING.name, updatedAt = now())
+                db.userBookDao().upsert(
+                    base.copy(
+                        status = if (base.statusEnum == ReadingStatus.READ) base.status else ReadingStatus.READING.name,
+                        currentPage = endPage ?: base.currentPage,
+                        updatedAt = now(),
+                    ),
+                )
+            }
+        }
+    }
+
+    private suspend fun upsertStatus(bookId: String, status: ReadingStatus, current: UserBook?) {
+        db.userBookDao().upsert(
+            (current ?: UserBook(bookId = bookId, status = status.name, updatedAt = now()))
+                .copy(status = status.name, updatedAt = now()),
+        )
+    }
+
+    private fun now() = System.currentTimeMillis()
+}

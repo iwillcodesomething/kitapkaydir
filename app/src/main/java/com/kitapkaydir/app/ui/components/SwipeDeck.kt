@@ -1,0 +1,394 @@
+package com.kitapkaydir.app.ui.components
+
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.QuestionMark
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.kitapkaydir.app.data.Book
+import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.data.categoryEnum
+import com.kitapkaydir.app.ui.theme.LocalSwipeColors
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/** Yönerge v2, Bölüm 4: sağ okudum, sol okumadım, yukarı okumak istiyorum, aşağı emin değilim. */
+enum class SwipeDirection(val status: ReadingStatus) {
+    RIGHT(ReadingStatus.READ),
+    LEFT(ReadingStatus.NOT_READ),
+    UP(ReadingStatus.WANT),
+    DOWN(ReadingStatus.UNSURE),
+}
+
+private class SwipeCardState {
+    var dx by mutableFloatStateOf(0f)
+    var dy by mutableFloatStateOf(0f)
+
+    fun decide(thresholdX: Float, thresholdY: Float, allowVertical: Boolean): SwipeDirection? {
+        val horizontal = abs(dx) >= abs(dy) || !allowVertical
+        return when {
+            horizontal && dx > thresholdX -> SwipeDirection.RIGHT
+            horizontal && dx < -thresholdX -> SwipeDirection.LEFT
+            !horizontal && dy < -thresholdY -> SwipeDirection.UP
+            !horizontal && dy > thresholdY -> SwipeDirection.DOWN
+            else -> null
+        }
+    }
+
+    suspend fun reset() = coroutineScope {
+        launch { animate(dx, 0f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f)) { v, _ -> dx = v } }
+        launch { animate(dy, 0f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f)) { v, _ -> dy = v } }
+    }
+
+    suspend fun flyOut(direction: SwipeDirection, width: Float, height: Float) = coroutineScope {
+        val (tx, ty) = when (direction) {
+            SwipeDirection.RIGHT -> width * 1.6f to dy
+            SwipeDirection.LEFT -> -width * 1.6f to dy
+            SwipeDirection.UP -> dx to -height * 1.4f
+            SwipeDirection.DOWN -> dx to height * 1.4f
+        }
+        launch { animate(dx, tx, animationSpec = tween(240)) { v, _ -> dx = v } }
+        launch { animate(dy, ty, animationSpec = tween(240)) { v, _ -> dy = v } }
+    }
+}
+
+@Composable
+fun SwipeDeck(
+    books: List<Book>,
+    allowVertical: Boolean,
+    onSwiped: (Book, SwipeDirection) -> Unit,
+    onOpen: (Book) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val top = books.getOrNull(0)
+    val next = books.getOrNull(1)
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    var busy by remember { mutableStateOf(false) }
+    var areaW by remember { mutableFloatStateOf(1f) }
+    var areaH by remember { mutableFloatStateOf(1f) }
+    val state = remember(top?.id) { SwipeCardState() }
+
+    LaunchedEffect(top?.id) { busy = false }
+
+    val thresholdX = areaW * 0.26f
+    val thresholdY = areaH * 0.16f
+
+    fun commit(direction: SwipeDirection) {
+        val book = top ?: return
+        if (busy) return
+        busy = true
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            state.flyOut(direction, areaW, areaH)
+            onSwiped(book, direction)
+        }
+    }
+
+    val horizontal = abs(state.dx) >= abs(state.dy) || !allowVertical
+    val progress = if (horizontal) {
+        (abs(state.dx) / thresholdX).coerceIn(0f, 1f)
+    } else {
+        (abs(state.dy) / thresholdY).coerceIn(0f, 1f)
+    }
+
+    Column(modifier) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onSizeChanged {
+                    areaW = it.width.toFloat().coerceAtLeast(1f)
+                    areaH = it.height.toFloat().coerceAtLeast(1f)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (next != null) {
+                val scale = 0.93f + 0.07f * progress
+                BookCard(
+                    book = next,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 0.6f + 0.4f * progress
+                        },
+                )
+            }
+
+            if (top != null) {
+                BookCard(
+                    book = top,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .graphicsLayer {
+                            translationX = state.dx
+                            translationY = state.dy
+                            rotationZ = (state.dx / areaW) * 14f
+                        }
+                        .pointerInput(top.id) { detectTapGestures(onTap = { onOpen(top) }) }
+                        .pointerInput(top.id, allowVertical) {
+                            detectDragGestures(
+                                onDragEnd = {
+                                    val dir = state.decide(areaW * 0.26f, areaH * 0.16f, allowVertical)
+                                    if (dir != null) commit(dir) else scope.launch { state.reset() }
+                                },
+                                onDragCancel = { scope.launch { state.reset() } },
+                            ) { change, amount ->
+                                if (!busy) {
+                                    change.consume()
+                                    state.dx += amount.x
+                                    state.dy += if (allowVertical) amount.y else amount.y * 0.25f
+                                }
+                            }
+                        },
+                    stamp = when {
+                        progress < 0.08f -> null
+                        horizontal && state.dx > 0 -> SwipeDirection.RIGHT
+                        horizontal -> SwipeDirection.LEFT
+                        state.dy < 0 -> SwipeDirection.UP
+                        else -> SwipeDirection.DOWN
+                    },
+                    stampAlpha = progress,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        DeckButtons(
+            enabled = top != null,
+            allowVertical = allowVertical,
+            onAction = { commit(it) },
+        )
+    }
+}
+
+@Composable
+private fun BookCard(
+    book: Book,
+    modifier: Modifier = Modifier,
+    stamp: SwipeDirection? = null,
+    stampAlpha: Float = 0f,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 10.dp,
+        tonalElevation = 0.dp,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BoxWithConstraints(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val coverHeight = minOf(maxHeight, maxWidth * 1.5f) * 0.94f
+                    BookCover(book, Modifier.height(coverHeight), size = CoverSize.Large, elevation = 12.dp)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    book.title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    book.author,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MetaChip(book.categoryEnum.label)
+                    book.year?.let { MetaChip(it.toString()) }
+                    if (book.easyEntry) MetaChip("Kolay başlangıç", highlight = true)
+                }
+            }
+            if (stamp != null) {
+                SwipeStamp(stamp, Modifier.align(Alignment.TopCenter).padding(top = 28.dp), stampAlpha)
+            }
+        }
+    }
+}
+
+@Composable
+fun MetaChip(text: String, highlight: Boolean = false) {
+    val bg = if (highlight) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainer
+    val fg = if (highlight) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = fg,
+        modifier = Modifier
+            .background(bg, RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        maxLines = 1,
+    )
+}
+
+private fun SwipeDirection.label(): String = when (this) {
+    SwipeDirection.RIGHT -> "OKUDUM"
+    SwipeDirection.LEFT -> "OKUMADIM"
+    SwipeDirection.UP -> "OKUMAK İSTİYORUM"
+    SwipeDirection.DOWN -> "EMİN DEĞİLİM"
+}
+
+@Composable
+private fun SwipeDirection.color(): Color {
+    val c = LocalSwipeColors.current
+    return when (this) {
+        SwipeDirection.RIGHT -> c.read
+        SwipeDirection.LEFT -> c.notRead
+        SwipeDirection.UP -> c.want
+        SwipeDirection.DOWN -> c.unsure
+    }
+}
+
+@Composable
+private fun SwipeStamp(direction: SwipeDirection, modifier: Modifier, alpha: Float) {
+    val color = direction.color()
+    Text(
+        direction.label(),
+        style = MaterialTheme.typography.titleMedium,
+        color = color,
+        modifier = modifier
+            .graphicsLayer {
+                this.alpha = alpha
+                rotationZ = when (direction) {
+                    SwipeDirection.RIGHT -> -8f
+                    SwipeDirection.LEFT -> 8f
+                    else -> 0f
+                }
+            }
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+            .border(2.dp, color, RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun DeckButtons(
+    enabled: Boolean,
+    allowVertical: Boolean,
+    onAction: (SwipeDirection) -> Unit,
+) {
+    val c = LocalSwipeColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Top,
+    ) {
+        ActionButton(Icons.Filled.Close, "Okumadım", c.notRead, enabled) { onAction(SwipeDirection.LEFT) }
+        if (allowVertical) {
+            ActionButton(Icons.Filled.QuestionMark, "Emin değilim", c.unsure, enabled) { onAction(SwipeDirection.DOWN) }
+            ActionButton(Icons.Filled.Bookmark, "Okumak\nistiyorum", c.want, enabled) { onAction(SwipeDirection.UP) }
+        }
+        ActionButton(Icons.Filled.Check, "Okudum", c.read, enabled, large = true) { onAction(SwipeDirection.RIGHT) }
+    }
+}
+
+@Composable
+private fun ActionButton(
+    icon: ImageVector,
+    label: String,
+    color: Color,
+    enabled: Boolean,
+    large: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .widthIn(min = 72.dp)
+            .semantics { contentDescription = label.replace("\n", " ") },
+    ) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            enabled = enabled,
+            shape = CircleShape,
+            modifier = Modifier.size(if (large) 64.dp else 56.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = color.copy(alpha = 0.14f),
+                contentColor = color,
+            ),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(if (large) 30.dp else 24.dp))
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
+    }
+}

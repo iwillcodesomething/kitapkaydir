@@ -1,0 +1,180 @@
+package com.kitapkaydir.app.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kitapkaydir.app.data.Category
+import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.data.SwipeMode
+import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.components.EmptyState
+import com.kitapkaydir.app.ui.components.SwipeDeck
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DiscoverScreen(
+    vm: AppViewModel,
+    onOpenBook: (String) -> Unit,
+    onGoRead: () -> Unit,
+) {
+    val state by vm.discover.collectAsStateWithLifecycle()
+    val undo by vm.undoAvailable.collectAsStateWithLifecycle()
+    val recs by vm.recommendations.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 8.dp, top = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Keşfet", style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+            IconButton(onClick = { vm.undo() }, enabled = undo) {
+                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Son kaydırmayı geri al")
+            }
+        }
+
+        SingleChoiceSegmentedButtonRow(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            SegmentedButton(
+                selected = state.mode == SwipeMode.DISCOVER,
+                onClick = { vm.setMode(SwipeMode.DISCOVER) },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            ) { Text("Yeni kitaplar") }
+            SegmentedButton(
+                selected = state.mode == SwipeMode.ARCHIVE,
+                onClick = { vm.setMode(SwipeMode.ARCHIVE) },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+            ) { Text("Okuduklarımı ekle") }
+        }
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                FilterChip(selected = state.category == null, onClick = { vm.setCategory(null) }, label = { Text("Tümü") })
+            }
+            items(Category.entries) { c ->
+                FilterChip(
+                    selected = state.category == c,
+                    onClick = { vm.setCategory(if (state.category == c) null else c) },
+                    label = { Text(c.label) },
+                )
+            }
+        }
+
+        Text(
+            text = if (state.mode == SwipeMode.DISCOVER) {
+                "Sağa okudum · Sola okumadım · Yukarı okumak istiyorum · Aşağı emin değilim"
+            } else {
+                "Daha önce okuduklarını hızlıca ekle: sağa okudum, sola okumadım."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        )
+
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+        ) {
+            when {
+                !state.loaded -> Unit
+                state.onBreak -> BreakCard(
+                    wantCount = recs.wantList.size,
+                    onRead = onGoRead,
+                    onMore = { vm.moreCards() },
+                )
+                state.deck.isEmpty() -> EmptyState(
+                    icon = Icons.Filled.DoneAll,
+                    title = "Bu raftaki tüm kitaplara baktın",
+                    body = "Başka bir kategori seçebilir ya da okuma listendeki bir kitaba başlayabilirsin.",
+                    modifier = Modifier.align(Alignment.Center),
+                    action = { OutlinedButton(onClick = { vm.setCategory(null) }) { Text("Tüm kategoriler") } },
+                )
+                else -> SwipeDeck(
+                    books = state.deck,
+                    allowVertical = state.mode == SwipeMode.DISCOVER,
+                    onSwiped = { book, dir ->
+                        val status = if (state.mode == SwipeMode.ARCHIVE && dir.status != ReadingStatus.READ) {
+                            ReadingStatus.NOT_READ
+                        } else {
+                            dir.status
+                        }
+                        vm.swipe(book, status)
+                    },
+                    onOpen = { onOpenBook(it.id) },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+
+        if (state.mode == SwipeMode.DISCOVER && !state.onBreak && state.deck.isNotEmpty()) {
+            Text(
+                "Bugün ${state.seenToday} kitaba baktın",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BreakCard(wantCount: Int, onRead: () -> Unit, onMore: () -> Unit) {
+    EmptyState(
+        icon = Icons.Filled.LocalCafe,
+        title = "Bugün güzel bir keşif yaptın",
+        body = if (wantCount > 0) {
+            "Okuma listende $wantCount kitap seni bekliyor. Birkaç sayfa okumaya ne dersin?"
+        } else {
+            "Şimdi birkaç sayfa okumaya ne dersin? Keşfe yarın devam edebilirsin."
+        },
+        modifier = Modifier.fillMaxSize().padding(top = 24.dp),
+        action = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Button(onClick = onRead, modifier = Modifier.height(52.dp)) { Text("Okumaya başla") }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onMore) { Text("30 kart daha") }
+            }
+        },
+    )
+}
