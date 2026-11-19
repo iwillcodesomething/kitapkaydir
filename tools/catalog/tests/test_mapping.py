@@ -1,0 +1,78 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import mapping as m  # noqa: E402
+
+
+def row(**kw):
+    base = dict(qid="Q1", title_tr="Kitap")
+    base.update(kw)
+    return m.WorkRow(**base)
+
+
+class MappingTest(unittest.TestCase):
+    def test_yil_ayristirma(self):
+        self.assertEqual(m.parse_year("1943-01-01T00:00:00Z"), 1943)
+        self.assertIsNone(m.parse_year("-0375-01-01T00:00:00Z"))
+        self.assertIsNone(m.parse_year(None))
+
+    def test_sira_numarasi(self):
+        self.assertEqual(m.parse_ordinal("3"), 3)
+        self.assertIsNone(m.parse_ordinal("III"))
+
+    def test_turkce_normallestirme(self):
+        self.assertEqual(m.normalize("Kürk Mantolu Madonna"), m.normalize("KÜRK MANTOLU MADONNA"))
+        self.assertEqual(m.normalize("İçimizdeki Şeytan!"), "icimizdeki seytan")
+
+    def test_turk_romani_turk_edebiyatina_gider(self):
+        r = row(classes={"Q8261"}, author_countries={"Q43"}, year=1943)
+        self.assertEqual(m.categorize(r), "turk")
+
+    def test_eski_yabanci_roman_klasik_olur(self):
+        r = row(classes={"Q8261"}, author_countries={"Q34266"}, year=1866)
+        self.assertEqual(m.categorize(r), "klasik")
+
+    def test_tur_etiketi_once_gelir(self):
+        r = row(classes={"Q8261"}, genre_labels={"science fiction"}, year=1932)
+        self.assertEqual(m.categorize(r), "bilimkurgu")
+        r = row(classes={"Q8261"}, genre_labels={"detective fiction"}, year=1934)
+        self.assertEqual(m.categorize(r), "polisiye")
+
+    def test_genel_kitap_sinifi_yalnizca_taninan_turle_alinir(self):
+        self.assertIsNone(m.categorize(row(classes={"Q571"})))
+        self.assertIsNone(m.categorize(row(classes={"Q571"}, genre_labels={"religious text"})))
+        self.assertEqual(m.categorize(row(classes={"Q571"}, genre_labels={"popular science"})), "bilim")
+
+    def test_kalite_kapisi(self):
+        ok = {"title": "A", "author": "B", "category": "roman", "description": "Bir roman", "coverId": None}
+        self.assertTrue(m.quality_gate(ok)[0])
+        self.assertFalse(m.quality_gate({**ok, "author": ""})[0])
+        self.assertFalse(m.quality_gate({**ok, "description": None})[0])
+        self.assertTrue(m.quality_gate({**ok, "description": None, "coverId": 123})[0])
+        self.assertFalse(m.quality_gate({**ok, "category": "bilinmeyen"})[0])
+
+    def test_isbn_secimi_turk_onekini_one_alir(self):
+        picked = m.pick_isbns(["0140449132", "978-975-07-0000-1", "9780140449136", "abc"])
+        self.assertEqual(picked[0], "9789750700001")
+        self.assertNotIn("abc", picked)
+
+    def test_kolay_baslangic(self):
+        self.assertTrue(m.easy_entry("roman", 180))
+        self.assertFalse(m.easy_entry("roman", 600))
+        self.assertFalse(m.easy_entry("felsefe", 120))
+        self.assertFalse(m.easy_entry("roman", None))
+
+    def test_aciklama_temizligi(self):
+        self.assertEqual(m.clean_description("sabahattin Ali'nin romanı", "Kürk"), "Sabahattin Ali'nin romanı")
+        self.assertIsNone(m.clean_description("kitap", "Kürk"))
+
+    def test_kategoriler_uygulamayla_ayni(self):
+        model = (Path(__file__).resolve().parents[3] / "app/src/main/java/com/kitapkaydir/app/data/Model.kt").read_text()
+        for c in m.CATEGORIES:
+            self.assertIn(f'"{c}"', model, c)
+
+
+if __name__ == "__main__":
+    unittest.main()

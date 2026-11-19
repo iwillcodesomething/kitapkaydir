@@ -1,0 +1,188 @@
+"""Wikidata satırlarını KitapKaydır eser modeline dönüştüren saf fonksiyonlar.
+
+Ağ erişimi gerektirmez; tests/ altındaki birim testleriyle doğrulanır.
+Yönerge v2, Bölüm 6.1 ve 6.2.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+
+# Uygulamadaki Category.id değerleriyle birebir aynı olmalı.
+CATEGORIES = [
+    "turk", "klasik", "cocuk", "roman", "bilimkurgu", "fantastik",
+    "polisiye", "tarih", "felsefe", "bilim", "gelisim",
+]
+
+# Wikidata sınıfları: hangi tür eserleri aldığımız ve kurmaca olup olmadıkları.
+FICTION_CLASSES = {
+    "Q8261": "roman",                 # novel
+    "Q149537": "novella",             # novella
+    "Q1279564": "short_story_collection",
+    "Q7725634": "literary_work",
+}
+GENERAL_CLASSES = {
+    "Q571": "book",
+    "Q47461344": "written_work",
+}
+
+TURKIYE = {"Q43", "Q12560"}           # Türkiye, Osmanlı İmparatorluğu
+TURKCE = {"Q256", "Q36730"}            # Türkçe, Osmanlı Türkçesi
+
+# Tür etiketlerinin (İngilizce) anahtar kelimelerine göre kategori eşlemesi. Sıra önemlidir.
+GENRE_KEYWORDS = [
+    ("bilimkurgu", ("science fiction", "dystopia", "cyberpunk", "space opera")),
+    ("fantastik", ("fantasy",)),
+    ("polisiye", ("detective", "crime", "mystery", "thriller", "spy fiction", "noir")),
+    ("cocuk", ("children", "young adult", "fairy tale", "picture book")),
+    ("gelisim", ("self-help", "self help", "personal development")),
+    ("felsefe", ("philosoph",)),
+    ("bilim", ("popular science", "science book", "natural history")),
+    ("tarih", ("history", "historical", "historiography", "memoir", "biography", "autobiography")),
+]
+
+# Kurmaca dışı eserler için yalnızca bu kategoriler kabul edilir.
+NONFICTION_OK = {"felsefe", "bilim", "tarih", "gelisim", "cocuk"}
+
+CLASSIC_BEFORE_YEAR = 1950
+
+
+@dataclass
+class WorkRow:
+    """Bir Wikidata eserinin toplanmış hali (SPARQL satırları birleştirildikten sonra)."""
+    qid: str
+    title_tr: str
+    title_en: str | None = None
+    description_tr: str | None = None
+    authors: list[str] = field(default_factory=list)
+    author_countries: set[str] = field(default_factory=set)
+    year: int | None = None
+    classes: set[str] = field(default_factory=set)
+    genre_labels: set[str] = field(default_factory=set)
+    countries: set[str] = field(default_factory=set)
+    languages: set[str] = field(default_factory=set)
+    series_title: str | None = None
+    series_index: int | None = None
+    sitelinks: int = 0
+
+
+def qid_of(uri: str | None) -> str | None:
+    if not uri:
+        return None
+    m = re.search(r"(Q\d+)$", uri)
+    return m.group(1) if m else None
+
+
+def parse_year(value: str | None) -> int | None:
+    """'1943-01-01T00:00:00Z' -> 1943. Milattan önceki ve geçersiz tarihler None döner."""
+    if not value:
+        return None
+    m = re.match(r"^(-?)(\d{1,4})-", value)
+    if not m or m.group(1) == "-":
+        return None
+    year = int(m.group(2))
+    return year if 1 <= year <= 2100 else None
+
+
+def parse_ordinal(value: str | None) -> int | None:
+    if not value:
+        return None
+    m = re.match(r"^\s*(\d{1,3})\s*$", value)
+    return int(m.group(1)) if m else None
+
+
+def is_label_usable(label: str | None, qid: str) -> bool:
+    """Etiket yoksa ya da yalnızca Q kimliğinden ibaretse kullanılamaz."""
+    return bool(label) and label.strip() != "" and label.strip() != qid
+
+
+def normalize(text: str) -> str:
+    """Eşleştirme için Türkçe duyarlı normalleştirme: küçük harf, aksan ve noktalama temizliği."""
+    t = text.replace("İ", "i").replace("I", "ı").lower()
+    t = t.replace("ı", "i")
+    t = unicodedata.normalize("NFKD", t)
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    t = re.sub(r"[^\w\s]", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def is_turkish(row: WorkRow) -> bool:
+    return bool(row.countries & TURKIYE or row.languages & TURKCE or row.author_countries & TURKIYE)
+
+
+def genre_category(row: WorkRow) -> str | None:
+    labels = " | ".join(sorted(row.genre_labels)).lower()
+    for category, keywords in GENRE_KEYWORDS:
+        if any(k in labels for k in keywords):
+            return category
+    return None
+
+
+def is_fiction(row: WorkRow) -> bool:
+    return bool(row.classes & FICTION_CLASSES.keys())
+
+
+def categorize(row: WorkRow) -> str | None:
+    """Eserin uygulamadaki kategorisini belirler; uygun kategori yoksa None (eser alınmaz)."""
+    genre = genre_category(row)
+    fiction = is_fiction(row)
+
+    if not fiction:
+        # Genel "kitap / yazılı eser" sınıfları çok heterojen (kanun, kutsal metin, ansiklopedi...).
+        # Yalnızca tanınan bir kurmaca dışı türe sahip olanları alırız.
+        return genre if genre in NONFICTION_OK else None
+
+    if genre in ("bilimkurgu", "fantastik", "polisiye", "cocuk"):
+        return genre
+    if is_turkish(row):
+        return "turk"
+    if row.year is not None and row.year < CLASSIC_BEFORE_YEAR:
+        return "klasik"
+    if genre == "tarih":
+        return "roman"
+    return "roman"
+
+
+def easy_entry(category: str, pages: int | None) -> bool:
+    """Editoryal başlangıç değeri: kısa ve ağır olmayan kurmaca/çocuk kitapları."""
+    if pages is None or category in ("felsefe", "bilim"):
+        return False
+    return pages <= 220
+
+
+def quality_gate(book: dict) -> tuple[bool, str | None]:
+    """Yönerge v2, 6.1/4: doğrulanmış ad ve yazar, kategori, tanıtım cümlesi veya kapak."""
+    if not book.get("title"):
+        return False, "ad yok"
+    if not book.get("author"):
+        return False, "yazar yok"
+    if book.get("category") not in CATEGORIES:
+        return False, "kategori yok"
+    if not book.get("description") and not book.get("coverId"):
+        return False, "ne tanıtım ne kapak var"
+    return True, None
+
+
+TURKISH_ISBN_PREFIXES = ("978605", "978975", "978625", "975", "605")
+
+
+def pick_isbns(isbns: list[str], limit: int = 5) -> list[str]:
+    """Türkiye ISBN önekli olanları öne alır; yalnızca geçerli uzunlukta olanları tutar."""
+    clean = []
+    for raw in isbns:
+        digits = re.sub(r"[^0-9Xx]", "", raw)
+        if len(digits) in (10, 13) and digits not in clean:
+            clean.append(digits.upper())
+    clean.sort(key=lambda i: (not i.startswith(TURKISH_ISBN_PREFIXES), len(i) != 13))
+    return clean[:limit]
+
+
+def clean_description(text: str | None, title: str) -> str | None:
+    """Wikidata açıklamasını kullanılabilir hale getirir; tek kelimelik/anlamsız açıklamaları eler."""
+    if not text:
+        return None
+    t = text.strip()
+    if len(t) < 8 or normalize(t) == normalize(title):
+        return None
+    return t[0].upper() + t[1:]

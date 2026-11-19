@@ -1,0 +1,4 @@
+# Editoryal katman (Yönerge v2, 6.1). Boş alanlar otomatik değeri korur.
+# category: turk, klasik, cocuk, roman, bilimkurgu, fantastik, polisiye, tarih, felsefe, bilim, gelisim
+# easy / exclude: 1 veya 0. not: serbest açıklama.
+wikidata_id,category,easy,exclude,not
