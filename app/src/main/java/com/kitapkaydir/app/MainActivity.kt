@@ -1,5 +1,6 @@
 package com.kitapkaydir.app
 
+import com.kitapkaydir.app.ui.L
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -47,6 +48,7 @@ import com.kitapkaydir.app.ui.screens.SettingsScreen
 import com.kitapkaydir.app.ui.screens.StatsScreen
 import com.kitapkaydir.app.data.ThemeMode
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kitapkaydir.app.ui.screens.BookDetailScreen
@@ -72,8 +74,12 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            L.override = settings.language
             KitapKaydirTheme(darkTheme = dark) {
-                AppRoot(vm, startOnboarding = !settings.onboarded)
+                // Dil değişince tüm arayüz yeni dille yeniden kurulur.
+                key(settings.language) {
+                    AppRoot(vm, startOnboarding = !settings.onboarded)
+                }
             }
         }
     }
@@ -81,14 +87,18 @@ class MainActivity : ComponentActivity() {
 
 private enum class Tab(
     val route: String,
-    val label: String,
+    private val trLabel: String,
+    private val enLabel: String,
     val selectedIcon: ImageVector,
     val icon: ImageVector,
 ) {
-    TODAY("today", "Bugün", Icons.Filled.WbSunny, Icons.Outlined.WbSunny),
-    DISCOVER("discover", "Keşfet", Icons.Filled.Style, Icons.Outlined.Style),
-    RECS("recs", "Önerilenler", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
-    LIBRARY("library", "Kütüphanem", Icons.Filled.LocalLibrary, Icons.Outlined.LocalLibrary),
+    TODAY("today", "Bugün", "Today", Icons.Filled.WbSunny, Icons.Outlined.WbSunny),
+    DISCOVER("discover", "Keşfet", "Discover", Icons.Filled.Style, Icons.Outlined.Style),
+    RECS("recs", "Önerilenler", "For you", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
+    LIBRARY("library", "Kütüphanem", "Library", Icons.Filled.LocalLibrary, Icons.Outlined.LocalLibrary),
+    ;
+
+    val label: String get() = L.t(trLabel, enLabel)
 }
 
 private fun NavHostController.switchTab(route: String) {

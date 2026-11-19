@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,15 +79,15 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                     context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                 }
             }.isSuccess
-            snackbar.showSnackbar(if (ok) done else "Dosya yazılamadı.")
+            snackbar.showSnackbar(if (ok) done else L.t("Dosya yazılamadı.", "Couldn't write the file."))
         }
     }
 
     val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
-        write(it, { vm.exportJson() }, "Yedek kaydedildi.")
+        write(it, { vm.exportJson() }, L.t("Yedek kaydedildi.", "Backup saved."))
     }
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
-        write(it, { vm.exportCsv() }, "Kitap listesi kaydedildi.")
+        write(it, { vm.exportCsv() }, L.t("Kitap listesi kaydedildi.", "Book list saved."))
     }
     val importJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -95,11 +96,11 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 val text = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
                 } ?: error("okunamadı")
-                "${vm.importJson(text)} kitap durumu geri yüklendi."
+                L.t("${vm.importJson(text)} kitap durumu geri yüklendi.", "${vm.importJson(text)} book statuses restored.")
             } catch (e: IllegalArgumentException) {
-                e.message ?: "Dosya okunamadı."
+                e.message ?: L.t("Dosya okunamadı.", "Couldn't read the file.")
             } catch (e: Exception) {
-                "Dosya okunamadı."
+                L.t("Dosya okunamadı.", "Couldn't read the file.")
             }
             snackbar.showSnackbar(message)
         }
@@ -108,8 +109,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ayarlar") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } },
+                title = { Text(L.t("Ayarlar", "Settings")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("Geri", "Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -123,24 +124,24 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 32.dp),
         ) {
-            Group("Okuma alışkanlığı")
-            Item("Haftalık hedef", "Haftada ${habit?.weeklyGoal ?: 5} gün") { dialog = SettingsDialog.GOAL }
+            Group(L.t("Okuma alışkanlığı", "Reading habit"))
+            Item(L.t("Haftalık hedef", "Weekly goal"), L.t("Haftada ${habit?.weeklyGoal ?: 5} gün", "${habit?.weeklyGoal ?: 5} days a week")) { dialog = SettingsDialog.GOAL }
             Item(
-                "Okuma anı",
+                L.t("Okuma anı", "Reading moment"),
                 "${settings.momentAnchor}, ${settings.momentPlace.lowercase()} · " +
                     "%02d:%02d".format(settings.momentMinutes / 60, settings.momentMinutes % 60),
             ) { dialog = SettingsDialog.TIME }
-            Toggle("Okuma anı hatırlatması", "Günde en fazla bir kez; o gün okuduysan gelmez.", settings.remindersEnabled) { v ->
+            Toggle(L.t("Okuma anı hatırlatması", "Reading moment reminder"), L.t("Günde en fazla bir kez; o gün okuduysan gelmez.", "At most once a day; skipped if you've already read."), settings.remindersEnabled) { v ->
                 vm.updateSettings { it.copy(remindersEnabled = v) }
             }
             Toggle(
-                "Okurken Rahatsız Etmeyin",
-                "Okuma oturumunda bildirimler sessize alınır, bitince eski haline döner.",
+                L.t("Okurken Rahatsız Etmeyin", "Do Not Disturb while reading"),
+                L.t("Okuma oturumunda bildirimler sessize alınır, bitince eski haline döner.", "Notifications are silenced during a session and restored afterwards."),
                 settings.dndDuringSession,
             ) { v ->
                 val nm = context.getSystemService(android.app.NotificationManager::class.java)
                 if (v && !nm.isNotificationPolicyAccessGranted) {
-                    scope.launch { snackbar.showSnackbar("Açılan ekranda KitapKaydır'a Rahatsız Etmeyin izni ver.") }
+                    scope.launch { snackbar.showSnackbar(L.t("Açılan ekranda KitapKaydır'a Rahatsız Etmeyin izni ver.", "On the next screen, allow KitapKaydır to use Do Not Disturb.")) }
                     runCatching {
                         context.startActivity(
                             android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
@@ -150,16 +151,16 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 }
                 vm.updateSettings { it.copy(dndDuringSession = v) }
             }
-            Toggle("Haftalık özet", "Pazar akşamı haftanın kısa özeti.", settings.weeklySummary) { v ->
+            Toggle(L.t("Haftalık özet", "Weekly summary"), L.t("Pazar akşamı haftanın kısa özeti.", "A short recap of your week on Sunday evening."), settings.weeklySummary) { v ->
                 vm.updateSettings { it.copy(weeklySummary = v) }
             }
 
-            Group("Görünüm")
+            Group(L.t("Görünüm", "Appearance"))
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text("Tema", style = MaterialTheme.typography.titleMedium)
+                Text(L.t("Tema", "Theme"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    val options = listOf(ThemeMode.SYSTEM to "Sistem", ThemeMode.LIGHT to "Açık", ThemeMode.DARK to "Koyu")
+                    val options = listOf(ThemeMode.SYSTEM to L.t("Sistem", "System"), ThemeMode.LIGHT to L.t("Açık", "Light"), ThemeMode.DARK to L.t("Koyu", "Dark"))
                     options.forEachIndexed { i, (mode, label) ->
                         SegmentedButton(
                             selected = settings.theme == mode,
@@ -169,15 +170,29 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                     }
                 }
             }
-            Toggle("Animasyonları azalt", "Kart geçişleri daha sade olur.", settings.reduceMotion) { v ->
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(L.t("Dil", "Language"), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val langs = listOf(null to L.t("Cihaz", "Device"), "tr" to "Türkçe", "en" to "English")
+                    langs.forEachIndexed { i, (code, label) ->
+                        SegmentedButton(
+                            selected = settings.language == code,
+                            onClick = { vm.updateSettings { it.copy(language = code) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, langs.size),
+                        ) { Text(label) }
+                    }
+                }
+            }
+            Toggle(L.t("Animasyonları azalt", "Reduce animations"), L.t("Kart geçişleri daha sade olur.", "Card transitions become simpler."), settings.reduceMotion) { v ->
                 vm.updateSettings { it.copy(reduceMotion = v) }
             }
 
-            Group("Keşfet")
+            Group(L.t("Keşfet", "Discover"))
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text("Keşif molası", style = MaterialTheme.typography.titleMedium)
+                Text(L.t("Keşif molası", "Discovery break"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Kaç kartta bir okumaya davet edilmek istersin?",
+                    L.t("Kaç kartta bir okumaya davet edilmek istersin?", "After how many cards should we invite you to read?"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -189,26 +204,26 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 }
             }
 
-            Group("Gizlilik ve veri")
+            Group(L.t("Gizlilik ve veri", "Privacy and data"))
             Toggle(
-                "Önerilere anonim katkı",
-                "Okuma listen adın olmadan, toplu olarak önerileri iyileştirmek için kullanılır.",
+                L.t("Önerilere anonim katkı", "Anonymous contribution to suggestions"),
+                L.t("Okuma listen adın olmadan, toplu olarak önerileri iyileştirmek için kullanılır.", "Your reading list is used in aggregate, without your name, to improve suggestions."),
                 settings.dataConsent,
             ) { v -> vm.updateSettings { it.copy(dataConsent = v) } }
-            Item("Yedek al (JSON)", "Durumların, notların ve okuma oturumların") { exportJson.launch("kitapkaydir-yedek.json") }
-            Item("Kitap listesini dışa aktar (CSV)", "Tablo programlarında açılabilir") { exportCsv.launch("kitapkaydir-liste.csv") }
-            Item("Yedekten geri yükle", "Daha önce aldığın JSON yedeği") { importJson.launch(arrayOf("application/json", "text/plain", "*/*")) }
-            Item("Tüm verilerimi sil", "Okuma geçmişin, notların ve ayarların kalıcı olarak silinir", danger = true) {
+            Item(L.t("Yedek al (JSON)", "Back up (JSON)"), L.t("Durumların, notların ve okuma oturumların", "Your statuses, notes and reading sessions")) { exportJson.launch("kitapkaydir-yedek.json") }
+            Item(L.t("Kitap listesini dışa aktar (CSV)", "Export book list (CSV)"), L.t("Tablo programlarında açılabilir", "Opens in spreadsheet apps")) { exportCsv.launch("kitapkaydir-liste.csv") }
+            Item(L.t("Yedekten geri yükle", "Restore from backup"), L.t("Daha önce aldığın JSON yedeği", "A JSON backup you saved earlier")) { importJson.launch(arrayOf("application/json", "text/plain", "*/*")) }
+            Item(L.t("Tüm verilerimi sil", "Delete all my data"), L.t("Okuma geçmişin, notların ve ayarların kalıcı olarak silinir", "Your reading history, notes and settings are permanently deleted"), danger = true) {
                 dialog = SettingsDialog.DELETE
             }
 
-            Group("Hakkında")
-            Item("İlk açılış rehberini yeniden göster", null) {
+            Group(L.t("Hakkında", "About"))
+            Item(L.t("İlk açılış rehberini yeniden göster", "Show the welcome guide again"), null) {
                 vm.updateSettings { it.copy(onboarded = false) }
                 onRestartOnboarding()
             }
-            Item("Veri kaynakları ve lisanslar", null) { dialog = SettingsDialog.SOURCES }
-            Item("Gizlilik", null) { dialog = SettingsDialog.PRIVACY }
+            Item(L.t("Veri kaynakları ve lisanslar", "Data sources and licenses"), null) { dialog = SettingsDialog.SOURCES }
+            Item(L.t("Gizlilik", "Privacy"), null) { dialog = SettingsDialog.PRIVACY }
             val version = remember {
                 runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "-"
             }
@@ -224,7 +239,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
     when (dialog) {
         SettingsDialog.GOAL -> AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text("Haftalık hedef") },
+            title = { Text(L.t("Haftalık hedef", "Weekly goal")) },
             text = {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (1..7).forEach { d ->
@@ -234,57 +249,57 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                                 vm.setWeeklyGoal(d)
                                 dialog = null
                             },
-                            label = { Text("$d gün") },
+                            label = { Text(L.t("$d gün", "$d days")) },
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text("Kapat") } },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Kapat", "Close")) } },
         )
         SettingsDialog.TIME -> {
             val state = rememberTimePickerState(settings.momentMinutes / 60, settings.momentMinutes % 60, is24Hour = true)
             AlertDialog(
                 onDismissRequest = { dialog = null },
-                title = { Text("Okuma anı saati") },
+                title = { Text(L.t("Okuma anı saati", "Reading moment time")) },
                 text = { TimePicker(state = state) },
                 confirmButton = {
                     TextButton(onClick = {
                         vm.updateSettings { it.copy(momentMinutes = state.hour * 60 + state.minute) }
                         dialog = null
-                    }) { Text("Tamam") }
+                    }) { Text(L.t("Tamam", "OK")) }
                 },
-                dismissButton = { TextButton(onClick = { dialog = null }) { Text("Vazgeç") } },
+                dismissButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Vazgeç", "Cancel")) } },
             )
         }
         SettingsDialog.DELETE -> AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text("Tüm veriler silinsin mi?") },
+            title = { Text(L.t("Tüm veriler silinsin mi?", "Delete all data?")) },
             text = {
                 Text(
-                    "Okuduğun kitaplar, notların, okuma oturumların, eklediğin kitaplar ve ayarların bu telefondan kalıcı olarak silinir. " +
-                        "Önce yedek almak isteyebilirsin. Bu işlem geri alınamaz.",
+                    L.t("Okuduğun kitaplar, notların, okuma oturumların, eklediğin kitaplar ve ayarların bu telefondan kalıcı olarak silinir. ", "Your read books, notes, reading sessions, added books and settings will be permanently deleted from this phone. ") +
+                        L.t("Önce yedek almak isteyebilirsin. Bu işlem geri alınamaz.", "You may want to back up first. This can't be undone."),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     dialog = null
                     vm.deleteAllData { onRestartOnboarding() }
-                }) { Text("Kalıcı olarak sil", color = MaterialTheme.colorScheme.error) }
+                }) { Text(L.t("Kalıcı olarak sil", "Delete permanently"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text("Vazgeç") } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Vazgeç", "Cancel")) } },
         )
         SettingsDialog.SOURCES -> InfoDialog(
-            title = "Veri kaynakları",
-            text = "Kitap bilgileri Wikidata'dan (CC0 kamu malı lisansı) ve Open Library / Internet Archive'dan alınmıştır. " +
-                "Kapak görselleri Open Library kapak sunucusundan yüklenir; bulunamadığında uygulamaya ait özgün kapak tasarımı gösterilir. " +
-                "Uygulama hiçbir kitap mağazasıyla resmî iş ortaklığı içinde değildir.",
+            title = L.t("Veri kaynakları", "Data sources"),
+            text = L.t("Kitap bilgileri Wikidata'dan (CC0 kamu malı lisansı) ve Open Library / Internet Archive'dan alınmıştır. ", "Book information comes from Wikidata (CC0 public domain) and Open Library / Internet Archive. ") +
+                L.t("Kapak görselleri Open Library kapak sunucusundan yüklenir; bulunamadığında uygulamaya ait özgün kapak tasarımı gösterilir. ", "Cover images load from the Open Library covers server; when missing, the app's own original cover design is shown. ") +
+                L.t("Uygulama hiçbir kitap mağazasıyla resmî iş ortaklığı içinde değildir.", "The app has no official partnership with any bookstore."),
         ) { dialog = null }
         SettingsDialog.PRIVACY -> InfoDialog(
-            title = "Gizlilik",
-            text = "Okuma geçmişin, notların ve ayarların yalnızca bu telefonda tutulur. Hesap gerektirmez. " +
-                "İnternet yalnızca kitap kapaklarını yüklemek ve katalogda olmayan bir kitabın ISBN'ini sorgulamak için kullanılır. " +
-                "Anonim katkıyı açarsan okuduğun kitapların listesi adın olmadan toplu olarak işlenir. " +
-                "Ayrıntılı gizlilik politikası Google Play sürümüyle birlikte yayımlanacaktır.",
+            title = L.t("Gizlilik", "Privacy"),
+            text = L.t("Okuma geçmişin, notların ve ayarların yalnızca bu telefonda tutulur. Hesap gerektirmez. ", "Your reading history, notes and settings are kept only on this phone. No account needed. ") +
+                L.t("İnternet yalnızca kitap kapaklarını yüklemek ve katalogda olmayan bir kitabın ISBN'ini sorgulamak için kullanılır. ", "The internet is used only to load book covers and to look up the ISBN of a book that isn't in the catalog. ") +
+                L.t("Anonim katkıyı açarsan okuduğun kitapların listesi adın olmadan toplu olarak işlenir. ", "If you turn on anonymous contribution, your list of read books is processed in aggregate without your name. ") +
+                L.t("Ayrıntılı gizlilik politikası Google Play sürümüyle birlikte yayımlanacaktır.", "A detailed privacy policy will be published with the Google Play release."),
         ) { dialog = null }
         null -> Unit
     }
@@ -296,7 +311,7 @@ private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(L.t("Tamam", "OK")) } },
     )
 }
 

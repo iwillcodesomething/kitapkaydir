@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,12 +47,12 @@ import com.kitapkaydir.app.ui.components.EmptyState
 import java.text.Collator
 import java.util.Locale
 
-private val tabs = listOf(
-    ReadingStatus.READ to "Okuduklarım",
-    ReadingStatus.READING to "Okuyorum",
-    ReadingStatus.WANT to "Okuma listem",
-    ReadingStatus.UNSURE to "Sonra bakarım",
-    ReadingStatus.DROPPED to "Bıraktıklarım",
+private val tabs get() = listOf(
+    ReadingStatus.READ to L.t("Okuduklarım", "Read"),
+    ReadingStatus.READING to L.t("Okuyorum", "Reading"),
+    ReadingStatus.WANT to L.t("Okuma listem", "Reading list"),
+    ReadingStatus.UNSURE to L.t("Sonra bakarım", "Maybe later"),
+    ReadingStatus.DROPPED to L.t("Bıraktıklarım", "Dropped"),
 )
 
 @Composable
@@ -87,7 +88,7 @@ fun LibraryScreen(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 24.dp)) {
-                Text("Kütüphanem", style = MaterialTheme.typography.displaySmall)
+                Text(L.t("Kütüphanem", "Library"), style = MaterialTheme.typography.displaySmall)
                 Spacer(Modifier.height(14.dp))
                 IdentityCard(stats, onClick = onOpenStats)
             }
@@ -115,7 +116,7 @@ fun LibraryScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    placeholder = { Text("Kitap ya da yazar ara") },
+                    placeholder = { Text(L.t("Kitap ya da yazar ara", "Search books or authors")) },
                     shape = MaterialTheme.shapes.medium,
                 )
             }
@@ -124,12 +125,12 @@ fun LibraryScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
                     icon = Icons.Filled.LocalLibrary,
-                    title = if (query.isBlank()) "Bu raf henüz boş" else "Sonuç bulunamadı",
+                    title = if (query.isBlank()) L.t("Bu raf henüz boş", "This shelf is empty for now") else L.t("Sonuç bulunamadı", "No results"),
                     body = when {
-                        query.isNotBlank() -> "Farklı bir kelimeyle aramayı dene."
-                        status == ReadingStatus.READ -> "Keşfet'teki \"Okuduklarımı ekle\" ile geçmişte okuduğun kitapları hızlıca kaydedebilirsin."
-                        status == ReadingStatus.DROPPED -> "Bıraktığın kitaplar burada durur. Bir kitabı bırakmak başarısızlık değil, doğru kitabı aramaktır."
-                        else -> "Keşfet ekranında kaydırdıkça burası dolacak."
+                        query.isNotBlank() -> L.t("Farklı bir kelimeyle aramayı dene.", "Try a different word.")
+                        status == ReadingStatus.READ -> L.t("Keşfet'teki \"Okuduklarımı ekle\" ile geçmişte okuduğun kitapları hızlıca kaydedebilirsin.", "Use \"Add books I've read\" in Discover to log past reads quickly.")
+                        status == ReadingStatus.DROPPED -> L.t("Bıraktığın kitaplar burada durur. Bir kitabı bırakmak başarısızlık değil, doğru kitabı aramaktır.", "Books you drop live here. Dropping a book isn't failure; it's looking for the right one.")
+                        else -> L.t("Keşfet ekranında kaydırdıkça burası dolacak.", "This fills up as you swipe in Discover.")
                     },
                 )
             }
@@ -146,7 +147,7 @@ fun LibraryScreen(
     ExtendedFloatingActionButton(
         onClick = onAddBook,
         icon = { Icon(Icons.Filled.Add, null) },
-        text = { Text("Kitap ekle") },
+        text = { Text(L.t("Kitap ekle", "Add a book")) },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(20.dp),
@@ -165,22 +166,22 @@ private fun IdentityCard(stats: LibraryStats, onClick: () -> Unit) {
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(
-                "Okur kimliğin · ayrıntılar",
+                L.t("Okur kimliğin · ayrıntılar", "Your reader identity · details"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
             )
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                Stat(stats.readCount.toString(), "kitap okudun")
-                Stat(stats.readingDays.toString(), "okuma günü")
-                Stat(formatHours(stats.totalMinutes), "kitapla geçen")
+                Stat(stats.readCount.toString(), L.t("kitap okudun", "books read"))
+                Stat(stats.readingDays.toString(), L.t("okuma günü", "reading days"))
+                Stat(formatHours(stats.totalMinutes), L.t("kitapla geçen", "with books"))
             }
         }
     }
 }
 
 private fun formatHours(minutes: Int): String =
-    if (minutes < 60) "$minutes dk" else "${minutes / 60} sa"
+    if (minutes < 60) L.t("$minutes dk", "$minutes min") else L.t("${minutes / 60} sa", "${minutes / 60} h")
 
 @Composable
 private fun Stat(value: String, label: String) {

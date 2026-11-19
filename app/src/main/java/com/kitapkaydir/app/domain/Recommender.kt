@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.domain
 
+import com.kitapkaydir.app.ui.L
 import com.kitapkaydir.app.data.Book
 import com.kitapkaydir.app.data.Category
 import com.kitapkaydir.app.data.ReadingStatus
@@ -84,11 +85,11 @@ object Recommender {
                 val score = cat + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) +
                     pop(book) * 0.12 + jitter(book.id, seed)
                 val reason = when {
-                    nextInSeries -> "Serinin devamı: ${book.series}"
-                    author >= 1.0 -> "${book.author} kitaplarını seviyorsun"
-                    cat >= 1.0 -> "${book.categoryEnum.label} okumalarına yakın"
-                    easy > 0 -> "Akıcı ve giriş kolay bir kitap"
-                    else -> "Keşfetmeye değer"
+                    nextInSeries -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
+                    author >= 1.0 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
+                    cat >= 1.0 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
+                    easy > 0 -> L.t("Akıcı ve giriş kolay bir kitap", "An easy, gripping read")
+                    else -> L.t("Keşfetmeye değer", "Worth discovering")
                 }
                 Recommendation(book, score, reason)
             }
@@ -115,7 +116,7 @@ object Recommender {
         books.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
             .sortedByDescending { pop(it) * 0.4 + jitter(it.id, seed) * 3 }
             .take(limit)
-            .map { Recommendation(it, 1.0, "Kısa sürede içine çeken bir başlangıç") }
+            .map { Recommendation(it, 1.0, L.t("Kısa sürede içine çeken bir başlangıç", "A start that pulls you in quickly")) }
 
     /** Keşfet destesi: hiç kaydırılmamış eserler, öneri puanına göre. */
     fun discoverDeck(

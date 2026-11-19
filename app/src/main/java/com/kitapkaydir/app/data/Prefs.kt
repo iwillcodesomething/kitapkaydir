@@ -1,6 +1,7 @@
 package com.kitapkaydir.app.data
 
 import android.content.Context
+import com.kitapkaydir.app.ui.L
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val cardBreak: Int = Prefs.DAILY_CARD_BREAK,
     val reduceMotion: Boolean = false,
+    /** Arayüz dili: null cihaz dili, "tr" veya "en". */
+    val language: String? = null,
     /** Okuma oturumunda Rahatsız Etmeyin modunu aç (izin verilirse). */
     val dndDuringSession: Boolean = false,
 )
@@ -49,8 +52,8 @@ class Prefs(context: Context) {
         ageRange = sp.getString("age_range", null),
         categories = sp.getStringSet("categories", emptySet()).orEmpty().toSet(),
         momentMinutes = sp.getInt("moment_minutes", 21 * 60),
-        momentAnchor = sp.getString("moment_anchor", null) ?: "Akşam yemeğinden sonra",
-        momentPlace = sp.getString("moment_place", null) ?: "Evde",
+        momentAnchor = sp.getString("moment_anchor", null) ?: L.t("Akşam yemeğinden sonra", "After dinner"),
+        momentPlace = sp.getString("moment_place", null) ?: L.t("Evde", "At home"),
         remindersEnabled = sp.getBoolean("reminders", true),
         weeklySummary = sp.getBoolean("weekly_summary", false),
         dataConsent = sp.getBoolean("data_consent", false),
@@ -58,6 +61,7 @@ class Prefs(context: Context) {
         cardBreak = sp.getInt("card_break", DAILY_CARD_BREAK),
         reduceMotion = sp.getBoolean("reduce_motion", false),
         dndDuringSession = sp.getBoolean("dnd_session", false),
+        language = sp.getString("language", null),
     )
 
     fun updateSettings(transform: (Settings) -> Settings) {
@@ -76,6 +80,7 @@ class Prefs(context: Context) {
             .putInt("card_break", s.cardBreak)
             .putBoolean("reduce_motion", s.reduceMotion)
             .putBoolean("dnd_session", s.dndDuringSession)
+            .putString("language", s.language)
             .apply()
         _settings.value = s
     }

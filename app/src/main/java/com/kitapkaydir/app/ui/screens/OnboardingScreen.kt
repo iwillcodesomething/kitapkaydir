@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -82,15 +83,15 @@ private val ageRanges = listOf("13–17", "18–24", "25–34", "35–44", "45�
 
 private data class Anchor(val label: String, val minutes: Int)
 
-private val anchors = listOf(
-    Anchor("Sabah kahvesiyle", 8 * 60),
-    Anchor("İşe ya da okula giderken", 8 * 60 + 30),
-    Anchor("Öğle arasında", 12 * 60 + 30),
-    Anchor("Akşam yemeğinden sonra", 20 * 60 + 30),
-    Anchor("Yatmadan önce", 22 * 60 + 30),
+private val anchors get() = listOf(
+    Anchor(L.t("Sabah kahvesiyle", "With morning coffee"), 8 * 60),
+    Anchor(L.t("İşe ya da okula giderken", "On the way to work or school"), 8 * 60 + 30),
+    Anchor(L.t("Öğle arasında", "At lunch break"), 12 * 60 + 30),
+    Anchor(L.t("Akşam yemeğinden sonra", "After dinner"), 20 * 60 + 30),
+    Anchor(L.t("Yatmadan önce", "Before bed"), 22 * 60 + 30),
 )
 
-private val places = listOf("Evde", "Yatakta", "Yolda", "Kafede", "Bahçede")
+private val places get() = listOf(L.t("Evde", "At home"), L.t("Yatakta", "In bed"), L.t("Yolda", "On the go"), L.t("Kafede", "At a café"), L.t("Bahçede", "In the garden"))
 
 /** İlk açılış akışı (Yönerge v2, 3.1). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -137,11 +138,11 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             when (s) {
                 Step.WELCOME -> Welcome(onStart = ::next)
                 Step.AGE -> Page(
-                    title = "Kaç yaşındasın?",
-                    body = "İsteğe bağlı. Okul yıllarında okuduğun kitapları daha isabetli tahmin etmemize yardım eder. Yalnızca telefonunda kalır.",
-                    primary = "Devam",
+                    title = L.t("Kaç yaşındasın?", "How old are you?"),
+                    body = L.t("İsteğe bağlı. Okul yıllarında okuduğun kitapları daha isabetli tahmin etmemize yardım eder. Yalnızca telefonunda kalır.", "Optional. It helps us guess the books you read in school. It stays on your phone."),
+                    primary = L.t("Devam", "Continue"),
                     onPrimary = ::next,
-                    secondary = "Atla",
+                    secondary = L.t("Atla", "Skip"),
                     onSecondary = {
                         draft = draft.copy(ageRange = null)
                         next()
@@ -154,9 +155,9 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                     }
                 }
                 Step.CATEGORIES -> Page(
-                    title = "Neleri okumayı seversin?",
-                    body = "Birkaç tane seç; sonra kaydırdıkça seni daha iyi tanıyacağız.",
-                    primary = "Devam",
+                    title = L.t("Neleri okumayı seversin?", "What do you like to read?"),
+                    body = L.t("Birkaç tane seç; sonra kaydırdıkça seni daha iyi tanıyacağız.", "Pick a few; we'll get to know you better as you swipe."),
+                    primary = L.t("Devam", "Continue"),
                     onPrimary = ::next,
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -175,21 +176,21 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                 Step.ARCHIVE -> ArchiveStep(vm, draft.categories, onDone = ::next)
                 Step.REVEAL -> RevealStep(vm, onNext = ::next)
                 Step.GOAL -> Page(
-                    title = "Haftada kaç gün okumak istersin?",
-                    body = "Her gün olmak zorunda değil. Bir gün kaçırmak sorun değil; okudukça dinlenme günleri kazanırsın. Günlük hedefin yalnızca 1 sayfa ya da 5 dakika.",
-                    primary = "Devam",
+                    title = L.t("Haftada kaç gün okumak istersin?", "How many days a week would you like to read?"),
+                    body = L.t("Her gün olmak zorunda değil. Bir gün kaçırmak sorun değil; okudukça dinlenme günleri kazanırsın. Günlük hedefin yalnızca 1 sayfa ya da 5 dakika.", "It doesn't have to be every day. Missing a day is fine; you earn rest days as you read. Your daily goal is just 1 page or 5 minutes."),
+                    primary = L.t("Devam", "Continue"),
                     onPrimary = ::next,
                     primaryEnabled = goal > 0,
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (3..7).forEach { d ->
-                            FilterChip(selected = goal == d, onClick = { goal = d }, label = { Text("$d gün") })
+                            FilterChip(selected = goal == d, onClick = { goal = d }, label = { Text(L.t("$d gün", "$d days")) })
                         }
                     }
                     if (goal == 0) {
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "Çoğu okur için 5 gün iyi bir başlangıç.",
+                            L.t("Çoğu okur için 5 gün iyi bir başlangıç.", "5 days is a good start for most readers."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -197,9 +198,9 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                 }
                 Step.MOMENT -> MomentStep(draft, onChange = { draft = it }, onNext = ::next)
                 Step.CONSENT -> Page(
-                    title = "Önerileri birlikte iyileştirelim",
-                    body = "İzin verirsen, hangi kitapları okuduğun adın ve hesabın olmadan, rastgele bir kimlikle toplu olarak işlenir. Böylece \"bunu okuyanlar şunu da sevdi\" önerileri herkes için daha isabetli olur. Notların, tarihlerin ve konumun asla gönderilmez. Bu ayarı istediğin an değiştirebilirsin.",
-                    primary = "Devam",
+                    title = L.t("Önerileri birlikte iyileştirelim", "Let's improve suggestions together"),
+                    body = L.t("İzin verirsen, hangi kitapları okuduğun adın ve hesabın olmadan, rastgele bir kimlikle toplu olarak işlenir. Böylece \"bunu okuyanlar şunu da sevdi\" önerileri herkes için daha isabetli olur. Notların, tarihlerin ve konumun asla gönderilmez. Bu ayarı istediğin an değiştirebilirsin.", "If you allow it, the books you've read are processed in aggregate under a random ID, without your name or account. That makes \"readers of this also liked\" suggestions better for everyone. Your notes, dates and location are never sent. You can change this anytime."),
+                    primary = L.t("Devam", "Continue"),
                     onPrimary = ::next,
                 ) {
                     Row(
@@ -209,7 +210,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = draft.dataConsent, onCheckedChange = { draft = draft.copy(dataConsent = it) })
-                        Text("Anonim okuma verimle önerilere katkı vermek istiyorum", style = MaterialTheme.typography.bodyLarge)
+                        Text(L.t("Anonim okuma verimle önerilere katkı vermek istiyorum", "I want to contribute my anonymous reading data to suggestions"), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
                 Step.FIRST_BOOK -> FirstBookStep(vm, draft.categories, onDone = ::finish)
@@ -229,13 +230,13 @@ private fun Welcome(onStart: () -> Unit) {
         Spacer(Modifier.height(40.dp))
         Text("KitapKaydır", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(8.dp))
-        Text("Okuma alışkanlığını küçük adımlarla geri kazan.", style = MaterialTheme.typography.headlineSmall)
+        Text(L.t("Okuma alışkanlığını küçük adımlarla geri kazan.", "Win back your reading habit, one small step at a time."), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(32.dp))
-        Promise(Icons.Filled.AutoStories, "Önce ne kadar okuduğunu keşfet", "Geçmişte okuduğun kitapları kaydırarak okur kimliğini gör.")
-        Promise(Icons.Filled.Spa, "Günde 1 sayfa yeter", "Büyük hedefler yerine kolayca tutturabileceğin küçük adımlar.")
-        Promise(Icons.Filled.Favorite, "Kaçırmak sorun değil", "Affedici seri ve dinlenme günleriyle suçluluk yok, devamlılık var.")
+        Promise(Icons.Filled.AutoStories, L.t("Önce ne kadar okuduğunu keşfet", "First, discover how much you've read"), L.t("Geçmişte okuduğun kitapları kaydırarak okur kimliğini gör.", "Swipe through books you've read and see your reader identity."))
+        Promise(Icons.Filled.Spa, L.t("Günde 1 sayfa yeter", "One page a day is enough"), L.t("Büyük hedefler yerine kolayca tutturabileceğin küçük adımlar.", "Small steps you can actually keep, instead of big goals."))
+        Promise(Icons.Filled.Favorite, L.t("Kaçırmak sorun değil", "Missing a day is fine"), L.t("Affedici seri ve dinlenme günleriyle suçluluk yok, devamlılık var.", "A forgiving streak and rest days: no guilt, just continuity."))
         Spacer(Modifier.height(40.dp))
-        Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Başlayalım") }
+        Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(L.t("Başlayalım", "Let's begin")) }
     }
 }
 
@@ -308,9 +309,9 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, onDone: () ->
 
     Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Text("Hangilerini okudun?", style = MaterialTheme.typography.headlineMedium)
+            Text(L.t("Hangilerini okudun?", "Which ones have you read?"), style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Okuduysan sağa, okumadıysan sola kaydır. İstediğin zaman bitirebilirsin.",
+                L.t("Okuduysan sağa, okumadıysan sola kaydır. İstediğin zaman bitirebilirsin.", "Swipe right if you've read it, left if not. Stop whenever you like."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -326,11 +327,11 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, onDone: () ->
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (readCount > 0) "$readCount kitap okudun" else "Henüz kitap seçmedin",
+                if (readCount > 0) L.t("$readCount kitap okudun", "$readCount books read") else L.t("Henüz kitap seçmedin", "No books picked yet"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = onDone, modifier = Modifier.height(52.dp)) { Text("Bitirdim") }
+            Button(onClick = onDone, modifier = Modifier.height(52.dp)) { Text(L.t("Bitirdim", "Done")) }
         }
     }
 }
@@ -347,32 +348,32 @@ private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         if (read.isEmpty()) {
-            Text("Sıfırdan başlamak da güzel", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Text(L.t("Sıfırdan başlamak da güzel", "Starting fresh is great too"), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Okur kimliğin bugün başlıyor. İlk sayfa en kıymetlisi.",
+                L.t("Okur kimliğin bugün başlıyor. İlk sayfa en kıymetlisi.", "Your reader identity starts today. The first page is the most precious."),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            Text("Şimdiye kadar", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(L.t("Şimdiye kadar", "So far you've read"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("${read.size}", style = MaterialTheme.typography.displaySmall.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize * 2), color = MaterialTheme.colorScheme.primary)
-            Text("kitap okumuşsun", style = MaterialTheme.typography.headlineSmall)
+            Text(L.t("kitap okumuşsun", "books"), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy((-18).dp)) {
                 read.take(5).forEach { BookCover(it.book, Modifier.width(64.dp), size = CoverSize.Small) }
             }
             Spacer(Modifier.height(20.dp))
             Text(
-                "Sen zaten bir okursun. Şimdi bu hikâyeyi küçük adımlarla sürdürelim.",
+                L.t("Sen zaten bir okursun. Şimdi bu hikâyeyi küçük adımlarla sürdürelim.", "You're already a reader. Let's continue the story with small steps."),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.height(32.dp))
-        Button(onClick = onNext, modifier = Modifier.height(52.dp)) { Text("Devam") }
+        Button(onClick = onNext, modifier = Modifier.height(52.dp)) { Text(L.t("Devam", "Continue")) }
     }
 }
 
@@ -387,9 +388,9 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
     val time = "%02d:%02d".format(draft.momentMinutes / 60, draft.momentMinutes % 60)
 
     Page(
-        title = "Ne zaman ve nerede okuyacaksın?",
-        body = "Okumayı günlük bir anına bağlamak, \"vakit bulunca\" demekten çok daha işe yarar.",
-        primary = "Devam",
+        title = L.t("Ne zaman ve nerede okuyacaksın?", "When and where will you read?"),
+        body = L.t("Okumayı günlük bir anına bağlamak, \"vakit bulunca\" demekten çok daha işe yarar.", "Tying reading to a moment in your day works much better than \"when I find time\"."),
+        primary = L.t("Devam", "Continue"),
         onPrimary = {
             if (draft.remindersEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -398,7 +399,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             }
         },
     ) {
-        Text("Ne zaman?", style = MaterialTheme.typography.titleMedium)
+        Text(L.t("Ne zaman?", "When?"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             anchors.forEach { a ->
@@ -410,7 +411,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("Nerede?", style = MaterialTheme.typography.titleMedium)
+        Text(L.t("Nerede?", "Where?"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             places.forEach { p ->
@@ -424,10 +425,10 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(18.dp)) {
-                Text("Okuma sözün", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(L.t("Okuma sözün", "Your reading promise"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "${draft.momentAnchor}, ${draft.momentPlace.lowercase()} en az 1 sayfa okuyacağım.",
+                    L.t("${draft.momentAnchor}, ${draft.momentPlace.lowercase()} en az 1 sayfa okuyacağım.", "${draft.momentAnchor}, ${draft.momentPlace.lowercase()}, I'll read at least 1 page."),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
@@ -438,16 +439,16 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             Icon(Icons.Filled.Schedule, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Hatırlatma: $time", style = MaterialTheme.typography.titleMedium)
+                Text(L.t("Hatırlatma: $time", "Reminder: $time"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Günde en fazla bir kez; o gün okuduysan gelmez.",
+                    L.t("Günde en fazla bir kez; o gün okuduysan gelmez.", "At most once a day; skipped if you've already read."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Switch(checked = draft.remindersEnabled, onCheckedChange = { onChange(draft.copy(remindersEnabled = it)) })
         }
-        TextButton(onClick = { picker = true }) { Text("Saati değiştir") }
+        TextButton(onClick = { picker = true }) { Text(L.t("Saati değiştir", "Change time")) }
     }
 
     if (picker) {
@@ -458,9 +459,9 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 TextButton(onClick = {
                     onChange(draft.copy(momentMinutes = state.hour * 60 + state.minute))
                     picker = false
-                }) { Text("Tamam") }
+                }) { Text(L.t("Tamam", "OK")) }
             },
-            dismissButton = { TextButton(onClick = { picker = false }) { Text("Vazgeç") } },
+            dismissButton = { TextButton(onClick = { picker = false }) { Text(L.t("Vazgeç", "Cancel")) } },
             text = { TimePicker(state = state) },
         )
     }
@@ -470,9 +471,9 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
 private fun FirstBookStep(vm: AppViewModel, categories: Set<String>, onDone: () -> Unit) {
     val starters = remember(categories) { vm.onboardingStarters(categories) }
     Page(
-        title = "İlk kitabını seç",
-        body = "Kısa ve akıcı bir kitapla başlamak, devam etmeyi kolaylaştırır. Elindeki bir kitapla da başlayabilirsin.",
-        primary = "Elimdeki kitapla başlayacağım",
+        title = L.t("İlk kitabını seç", "Pick your first book"),
+        body = L.t("Kısa ve akıcı bir kitapla başlamak, devam etmeyi kolaylaştırır. Elindeki bir kitapla da başlayabilirsin.", "Starting with a short, gripping book makes it easier to keep going. You can also start with a book you already have."),
+        primary = L.t("Elimdeki kitapla başlayacağım", "I'll start with my own book"),
         onPrimary = onDone,
     ) {
         starters.forEach { r ->
@@ -493,12 +494,12 @@ private fun FirstBookStep(vm: AppViewModel, categories: Set<String>, onDone: () 
                     Column(Modifier.weight(1f)) {
                         Text(r.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(r.book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        r.book.pages?.let { Text("$it sayfa", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
+                        r.book.pages?.let { Text(L.t("$it sayfa", "$it pages"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
                     }
                     OutlinedButton(onClick = {
                         vm.setStatus(r.book.id, ReadingStatus.READING)
                         onDone()
-                    }) { Text("Başla") }
+                    }) { Text(L.t("Başla", "Start")) }
                 }
             }
         }

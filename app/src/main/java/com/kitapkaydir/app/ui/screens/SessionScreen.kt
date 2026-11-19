@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +68,7 @@ private val SessionFg = Color(0xFFE9E4DA)
 private val SessionMuted = Color(0xFF8C9296)
 private val SessionAccent = Color(0xFF8FD3A5)
 
-private val moods = listOf(1 to "Zorlandım", 2 to "İdare eder", 3 to "Keyifliydi")
+private val moods get() = listOf(1 to L.t("Zorlandım", "Struggled"), 2 to L.t("İdare eder", "Okay"), 3 to L.t("Keyifliydi", "Enjoyed it"))
 
 /**
  * Okuma oturumu modu (yönerge v2, Bölüm 3.4). Sade, karanlık ve reklamsız; ekran açık kalır.
@@ -192,7 +193,7 @@ private fun TimerView(
     ) {
         Spacer(Modifier.height(24.dp))
         Text(
-            title ?: "Okuma zamanı",
+            title ?: L.t("Okuma zamanı", "Reading time"),
             color = SessionFg,
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
@@ -211,9 +212,9 @@ private fun TimerView(
         Spacer(Modifier.height(12.dp))
         Text(
             when {
-                !running -> "Duraklatıldı"
-                elapsedMs < 5 * 60_000 -> "5 dakika okursan bugünkü okuma günün tamam."
-                else -> "Bugünkü okuma günün tamam. Keyfini çıkar."
+                !running -> L.t("Duraklatıldı", "Paused")
+                elapsedMs < 5 * 60_000 -> L.t("5 dakika okursan bugünkü okuma günün tamam.", "Read 5 minutes and today counts as a reading day.")
+                else -> L.t("Bugünkü okuma günün tamam. Keyfini çıkar.", "Today's reading day is done. Enjoy.")
             },
             color = if (elapsedMs >= 5 * 60_000) SessionAccent else SessionMuted,
             style = MaterialTheme.typography.bodyMedium,
@@ -221,8 +222,8 @@ private fun TimerView(
         )
         Spacer(Modifier.weight(1f))
         Text(
-            if (dndActive) "Bildirimler sessizde. Kitabına dön; bitirdiğinde buradayız."
-            else "Telefonu ters çevir, kitabına dön. Bitirdiğinde buradayız.",
+            if (dndActive) L.t("Bildirimler sessizde. Kitabına dön; bitirdiğinde buradayız.", "Notifications are silenced. Back to your book; we'll be here when you finish.")
+            else L.t("Telefonu ters çevir, kitabına dön. Bitirdiğinde buradayız.", "Flip your phone over and return to your book. We'll be here when you finish."),
             color = SessionMuted,
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
@@ -238,7 +239,7 @@ private fun TimerView(
                     contentColor = SessionFg,
                 ),
             ) {
-                Icon(if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (running) "Duraklat" else "Devam et")
+                Icon(if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (running) L.t("Duraklat", "Pause") else L.t("Devam et", "Resume"))
             }
             Button(
                 onClick = onFinish,
@@ -247,7 +248,7 @@ private fun TimerView(
             ) {
                 Icon(Icons.Filled.Check, null)
                 Spacer(Modifier.size(6.dp))
-                Text("Bitir")
+                Text(L.t("Bitir", "Finish"))
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -290,11 +291,11 @@ private fun FinishView(
             .padding(24.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Güzel bir oturumdu", color = SessionFg, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = onDiscard) { Icon(Icons.Filled.Close, "Kaydetmeden çık", tint = SessionMuted) }
+            Text(L.t("Güzel bir oturumdu", "Nice session"), color = SessionFg, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            IconButton(onClick = onDiscard) { Icon(Icons.Filled.Close, L.t("Kaydetmeden çık", "Exit without saving"), tint = SessionMuted) }
         }
         Text(
-            (title?.let { "$it · " } ?: "") + "$minutes dakika",
+            (title?.let { "$it · " } ?: "") + L.t("$minutes dakika", "$minutes min"),
             color = SessionMuted,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -303,7 +304,7 @@ private fun FinishView(
         OutlinedTextField(
             value = endPage,
             onValueChange = { endPage = it.filter(Char::isDigit).take(5) },
-            label = { Text(if (startPage != null) "Şimdi kaçıncı sayfadasın? (önceki: $startPage)" else "Şimdi kaçıncı sayfadasın?") },
+            label = { Text(if (startPage != null) L.t("Şimdi kaçıncı sayfadasın? (önceki: $startPage)", "Which page are you on now? (before: $startPage)") else L.t("Şimdi kaçıncı sayfadasın?", "Which page are you on now?")) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             colors = fieldColors,
@@ -314,7 +315,7 @@ private fun FinishView(
             OutlinedTextField(
                 value = pages,
                 onValueChange = { pages = it.filter(Char::isDigit).take(4) },
-                label = { Text("Kaç sayfa okudun?") },
+                label = { Text(L.t("Kaç sayfa okudun?", "How many pages did you read?")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 colors = fieldColors,
@@ -322,28 +323,28 @@ private fun FinishView(
             )
         } else {
             Spacer(Modifier.height(6.dp))
-            Text("Bu oturumda $derivedPages sayfa okudun.", color = SessionAccent, style = MaterialTheme.typography.bodyMedium)
+            Text(L.t("Bu oturumda $derivedPages sayfa okudun.", "You read $derivedPages pages this session."), color = SessionAccent, style = MaterialTheme.typography.bodyMedium)
         }
 
         Spacer(Modifier.height(18.dp))
         OutlinedTextField(
             value = note,
             onValueChange = { note = it.take(240) },
-            label = { Text("Kaldığın yer: tek cümle yeter") },
-            placeholder = { Text("Örn. Raif Efendi'nin defterini okumaya başladım", color = SessionMuted) },
+            label = { Text(L.t("Kaldığın yer: tek cümle yeter", "Where you left off: one sentence is enough")) },
+            placeholder = { Text(L.t("Örn. Raif Efendi'nin defterini okumaya başladım", "e.g. Started reading Raif Efendi's notebook"), color = SessionMuted) },
             colors = fieldColors,
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
         )
         Text(
-            "Bir sonraki açılışta önce bu notu göreceksin; kaldığın yere dönmek kolaylaşır.",
+            L.t("Bir sonraki açılışta önce bu notu göreceksin; kaldığın yere dönmek kolaylaşır.", "You'll see this note first next time, making it easy to pick up again."),
             color = SessionMuted,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 6.dp),
         )
 
         Spacer(Modifier.height(18.dp))
-        Text("Nasıldı?", color = SessionFg, style = MaterialTheme.typography.titleMedium)
+        Text(L.t("Nasıldı?", "How was it?"), color = SessionFg, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             moods.forEach { (value, label) ->
@@ -367,9 +368,9 @@ private fun FinishView(
                 .fillMaxWidth()
                 .height(56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = SessionAccent, contentColor = SessionBg),
-        ) { Text("Kaydet") }
+        ) { Text(L.t("Kaydet", "Save")) }
         TextButton(onClick = onResume, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Okumaya devam et", color = SessionFg)
+            Text(L.t("Okumaya devam et", "Continue reading"), color = SessionFg)
         }
     }
 }
@@ -394,7 +395,7 @@ private fun SavedView(onClose: () -> Unit) {
             Icon(Icons.Filled.Check, null, tint = SessionBg, modifier = Modifier.size(44.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text("Kaydedildi", color = SessionFg, style = MaterialTheme.typography.headlineSmall)
-        Text("Her sayfa alışkanlığına bir tuğla daha.", color = SessionMuted, style = MaterialTheme.typography.bodyMedium)
+        Text(L.t("Kaydedildi", "Saved"), color = SessionFg, style = MaterialTheme.typography.headlineSmall)
+        Text(L.t("Her sayfa alışkanlığına bir tuğla daha.", "Every page is another brick in your habit."), color = SessionMuted, style = MaterialTheme.typography.bodyMedium)
     }
 }

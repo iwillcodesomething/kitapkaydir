@@ -22,7 +22,9 @@ class KitapKaydirApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        repository = LibraryRepository(AppDatabase.create(this), Prefs(this))
+        val prefs = Prefs(this)
+        com.kitapkaydir.app.ui.L.override = prefs.settings.value.language
+        repository = LibraryRepository(AppDatabase.create(this), prefs)
         appScope.launch(Dispatchers.IO) {
             repository.installCatalog { CatalogInstaller.readAsset(this@KitapKaydirApp) }
         }

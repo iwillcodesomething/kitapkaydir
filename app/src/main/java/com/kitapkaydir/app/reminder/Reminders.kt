@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.reminder
 
+import com.kitapkaydir.app.ui.L
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -65,19 +66,19 @@ object Reminders {
     fun message(settings: Settings, date: LocalDate): String {
         val anchor = settings.momentAnchor.replaceFirstChar { it.lowercase() }
         val options = listOf(
-            "Okuma anın geldi. 1 sayfa bile yeter.",
-            "Kitabın seni bekliyor; 5 dakika yeter.",
-            "Bugün $anchor birkaç sayfaya ne dersin?",
-            "Kaldığın yer seni bekliyor. 2 sayfa ile devam et.",
-            "Küçük bir okuma molası, günün en güzel anı olabilir.",
+            L.t("Okuma anın geldi. 1 sayfa bile yeter.", "It's your reading moment. Even 1 page is enough."),
+            L.t("Kitabın seni bekliyor; 5 dakika yeter.", "Your book is waiting; 5 minutes is enough."),
+            L.t("Bugün $anchor birkaç sayfaya ne dersin?", "How about a few pages $anchor today?"),
+            L.t("Kaldığın yer seni bekliyor. 2 sayfa ile devam et.", "Your page is waiting. Continue with 2 pages."),
+            L.t("Küçük bir okuma molası, günün en güzel anı olabilir.", "A small reading break can be the best moment of your day."),
         )
         return options[date.dayOfYear % options.size]
     }
 
     fun weeklySummary(daysRead: Int, goal: Int): String = when {
-        daysRead >= goal -> "Bu hafta $daysRead gün okudun ve hedefini tutturdun. Tebrikler!"
-        daysRead > 0 -> "Bu hafta $daysRead gün okudun. Yeni hafta yeni bir başlangıç."
-        else -> "Yeni hafta, yeni sayfalar. Pazartesi 1 sayfa ile başlamaya ne dersin?"
+        daysRead >= goal -> L.t("Bu hafta $daysRead gün okudun ve hedefini tutturdun. Tebrikler!", "You read $daysRead days this week and met your goal. Congratulations!")
+        daysRead > 0 -> L.t("Bu hafta $daysRead gün okudun. Yeni hafta yeni bir başlangıç.", "You read $daysRead days this week. A new week is a new start.")
+        else -> L.t("Yeni hafta, yeni sayfalar. Pazartesi 1 sayfa ile başlamaya ne dersin?", "New week, new pages. How about starting Monday with 1 page?")
     }
 
     fun canNotify(context: Context): Boolean =
@@ -89,8 +90,8 @@ object Reminders {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Okuma anı", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Seçtiğin okuma anında günde en fazla bir hatırlatma"
+                NotificationChannel(CHANNEL, L.t("Okuma anı", "Reading moment"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = L.t("Seçtiğin okuma anında günde en fazla bir hatırlatma", "At most one reminder a day at your reading moment")
                 },
             )
         }

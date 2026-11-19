@@ -33,6 +33,7 @@ class Faz3Test {
 
     @Test
     fun `hatirlatma mesajlari sucluluk ve kayip dili icermez`() {
+        com.kitapkaydir.app.ui.L.override = "tr"
         val forbidden = listOf("kaybed", "kaybet", "unuttun", "seri bozul", "ayıp", "maalesef")
         val s = Settings()
         (0 until 10).forEach { d ->
@@ -63,6 +64,17 @@ class Faz3Test {
         val csv = DataPorter.exportCsv(books, statuses)
         assertTrue(csv.lines().first().startsWith("Kitap,Yazar,Durum"))
         assertTrue(csv.contains("\"Çok sevdim, \"\"harika\"\"\""))
+    }
+
+    @Test
+    fun `ingilizce arayuz metinleri secilen dile gore gelir`() {
+        val l = com.kitapkaydir.app.ui.L
+        l.override = "en"
+        assertEquals("Read", com.kitapkaydir.app.data.ReadingStatus.READ.label)
+        assertEquals("Science fiction", com.kitapkaydir.app.data.Category.BILIMKURGU.label)
+        l.override = "tr"
+        assertEquals("Okudum", com.kitapkaydir.app.data.ReadingStatus.READ.label)
+        assertEquals("Bilim kurgu", com.kitapkaydir.app.data.Category.BILIMKURGU.label)
     }
 
     @Test(expected = IllegalArgumentException::class)

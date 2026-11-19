@@ -211,13 +211,13 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
                 authors = authors,
                 weeklyGoal = goal,
                 milestones = listOf(
-                    Milestone("İlk okuma günü", dayCount >= 1),
-                    Milestone("7 okuma günü", dayCount >= 7),
-                    Milestone("30 okuma günü", dayCount >= 30),
-                    Milestone("66 okuma günü: alışkanlık oturdu", dayCount >= 66),
-                    Milestone("10 saat kitapla", ses.sumOf { it.minutes } >= 600),
-                    Milestone("Okur kimliğinde 25 kitap", read.size >= 25),
-                    Milestone("Okur kimliğinde 100 kitap", read.size >= 100),
+                    Milestone(L.t("İlk okuma günü", "First reading day"), dayCount >= 1),
+                    Milestone(L.t("7 okuma günü", "7 reading days"), dayCount >= 7),
+                    Milestone(L.t("30 okuma günü", "30 reading days"), dayCount >= 30),
+                    Milestone(L.t("66 okuma günü: alışkanlık oturdu", "66 reading days: the habit has settled"), dayCount >= 66),
+                    Milestone(L.t("10 saat kitapla", "10 hours with books"), ses.sumOf { it.minutes } >= 600),
+                    Milestone(L.t("Okur kimliğinde 25 kitap", "25 books in your reader identity"), read.size >= 25),
+                    Milestone(L.t("Okur kimliğinde 100 kitap", "100 books in your reader identity"), read.size >= 100),
                 ),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())

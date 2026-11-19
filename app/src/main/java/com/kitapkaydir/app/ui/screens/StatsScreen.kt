@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,8 +52,8 @@ fun StatsScreen(vm: AppViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Okur kimliğin") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } },
+                title = { Text(L.t("Okur kimliğin", "Your reader identity")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("Geri", "Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -68,27 +69,27 @@ fun StatsScreen(vm: AppViewModel, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile("${s.readCount}", "kitap okudun", Modifier.weight(1f))
-                Tile("${s.readingDays}", "okuma günü", Modifier.weight(1f))
+                Tile("${s.readCount}", L.t("kitap okudun", "books read"), Modifier.weight(1f))
+                Tile("${s.readingDays}", L.t("okuma günü", "reading days"), Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile(hours(s.totalMinutes), "kitapla geçen", Modifier.weight(1f))
-                Tile("${s.pagesTotal}", "sayfa kaydettin", Modifier.weight(1f))
+                Tile(hours(s.totalMinutes), L.t("kitapla geçen", "with books"), Modifier.weight(1f))
+                Tile("${s.pagesTotal}", L.t("sayfa kaydettin", "pages logged"), Modifier.weight(1f))
             }
             WeeksCard(s)
             if (s.categories.isNotEmpty()) {
-                SectionCard("Okuduğun türler") {
+                SectionCard(L.t("Okuduğun türler", "Genres you've read")) {
                     val max = s.categories.maxOf { it.second }.coerceAtLeast(1)
                     s.categories.forEach { (c, n) -> BarRow(c.label, n, max, Color(c.color)) }
                 }
             }
             if (s.authors.isNotEmpty()) {
-                SectionCard("En çok okuduğun yazarlar") {
+                SectionCard(L.t("En çok okuduğun yazarlar", "Your most-read authors")) {
                     val max = s.authors.maxOf { it.second }.coerceAtLeast(1)
                     s.authors.forEach { (a, n) -> BarRow(a, n, max, MaterialTheme.colorScheme.primary) }
                 }
             }
-            SectionCard("Kilometre taşları") {
+            SectionCard(L.t("Kilometre taşları", "Milestones")) {
                 s.milestones.forEach { m ->
                     Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -106,7 +107,7 @@ fun StatsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
             Text(
-                "Okuma tarihini bilmediğin kitaplara tarih atanmaz; zaman grafikleri yalnızca kaydettiğin oturumlardan oluşur.",
+                L.t("Okuma tarihini bilmediğin kitaplara tarih atanmaz; zaman grafikleri yalnızca kaydettiğin oturumlardan oluşur.", "Books without a known reading date get no date; time charts use only the sessions you log."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -114,7 +115,7 @@ fun StatsScreen(vm: AppViewModel, onBack: () -> Unit) {
     }
 }
 
-private fun hours(minutes: Int) = if (minutes < 60) "$minutes dk" else "${minutes / 60} sa ${minutes % 60} dk"
+private fun hours(minutes: Int) = if (minutes < 60) L.t("$minutes dk", "$minutes min") else L.t("${minutes / 60} sa ${minutes % 60} dk", "${minutes / 60} h ${minutes % 60} min")
 
 @Composable
 private fun Tile(value: String, label: String, modifier: Modifier = Modifier) {
@@ -147,10 +148,10 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun WeeksCard(s: StatsState) {
-    val fmt = DateTimeFormatter.ofPattern("d.MM", Locale.forLanguageTag("tr"))
-    SectionCard("Son 8 hafta") {
+    val fmt = DateTimeFormatter.ofPattern("d.MM", L.locale)
+    SectionCard(L.t("Son 8 hafta", "Last 8 weeks")) {
         Text(
-            "Haftalık okuma günleri · hedefin ${s.weeklyGoal} gün",
+            L.t("Haftalık okuma günleri · hedefin ${s.weeklyGoal} gün", "Reading days per week · goal ${s.weeklyGoal} days"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -186,11 +187,11 @@ private fun WeeksCard(s: StatsState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(6.dp))
-            Text("Hedef tuttu", style = MaterialTheme.typography.labelSmall)
+            Text(L.t("Hedef tuttu", "Goal met"), style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.width(14.dp))
             Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(6.dp))
-            Text("Hedefin altında", style = MaterialTheme.typography.labelSmall)
+            Text(L.t("Hedefin altında", "Below goal"), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
