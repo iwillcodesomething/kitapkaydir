@@ -50,6 +50,7 @@ fun DiscoverScreen(
     val state by vm.discover.collectAsStateWithLifecycle()
     val undo by vm.undoAvailable.collectAsStateWithLifecycle()
     val recs by vm.recommendations.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -141,6 +142,7 @@ fun DiscoverScreen(
                     },
                     onOpen = { onOpenBook(it.id) },
                     modifier = Modifier.fillMaxSize(),
+                    reduceMotion = settings.reduceMotion,
                 )
             }
         }
@@ -173,7 +175,7 @@ private fun BreakCard(wantCount: Int, onRead: () -> Unit, onMore: () -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Button(onClick = onRead, modifier = Modifier.height(52.dp)) { Text("Okumaya başla") }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onMore) { Text("30 kart daha") }
+                OutlinedButton(onClick = onMore) { Text("Biraz daha keşfet") }
             }
         },
     )

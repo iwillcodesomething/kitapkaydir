@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,6 +59,7 @@ import java.time.LocalTime
 @Composable
 fun TodayScreen(
     vm: AppViewModel,
+    onOpenSettings: () -> Unit = {},
     onStartSession: (String?) -> Unit,
     onOpenBook: (String) -> Unit,
     onFindBook: () -> Unit,
@@ -72,7 +75,7 @@ fun TodayScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp),
     ) {
-        Header()
+        Header(onOpenSettings)
 
         val habit = state.habit
         if (!state.goalChosen) {
@@ -83,6 +86,14 @@ fun TodayScreen(
             HabitCard(habit, onClick = { goalDialog = true })
             Spacer(Modifier.height(16.dp))
             MessageCard(habit)
+            if (habit.state == HabitState.LONG_BREAK) {
+                LongBreakOptions(
+                    current = state.reading.firstOrNull(),
+                    onContinue = { id -> onStartSession(id) },
+                    onShortBook = onFindBook,
+                    onDrop = { id -> vm.drop(id, "Uzun ara sonrası") },
+                )
+            }
             Spacer(Modifier.height(20.dp))
         }
 
@@ -146,16 +157,19 @@ fun TodayScreen(
 }
 
 @Composable
-private fun Header() {
+private fun Header(onOpenSettings: () -> Unit) {
     val hour = LocalTime.now().hour
     val greeting = when (hour) {
         in 5..11 -> "Günaydın"
         in 12..17 -> "İyi günler"
         else -> "İyi akşamlar"
     }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp)) {
-        Text(greeting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Bugün", style = MaterialTheme.typography.displaySmall)
+    Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 24.dp, bottom = 20.dp), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Text(greeting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Bugün", style = MaterialTheme.typography.displaySmall)
+        }
+        IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, contentDescription = "Ayarlar") }
     }
 }
 
@@ -242,6 +256,33 @@ private fun MessageCard(habit: HabitSnapshot) {
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LongBreakOptions(
+    current: BookWithStatus?,
+    onContinue: (String?) -> Unit,
+    onShortBook: () -> Unit,
+    onDrop: (String) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (current != null) {
+            Button(onClick = { onContinue(current.book.id) }, modifier = Modifier.fillMaxWidth()) {
+                Text("${current.book.title} ile devam et")
+            }
+        }
+        OutlinedButton(onClick = onShortBook, modifier = Modifier.fillMaxWidth()) { Text("Kısa bir kitapla yeniden başla") }
+        if (current != null) {
+            TextButton(onClick = { onDrop(current.book.id) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Bu kitabı bırak; bana göre değildi")
             }
         }
     }

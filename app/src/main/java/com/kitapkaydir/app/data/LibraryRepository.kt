@@ -225,6 +225,11 @@ class LibraryRepository(
         prefs.resetPersonal()
     }
 
+    suspend fun readingDaysThisWeek(): Int {
+        val weekStart = HabitEngine.weekStart(LocalDate.now(zone))
+        return readingDays(db.sessionDao().all()).count { !it.isBefore(weekStart) }
+    }
+
     suspend fun hasReadToday(): Boolean {
         val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
         return db.sessionDao().countReadingSince(since) > 0

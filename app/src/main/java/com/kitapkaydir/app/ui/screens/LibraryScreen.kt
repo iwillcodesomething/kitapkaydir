@@ -59,6 +59,7 @@ fun LibraryScreen(
     vm: AppViewModel,
     onOpenBook: (String) -> Unit,
     onAddBook: () -> Unit,
+    onOpenStats: () -> Unit = {},
 ) {
     val library by vm.library.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -88,7 +89,7 @@ fun LibraryScreen(
             Column(Modifier.padding(top = 24.dp)) {
                 Text("Kütüphanem", style = MaterialTheme.typography.displaySmall)
                 Spacer(Modifier.height(14.dp))
-                IdentityCard(stats)
+                IdentityCard(stats, onClick = onOpenStats)
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -153,16 +154,18 @@ fun LibraryScreen(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun IdentityCard(stats: LibraryStats) {
+private fun IdentityCard(stats: LibraryStats, onClick: () -> Unit) {
     Card(
+        onClick = onClick,
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(
-                "Okur kimliğin",
+                "Okur kimliğin · ayrıntılar",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
             )

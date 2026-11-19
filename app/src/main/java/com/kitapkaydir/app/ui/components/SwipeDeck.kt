@@ -90,15 +90,15 @@ private class SwipeCardState {
         launch { animate(dy, 0f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f)) { v, _ -> dy = v } }
     }
 
-    suspend fun flyOut(direction: SwipeDirection, width: Float, height: Float) = coroutineScope {
+    suspend fun flyOut(direction: SwipeDirection, width: Float, height: Float, durationMs: Int = 240) = coroutineScope {
         val (tx, ty) = when (direction) {
             SwipeDirection.RIGHT -> width * 1.6f to dy
             SwipeDirection.LEFT -> -width * 1.6f to dy
             SwipeDirection.UP -> dx to -height * 1.4f
             SwipeDirection.DOWN -> dx to height * 1.4f
         }
-        launch { animate(dx, tx, animationSpec = tween(240)) { v, _ -> dx = v } }
-        launch { animate(dy, ty, animationSpec = tween(240)) { v, _ -> dy = v } }
+        launch { animate(dx, tx, animationSpec = tween(durationMs)) { v, _ -> dx = v } }
+        launch { animate(dy, ty, animationSpec = tween(durationMs)) { v, _ -> dy = v } }
     }
 }
 
@@ -109,6 +109,7 @@ fun SwipeDeck(
     onSwiped: (Book, SwipeDirection) -> Unit,
     onOpen: (Book) -> Unit,
     modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false,
 ) {
     val top = books.getOrNull(0)
     val next = books.getOrNull(1)
@@ -130,7 +131,7 @@ fun SwipeDeck(
         busy = true
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
-            state.flyOut(direction, areaW, areaH)
+            state.flyOut(direction, areaW, areaH, if (reduceMotion) 60 else 240)
             onSwiped(book, direction)
         }
     }

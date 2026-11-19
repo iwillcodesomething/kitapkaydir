@@ -42,6 +42,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kitapkaydir.app.ui.AppViewModel
 import com.kitapkaydir.app.ui.screens.AddBookScreen
+import com.kitapkaydir.app.ui.screens.OnboardingScreen
+import com.kitapkaydir.app.ui.screens.SettingsScreen
+import com.kitapkaydir.app.ui.screens.StatsScreen
+import com.kitapkaydir.app.data.ThemeMode
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kitapkaydir.app.ui.screens.BookDetailScreen
 import com.kitapkaydir.app.ui.screens.DiscoverScreen
 import com.kitapkaydir.app.ui.screens.LibraryScreen
@@ -56,11 +63,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val repository = (application as KitapKaydirApp).repository
         setContent {
-            KitapKaydirTheme {
-                val vm: AppViewModel = viewModel(
-                    factory = viewModelFactory { initializer { AppViewModel(repository) } },
-                )
-                AppRoot(vm)
+            val vm: AppViewModel = viewModel(
+                factory = viewModelFactory { initializer { AppViewModel(repository) } },
+            )
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val dark = when (settings.theme) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            KitapKaydirTheme(darkTheme = dark) {
+                AppRoot(vm, startOnboarding = !settings.onboarded)
             }
         }
     }
@@ -87,8 +100,9 @@ private fun NavHostController.switchTab(route: String) {
 }
 
 @Composable
-private fun AppRoot(vm: AppViewModel) {
+private fun AppRoot(vm: AppViewModel, startOnboarding: Boolean) {
     val nav = rememberNavController()
+    val start = remember { if (startOnboarding) "onboarding" else Tab.TODAY.route }
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showBar = Tab.entries.any { it.route == currentRoute }
@@ -114,7 +128,7 @@ private fun AppRoot(vm: AppViewModel) {
     ) { padding ->
         NavHost(
             navController = nav,
-            startDestination = Tab.TODAY.route,
+            startDestination = start,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -123,6 +137,7 @@ private fun AppRoot(vm: AppViewModel) {
             composable(Tab.TODAY.route) {
                 TabContainer { TodayScreen(
                     vm = vm,
+                    onOpenSettings = { nav.navigate("settings") },
                     onStartSession = { id -> nav.navigate("session/${id ?: "none"}") },
                     onOpenBook = { nav.navigate("book/$it") },
                     onFindBook = { nav.switchTab(Tab.RECS.route) },
@@ -148,8 +163,24 @@ private fun AppRoot(vm: AppViewModel) {
                         vm = vm,
                         onOpenBook = { nav.navigate("book/$it") },
                         onAddBook = { nav.navigate("add") },
+                        onOpenStats = { nav.navigate("stats") },
                     )
                 }
+            }
+            composable("onboarding") {
+                OnboardingScreen(vm) {
+                    nav.navigate(Tab.TODAY.route) { popUpTo(0) { inclusive = true } }
+                }
+            }
+            composable("settings") {
+                SettingsScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onRestartOnboarding = { nav.navigate("onboarding") { popUpTo(0) { inclusive = true } } },
+                )
+            }
+            composable("stats") {
+                StatsScreen(vm = vm, onBack = { nav.popBackStack() })
             }
             composable("add") {
                 AddBookScreen(
