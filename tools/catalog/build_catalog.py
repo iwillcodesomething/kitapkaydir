@@ -286,7 +286,7 @@ def build(limit: int, use_ol: bool) -> None:
         books.append(book)
     cache_path.write_text(json.dumps(cache))
 
-    version = int(dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H"))
+    version = int(dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M"))
     payload = {
         "version": version,
         "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
