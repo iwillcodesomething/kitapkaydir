@@ -29,3 +29,6 @@ tools/catalog/.cache/
 # Firebase Hosting'e yayın sırasında üretilir
 hosting/catalog/
 .firebase/
+
+# Herkese açık TEST imza anahtarı (yalnızca önizleme/test APK'ları; Play'e yüklenemez)
+!app/test-signing.keystore

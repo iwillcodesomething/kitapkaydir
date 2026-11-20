@@ -32,7 +32,8 @@ android {
         applicationId = "com.kitapkaydir.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
+        // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
+        versionCode = cfg("versionCode", "5").toInt()
         versionName = "0.4.1-faz4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -42,6 +43,27 @@ android {
 
         // AdMob uygulama kimliği manifest için zorunludur; tanımlı değilse Google'ın resmî TEST kimliği kullanılır.
         manifestPlaceholders["admobAppId"] = cfg("admobAppId", "ca-app-pub-3940256099942544~3347511713")
+    }
+
+    // Yayın imzası: anahtar dosyası ve parolalar yalnızca gizli değişkenlerden gelir, repoya girmez.
+    val keystorePath = cfg("keystorePath")
+    signingConfigs {
+        // Repodaki herkese açık TEST anahtarı: CI'da her derleme aynı imzayı taşır, böylece yeni APK
+        // telefondaki eskisinin üstüne kurulabilir. Gizli değildir; Play'e yükleme için kullanılamaz.
+        getByName("debug") {
+            storeFile = file("test-signing.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+        if (keystorePath.isNotBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = cfg("keystorePassword")
+                keyAlias = cfg("keyAlias")
+                keyPassword = cfg("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -54,6 +76,8 @@ android {
             buildConfigField("String", "ADMOB_BANNER_ID", "\"${cfg("admobBannerId")}\"")
             isMinifyEnabled = true
             isShrinkResources = true
+            // Anahtar tanımlı değilse yayın derlemesi test imzasıyla imzalanır (kurulabilir ama Play'e yüklenemez).
+            signingConfig = if (keystorePath.isNotBlank()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
