@@ -1,0 +1,338 @@
+package com.kitapkaydir.app.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.kitapkaydir.app.data.Category
+import com.kitapkaydir.app.data.categoryEnum
+import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.IsbnLookup
+import com.kitapkaydir.app.ui.components.BookCover
+import com.kitapkaydir.app.ui.components.CoverSize
+import com.kitapkaydir.app.ui.foldForSearch
+import kotlinx.coroutines.launch
+
+/** Formun başlangıç değerleri (ISBN sorgusundan gelebilir). */
+private data class Draft(
+    val title: String = "",
+    val author: String = "",
+    val pages: String = "",
+    val year: String = "",
+    val isbn: String? = null,
+    val coverId: Long? = null,
+    val fromOpenLibrary: Boolean = false,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddBookScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+    onOpenBook: (String) -> Unit,
+) {
+    val library by vm.library.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var draft by remember { mutableStateOf<Draft?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    val q = query.foldForSearch()
+    val results = if (q.length < 2) {
+        // Arama yokken: henüz kütüphanede olmayan, en çok okunan eserler.
+        library.asSequence()
+            .filter { it.status == null }
+            .sortedByDescending { it.book.popularity }
+            .take(30)
+            .toList()
+    } else {
+        library.asSequence()
+            .filter {
+                it.book.title.foldForSearch().contains(q) ||
+                    it.book.author.foldForSearch().contains(q) ||
+                    (it.book.isbns?.contains(q) == true)
+            }
+            .sortedByDescending { it.book.popularity }
+            .take(60)
+            .toList()
+    }
+
+    fun handleLookup(result: IsbnLookup) {
+        loading = false
+        when (result) {
+            is IsbnLookup.InCatalog -> onOpenBook(result.bookId)
+            is IsbnLookup.Found -> draft = Draft(
+                title = result.result.title,
+                author = result.result.author.orEmpty(),
+                pages = result.result.pages?.toString().orEmpty(),
+                year = result.result.year?.toString().orEmpty(),
+                isbn = result.isbn,
+                coverId = result.result.coverId,
+                fromOpenLibrary = true,
+            )
+            is IsbnLookup.NotFound -> {
+                draft = Draft(isbn = result.isbn)
+                scope.launch { snackbar.showSnackbar("Bu ISBN için kayıt bulamadık; bilgileri sen girebilirsin.") }
+            }
+            IsbnLookup.Invalid -> scope.launch { snackbar.showSnackbar("Geçerli bir ISBN okunamadı.") }
+            is IsbnLookup.Failed -> {
+                draft = Draft(isbn = result.isbn)
+                scope.launch { snackbar.showSnackbar("İnternete ulaşılamadı; bilgileri sen girebilirsin.") }
+            }
+        }
+    }
+
+    fun scan() {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8)
+            .build()
+        GmsBarcodeScanning.getClient(context, options).startScan()
+            .addOnSuccessListener { barcode ->
+                val raw = barcode.rawValue.orEmpty()
+                loading = true
+                vm.lookupIsbn(raw, ::handleLookup)
+            }
+            .addOnFailureListener {
+                scope.launch { snackbar.showSnackbar("Barkod okuyucu açılamadı. Kitabı elle ekleyebilirsin.") }
+            }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Kitap ekle") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                placeholder = { Text("Kitap adı, yazar ya da ISBN") },
+                shape = MaterialTheme.shapes.medium,
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(onClick = ::scan, modifier = Modifier.weight(1f), enabled = !loading) {
+                    Icon(Icons.Filled.QrCodeScanner, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Barkod okut")
+                }
+                OutlinedButton(onClick = { draft = Draft(title = query.trim()) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.EditNote, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Elle ekle")
+                }
+            }
+            if (loading) {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            when {
+                q.length >= 2 && results.isEmpty() ->
+                    Hint("Katalogda bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.")
+                else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                    if (q.length < 2) {
+                        item {
+                            Hint("Katalogda ${library.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.")
+                            Text(
+                                "Sık okunanlar",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp),
+                            )
+                        }
+                    }
+                    items(results, key = { it.book.id }) { item ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenBook(item.book.id) }
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BookCover(item.book, Modifier.width(48.dp), size = CoverSize.Small, elevation = 2.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(item.book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text(
+                                    listOfNotNull(item.book.categoryEnum.label, item.book.year?.toString(), item.status?.label).joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                        }
+                        HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+    }
+
+    draft?.let { d ->
+        BookFormDialog(
+            draft = d,
+            onDismiss = { draft = null },
+            onSave = { title, author, category, pages, year ->
+                vm.addUserBook(title, author, category, pages, year, d.isbn, d.coverId) { id ->
+                    draft = null
+                    onOpenBook(id)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BookFormDialog(
+    draft: Draft,
+    onDismiss: () -> Unit,
+    onSave: (title: String, author: String, category: Category, pages: Int?, year: Int?) -> Unit,
+) {
+    var title by remember(draft) { mutableStateOf(draft.title) }
+    var author by remember(draft) { mutableStateOf(draft.author) }
+    var pages by remember(draft) { mutableStateOf(draft.pages) }
+    var year by remember(draft) { mutableStateOf(draft.year) }
+    var category by remember(draft) { mutableStateOf<Category?>(null) }
+    val valid = title.isNotBlank() && author.isNotBlank() && category != null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (draft.fromOpenLibrary) "Bu kitap mı?" else "Kitabı ekle") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (draft.fromOpenLibrary) {
+                    Text(
+                        "Open Library'de bulundu. Bilgileri kontrol et; gerekirse düzelt.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                draft.isbn?.let {
+                    Text("ISBN $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.height(8.dp))
+                }
+                OutlinedTextField(title, { title = it }, label = { Text("Kitap adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        pages, { pages = it.filter(Char::isDigit).take(5) },
+                        label = { Text("Sayfa") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        year, { year = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Yıl") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Kategori", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Category.entries.forEach { c ->
+                        FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c.label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = valid,
+                onClick = { onSave(title, author, category!!, pages.toIntOrNull(), year.toIntOrNull()) },
+            ) { Text("Ekle") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
+}

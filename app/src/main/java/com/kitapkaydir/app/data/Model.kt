@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -35,7 +36,7 @@ enum class Category(val id: String, val label: String, val color: Long) {
     }
 }
 
-/** Eser (Work). Faz 1'de yalnızca test amaçlı örnek katalogdan gelir. */
+/** Eser (Work). Gömülü katalogdan, örnek katalogdan ya da kullanıcının eklemesinden gelir. */
 @Entity(tableName = "books")
 data class Book(
     @PrimaryKey val id: String,
@@ -50,7 +51,20 @@ data class Book(
     val seriesIndex: Int?,
     val easyEntry: Boolean,
     val isSample: Boolean,
+    /** Popülerlik önseli: Wikidata'daki Vikipedi dil sayısı (Yönerge v2, 7.1). */
+    @ColumnInfo(defaultValue = "0") val popularity: Int = 0,
+    /** Virgülle ayrılmış ISBN'ler (Türkiye önekli olanlar önce). */
+    val isbns: String? = null,
+    /** Veri kaynağı: sample, catalog veya user. */
+    @ColumnInfo(defaultValue = "'sample'") val source: String = SOURCE_SAMPLE,
 )
+
+const val SOURCE_SAMPLE = "sample"
+const val SOURCE_CATALOG = "catalog"
+const val SOURCE_USER = "user"
+
+fun Book.coverUrl(large: Boolean): String? =
+    coverId?.let { "https://covers.openlibrary.org/b/id/$it-${if (large) "L" else "M"}.jpg" }
 
 val Book.categoryEnum: Category get() = Category.from(category)
 

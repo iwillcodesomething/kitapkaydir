@@ -25,6 +25,9 @@ jobs:
       - name: Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Katalog veri hattı testleri
+        run: python3 -m unittest discover -s tools/catalog/tests -v
+
       - name: Birim ve ekran görüntüsü testleri
         run: ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest
 

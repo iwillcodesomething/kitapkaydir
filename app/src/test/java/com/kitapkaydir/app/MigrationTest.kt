@@ -1,0 +1,55 @@
+package com.kitapkaydir.app
+
+import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.kitapkaydir.app.data.AppDatabase
+import com.kitapkaydir.app.data.SOURCE_SAMPLE
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Faz 1 (v1) veritabanının Faz 2 (v2) şemasına veri kaybı olmadan taşındığını doğrular. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class MigrationTest {
+
+    @Test
+    fun `v1 veritabani v2ye kayipsiz tasinir`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val name = "migration-test.db"
+        context.deleteDatabase(name)
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs() }
+
+        // Faz 1'deki Room şemasının aynısı.
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.execSQL("CREATE TABLE IF NOT EXISTS `books` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT NOT NULL, `year` INTEGER, `category` TEXT NOT NULL, `pages` INTEGER, `description` TEXT, `coverId` INTEGER, `series` TEXT, `seriesIndex` INTEGER, `easyEntry` INTEGER NOT NULL, `isSample` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `user_books` (`bookId` TEXT NOT NULL, `status` TEXT NOT NULL, `rating` INTEGER, `note` TEXT, `currentPage` INTEGER, `dropReason` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`bookId`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `swipe_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bookId` TEXT NOT NULL, `action` TEXT NOT NULL, `previousStatus` TEXT, `timestamp` INTEGER NOT NULL, `mode` TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bookId` TEXT, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `pagesRead` INTEGER NOT NULL, `endPage` INTEGER, `note` TEXT, `mood` INTEGER)")
+            db.execSQL("INSERT INTO books VALUES ('kurk-mantolu-madonna','Kürk Mantolu Madonna','Sabahattin Ali',1943,'turk',NULL,NULL,NULL,NULL,NULL,1,1)")
+            db.execSQL("INSERT INTO user_books VALUES ('kurk-mantolu-madonna','READING',NULL,'not',64,NULL,1)")
+            db.execSQL("INSERT INTO sessions (bookId,startedAt,endedAt,minutes,pagesRead,endPage,note,mood) VALUES ('kurk-mantolu-madonna',1,2,20,12,64,'Raif Efendi',3)")
+            db.version = 1
+        }
+
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .allowMainThreadQueries()
+            .build()
+        runBlocking {
+            val books = room.bookDao().observeAll().first()
+            assertEquals(1, books.size)
+            assertEquals(0, books[0].popularity)
+            assertEquals(SOURCE_SAMPLE, books[0].source)
+            assertEquals(64, room.userBookDao().get("kurk-mantolu-madonna")?.currentPage)
+            assertEquals(1, room.sessionDao().observeAll().first().size)
+        }
+        room.close()
+    }
+}

@@ -31,6 +31,10 @@ class Prefs(context: Context) {
         _goalChosen.value = true
     }
 
+    var catalogVersion: Long
+        get() = sp.getLong(KEY_CATALOG_VERSION, 0L)
+        set(value) = sp.edit().putLong(KEY_CATALOG_VERSION, value).apply()
+
     /** Bugün "30 kart daha" ile açılan ek keşif hakkı. */
     fun extraCardsToday(today: LocalDate = LocalDate.now()): Int =
         if (sp.getLong(KEY_EXTRA_DAY, -1) == today.toEpochDay()) sp.getInt(KEY_EXTRA, 0) else 0
@@ -48,5 +52,6 @@ class Prefs(context: Context) {
         private const val KEY_START = "start_epoch_day"
         private const val KEY_EXTRA = "extra_cards"
         private const val KEY_EXTRA_DAY = "extra_cards_day"
+        private const val KEY_CATALOG_VERSION = "catalog_version"
     }
 }

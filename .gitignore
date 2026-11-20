@@ -22,3 +22,6 @@ google-services.json
 # Derleme çıktıları (APK'lar önizleme sürümünde yayımlanır)
 *.apk
 *.aab
+
+# Katalog veri hattı önbelleği
+tools/catalog/.cache/

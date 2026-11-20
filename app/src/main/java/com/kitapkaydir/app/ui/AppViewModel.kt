@@ -6,6 +6,7 @@ import com.kitapkaydir.app.data.Book
 import com.kitapkaydir.app.data.BookWithStatus
 import com.kitapkaydir.app.data.Category
 import com.kitapkaydir.app.data.LibraryRepository
+import com.kitapkaydir.app.data.OpenLibraryClient
 import com.kitapkaydir.app.data.Prefs
 import com.kitapkaydir.app.data.ReadingSession
 import com.kitapkaydir.app.data.ReadingStatus
@@ -49,6 +50,21 @@ data class RecommendationsState(
     val forYou: List<Recommendation> = emptyList(),
     val wantList: List<Book> = emptyList(),
 )
+
+sealed interface IsbnLookup {
+    data class InCatalog(val bookId: String) : IsbnLookup
+    data class Found(val isbn: String, val result: OpenLibraryClient.IsbnResult) : IsbnLookup
+    data class NotFound(val isbn: String) : IsbnLookup
+    data class Failed(val isbn: String) : IsbnLookup
+    data object Invalid : IsbnLookup
+}
+
+/** Türkçe duyarlı arama anahtarı: küçük harf, aksansız, ı→i. */
+fun String.foldForSearch(): String {
+    val lower = replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i')
+    val decomposed = java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
+    return decomposed.replace(Regex("\\p{Mn}+"), "").trim()
+}
 
 data class LibraryStats(
     val readCount: Int = 0,
@@ -197,6 +213,42 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
 
     fun setNote(bookId: String, note: String?) {
         viewModelScope.launch { repo.setNote(bookId, note) }
+    }
+
+    /** Önce yerel katalog, bulunamazsa Open Library'ye tek ISBN sorgusu (Yönerge v2, 6.5). */
+    fun lookupIsbn(raw: String, onResult: (IsbnLookup) -> Unit) {
+        val isbn = OpenLibraryClient.normalizeIsbn(raw)
+        if (isbn == null) {
+            onResult(IsbnLookup.Invalid)
+            return
+        }
+        viewModelScope.launch {
+            val local = repo.findByIsbn(isbn)
+            val result = when {
+                local != null -> IsbnLookup.InCatalog(local.id)
+                else -> try {
+                    OpenLibraryClient.lookup(isbn)?.let { IsbnLookup.Found(isbn, it) } ?: IsbnLookup.NotFound(isbn)
+                } catch (e: java.io.IOException) {
+                    IsbnLookup.Failed(isbn)
+                }
+            }
+            onResult(result)
+        }
+    }
+
+    fun addUserBook(
+        title: String,
+        author: String,
+        category: Category,
+        pages: Int?,
+        year: Int?,
+        isbn: String?,
+        coverId: Long?,
+        onDone: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            onDone(repo.addUserBook(title, author, category, pages, year, isbn, coverId))
+        }
     }
 
     fun quickLog(bookId: String?, pages: Int, endPage: Int?) {

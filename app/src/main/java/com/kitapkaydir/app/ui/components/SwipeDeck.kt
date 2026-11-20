@@ -263,11 +263,23 @@ private fun BookCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                book.description?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MetaChip(book.categoryEnum.label)
                     book.year?.let { MetaChip(it.toString()) }
-                    if (book.easyEntry) MetaChip("Kolay başlangıç", highlight = true)
+                    book.pages?.let { MetaChip("$it s.") }
+                    if (book.easyEntry) MetaChip("Kolay", highlight = true)
                 }
             }
             if (stamp != null) {

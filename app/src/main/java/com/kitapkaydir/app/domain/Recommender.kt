@@ -56,6 +56,9 @@ object Recommender {
         return Profile(cat, auth, readAuthors, readSeries, rejectedSeries)
     }
 
+    /** Popülerlik önseli (Vikipedi dil sayısı) logaritmik ölçekte; çok bilinen eserler baskın olmasın. */
+    private fun pop(book: Book): Double = kotlin.math.ln(1.0 + book.popularity)
+
     /** Sıralamayı günden güne hafifçe değiştiren, ama gün içinde sabit kalan küçük bir çeşitlilik değeri. */
     private fun jitter(id: String, seed: Long): Double =
         ((id.hashCode().toLong() * 31 + seed).mod(1000L)) / 1000.0 * 0.3
@@ -78,7 +81,8 @@ object Recommender {
                 val nextInSeries = book.series != null && book.seriesIndex != null &&
                     (p.readSeries[book.series] ?: -1) == book.seriesIndex - 1
                 val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
-                val score = cat + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + jitter(book.id, seed)
+                val score = cat + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) +
+                    pop(book) * 0.12 + jitter(book.id, seed)
                 val reason = when {
                     nextInSeries -> "Serinin devamı: ${book.series}"
                     author >= 1.0 -> "${book.author} kitaplarını seviyorsun"
@@ -109,7 +113,7 @@ object Recommender {
     /** Başlangıç için: giriş kolaylığı yüksek, henüz ilişki kurulmamış eserler. */
     fun starters(books: List<Book>, user: Map<String, UserBook>, seed: Long, limit: Int = 10): List<Recommendation> =
         books.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
-            .sortedByDescending { jitter(it.id, seed) }
+            .sortedByDescending { pop(it) * 0.4 + jitter(it.id, seed) * 3 }
             .take(limit)
             .map { Recommendation(it, 1.0, "Kısa sürede içine çeken bir başlangıç") }
 
@@ -160,6 +164,8 @@ object Recommender {
                 if (b.author in p.readAuthors) score += 1.0
                 if (b.easyEntry) score += 0.3
                 score += (p.category[b.category] ?: 0.0) * 0.3
+                // Okumuş olma olasılığının önseli: çok okunan eserler daha olası.
+                score += pop(b) * 0.6
                 b to score + jitter(b.id, seed)
             }
             .sortedByDescending { it.second }

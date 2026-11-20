@@ -21,6 +21,7 @@ import com.kitapkaydir.app.data.ReadingStatus
 import com.kitapkaydir.app.data.SampleCatalog
 import com.kitapkaydir.app.data.UserBook
 import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.screens.AddBookScreen
 import com.kitapkaydir.app.ui.screens.BookDetailScreen
 import com.kitapkaydir.app.ui.screens.DiscoverScreen
 import com.kitapkaydir.app.ui.screens.LibraryScreen
@@ -150,12 +151,17 @@ class ScreenshotTest {
 
     @Test
     fun kutuphanem() = shoot("05-kutuphanem", waitText = "Küçük Prens") {
-        LibraryScreen(vm, onOpenBook = {})
+        LibraryScreen(vm, onOpenBook = {}, onAddBook = {})
     }
 
     @Test
     fun kitapDetayi() = shoot("06-kitap-detayi", waitText = "Kürk Mantolu Madonna") {
         BookDetailScreen(vm, bookId = "kurk-mantolu-madonna", onBack = {}, onStartSession = {})
+    }
+
+    @Test
+    fun kitapEkle() = shoot("08-kitap-ekle", waitText = "Barkod okut") {
+        AddBookScreen(vm, onBack = {}, onOpenBook = {})
     }
 
     @Test
