@@ -1,38 +1,39 @@
-# Katalog raporu — sürüm 202611202145
+# Katalog raporu — sürüm 202611202201
 
-- Wikidata'dan gelen benzersiz eser: 3659
-- Kataloğa giren: 1560
-- Kapağı olan: 1261 (%80)
-- Sayfa sayısı olan: 1280 (%82)
-- Teması çıkarılan: 1031 (%66)
-- Tanıtım cümlesi olan: 1050 (%67)
-- ISBN'i olan: 1314
-- Kolay başlangıç işaretli: 417
+- Wikidata'dan gelen benzersiz eser: 3904
+- Kataloğa giren: 1600
+- Kapağı olan: 1297 (%81)
+- Sayfa sayısı olan: 1290 (%80)
+- Teması çıkarılan: 1061 (%66)
+- Tanıtım cümlesi olan: 1069 (%66)
+- ISBN'i olan: 1347
+- Kolay başlangıç işaretli: 400
 
 ## Kategoriler
 
 | Kategori | Eser |
 | --- | ---: |
-| turk | 227 |
+| turk | 225 |
 | klasik | 380 |
-| cocuk | 55 |
-| roman | 288 |
-| bilimkurgu | 141 |
-| fantastik | 137 |
-| polisiye | 138 |
-| tarih | 81 |
-| felsefe | 54 |
-| bilim | 56 |
-| gelisim | 3 |
+| cocuk | 58 |
+| roman | 302 |
+| bilimkurgu | 144 |
+| fantastik | 145 |
+| polisiye | 141 |
+| tarih | 85 |
+| felsefe | 61 |
+| bilim | 55 |
+| gelisim | 4 |
 
 ## Elenenler
 
 | Neden | Sayı |
 | --- | ---: |
-| kategori yok | 915 |
-| yazar yok | 454 |
-| ne tanıtım ne kapak var | 297 |
-| Türkçe baskısı yok (İngilizce ad) | 277 |
+| kategori yok | 973 |
+| yazar yok | 490 |
+| ne tanıtım ne kapak var | 326 |
+| Türkçe baskısı yok (İngilizce ad) | 300 |
+| yinelenen ad+yazar | 3 |
 
 ## En popüler 25 eser
 
@@ -54,7 +55,7 @@
 - Harry Potter ve Felsefe Taşı — J. K. Rowling (fantastik, 1997)
 - Yüzyıllık Yalnızlık — Gabriel García Márquez (roman, 1967)
 - Devlet — Platon (felsefe, 1963)
-- Prens — Niccolò Machiavelli (bilim, 1532)
+- Prens — Niccolò Machiavelli (felsefe, 1532)
 - Gurur ve Önyargı — Jane Austen (klasik, 1813)
 - Robinson Crusoe — Daniel Defoe (klasik, 1719)
 - Harry Potter ve Sırlar Odası — J. K. Rowling (fantastik, 1998)
