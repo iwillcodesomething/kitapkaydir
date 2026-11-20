@@ -1,17 +1,25 @@
 name: Katalog üret
 
-# Katalog veri hattı (Yönerge v2, 6.1). Elle tetiklenir; üretilen katalog ve rapor
-# tetiklendiği dala commit edilir. Kullanıcı telefonları bu kaynaklara bağlanmaz.
+# Katalog veri hattı (Yönerge v2, 6.1).
+# - Faz dallarında veri hattı değişince: katalog üretilir ve dala commit edilir (uygulamaya gömülü katalog).
+# - Haftalık (Pazartesi 03:17 UTC): katalog üretilir ve Firebase Hosting'e yayınlanır; uygulama Wi‑Fi'de
+#   haftada bir yeni sürümü indirir. Firebase gizli değişkenleri tanımlı değilse yayın adımı atlanır.
 on:
   push:
     branches: [ "faz-*" ]
     paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv" ]
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
     inputs:
       limit:
         description: "En fazla eser sayısı"
         default: "3000"
         required: true
+      deploy:
+        description: "Firebase Hosting'e yayınla"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -32,7 +40,9 @@ jobs:
           python-version: "3.12"
 
       - name: Veri hattı testleri
-        run: python -m unittest discover -s tools/catalog/tests -v
+        run: |
+          python -m unittest discover -s tools/catalog/tests -v
+          python -m unittest discover -s tools/coread/tests -v
 
       - name: Open Library önbelleğini geri yükle
         uses: actions/cache/restore@v4
@@ -56,7 +66,29 @@ jobs:
           cat tools/catalog/out/report.md
           cat tools/catalog/out/report.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Firebase Hosting'e yayınla
+        if: github.event_name == 'schedule' || inputs.deploy
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] || [ -z "$FIREBASE_PROJECT_ID" ]; then
+            echo "Firebase gizli değişkenleri tanımlı değil; yayın atlandı." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python tools/catalog/publish.py app/src/main/assets/catalog.json.gz hosting/catalog
+          echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          # Anonim eş-okuma modeli (k ≥ 20); veri yoksa boş model yayınlanır.
+          pip install --quiet google-auth requests
+          python tools/coread/aggregate.py "$FIREBASE_PROJECT_ID" hosting/catalog/coread.json || echo "Eş-okuma modeli üretilemedi; atlandı."
+          npx --yes firebase-tools@13 deploy --only hosting,firestore:rules --project "$FIREBASE_PROJECT_ID" --non-interactive
+          echo "Yayınlandı: https://$FIREBASE_PROJECT_ID.web.app/catalog/version.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/sa.json"
+
       - name: Dala gönder
+        # Haftalık çalışma ana dala otomatik commit atmaz; yalnızca yayın yapar.
+        if: github.event_name != 'schedule'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"

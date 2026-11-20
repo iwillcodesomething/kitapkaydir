@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.kitapkaydir.app.data.Book
 import com.kitapkaydir.app.data.Category
 import com.kitapkaydir.app.data.categoryEnum
 import com.kitapkaydir.app.ui.AppViewModel
@@ -86,6 +89,8 @@ fun AddBookScreen(
     onOpenBook: (String) -> Unit,
 ) {
     val library by vm.library.collectAsStateWithLifecycle()
+    val online by vm.onlineSearch.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var draft by remember { mutableStateOf<Draft?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -113,6 +118,13 @@ fun AddBookScreen(
             .toList()
     }
 
+    // Katalogda az sonuç varsa internette de ara (yazmayı bırakınca).
+    LaunchedEffect(q, results.size >= 8) {
+        if (q.length >= 3 && results.size < 8) vm.searchOnline(query) else vm.searchOnline("")
+    }
+    val onlineResults = if (online.query.foldForSearch() == q) online.results else emptyList()
+    val showOnline = settings.onlineDiscovery && q.length >= 3 && results.size < 8
+
     fun handleLookup(result: IsbnLookup) {
         loading = false
         when (result) {
@@ -128,12 +140,12 @@ fun AddBookScreen(
             )
             is IsbnLookup.NotFound -> {
                 draft = Draft(isbn = result.isbn)
-                scope.launch { snackbar.showSnackbar("Bu ISBN için kayıt bulamadık; bilgileri sen girebilirsin.") }
+                scope.launch { snackbar.showSnackbar(L.t("Bu ISBN için kayıt bulamadık; bilgileri sen girebilirsin.", "No record found for this ISBN; you can enter the details yourself.")) }
             }
-            IsbnLookup.Invalid -> scope.launch { snackbar.showSnackbar("Geçerli bir ISBN okunamadı.") }
+            IsbnLookup.Invalid -> scope.launch { snackbar.showSnackbar(L.t("Geçerli bir ISBN okunamadı.", "Couldn't read a valid ISBN.")) }
             is IsbnLookup.Failed -> {
                 draft = Draft(isbn = result.isbn)
-                scope.launch { snackbar.showSnackbar("İnternete ulaşılamadı; bilgileri sen girebilirsin.") }
+                scope.launch { snackbar.showSnackbar(L.t("İnternete ulaşılamadı; bilgileri sen girebilirsin.", "No internet connection; you can enter the details yourself.")) }
             }
         }
     }
@@ -149,15 +161,15 @@ fun AddBookScreen(
                 vm.lookupIsbn(raw, ::handleLookup)
             }
             .addOnFailureListener {
-                scope.launch { snackbar.showSnackbar("Barkod okuyucu açılamadı. Kitabı elle ekleyebilirsin.") }
+                scope.launch { snackbar.showSnackbar(L.t("Barkod okuyucu açılamadı. Kitabı elle ekleyebilirsin.", "Couldn't open the barcode scanner. You can add the book manually.")) }
             }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Kitap ekle") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } },
+                title = { Text(L.t("Kitap ekle", "Add a book")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("Geri", "Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -177,7 +189,7 @@ fun AddBookScreen(
                     .padding(horizontal = 20.dp),
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                placeholder = { Text("Kitap adı, yazar ya da ISBN") },
+                placeholder = { Text(L.t("Kitap adı, yazar ya da ISBN", "Title, author or ISBN")) },
                 shape = MaterialTheme.shapes.medium,
             )
             Row(
@@ -189,12 +201,12 @@ fun AddBookScreen(
                 OutlinedButton(onClick = ::scan, modifier = Modifier.weight(1f), enabled = !loading) {
                     Icon(Icons.Filled.QrCodeScanner, null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Barkod okut")
+                    Text(L.t("Barkod okut", "Scan barcode"))
                 }
                 OutlinedButton(onClick = { draft = Draft(title = query.trim()) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.EditNote, null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Elle ekle")
+                    Text(L.t("Elle ekle", "Add manually"))
                 }
             }
             if (loading) {
@@ -204,14 +216,14 @@ fun AddBookScreen(
             }
 
             when {
-                q.length >= 2 && results.isEmpty() ->
-                    Hint("Katalogda bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.")
+                q.length >= 2 && results.isEmpty() && !showOnline ->
+                    Hint(L.t("Katalogda bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.", "Not in the catalog. You can scan its barcode or add it manually."))
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (q.length < 2) {
                         item {
-                            Hint("Katalogda ${library.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.")
+                            Hint(L.t("Katalogda ${library.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.", "The catalog has ${library.size} books. Search by title, author or ISBN."))
                             Text(
-                                "Sık okunanlar",
+                                L.t("Sık okunanlar", "Widely read"),
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp),
                             )
@@ -238,6 +250,29 @@ fun AddBookScreen(
                             }
                         }
                         HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    if (showOnline) {
+                        item {
+                            Text(
+                                L.t("İnternette bulunanlar", "Found online"),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
+                            )
+                            when {
+                                online.loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(Modifier.width(28.dp))
+                                }
+                                online.error -> Hint(L.t("İnternete ulaşılamadı. Barkodla ya da elle ekleyebilirsin.", "Couldn't reach the internet. You can scan or add it manually."))
+                                onlineResults.isEmpty() && online.query.isNotEmpty() ->
+                                    Hint(L.t("İnternette de bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.", "Not found online either. You can scan its barcode or add it manually."))
+                            }
+                        }
+                        items(onlineResults, key = { "online-" + it.id }) { book ->
+                            OnlineRow(book) {
+                                vm.saveOnlineBook(book) { id -> onOpenBook(id) }
+                            }
+                            HorizontalDivider(Modifier.padding(start = 82.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                     }
                 }
             }
@@ -284,12 +319,12 @@ private fun BookFormDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (draft.fromOpenLibrary) "Bu kitap mı?" else "Kitabı ekle") },
+        title = { Text(if (draft.fromOpenLibrary) L.t("Bu kitap mı?", "Is this the book?") else L.t("Kitabı ekle", "Add the book")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (draft.fromOpenLibrary) {
                     Text(
-                        "Open Library'de bulundu. Bilgileri kontrol et; gerekirse düzelt.",
+                        L.t("Open Library'de bulundu. Bilgileri kontrol et; gerekirse düzelt.", "Found on Open Library. Check the details and fix them if needed."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -299,26 +334,26 @@ private fun BookFormDialog(
                     Text("ISBN $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.height(8.dp))
                 }
-                OutlinedTextField(title, { title = it }, label = { Text("Kitap adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(title, { title = it }, label = { Text(L.t("Kitap adı", "Title")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
-                OutlinedTextField(author, { author = it }, label = { Text("Yazar") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(author, { author = it }, label = { Text(L.t("Yazar", "Author")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         pages, { pages = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Sayfa") }, singleLine = true,
+                        label = { Text(L.t("Sayfa", "Pages")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
                         year, { year = it.filter(Char::isDigit).take(4) },
-                        label = { Text("Yıl") }, singleLine = true,
+                        label = { Text(L.t("Yıl", "Year")) }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("Kategori", style = MaterialTheme.typography.titleSmall)
+                Text(L.t("Kategori", "Category"), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Category.entries.forEach { c ->
@@ -331,8 +366,32 @@ private fun BookFormDialog(
             TextButton(
                 enabled = valid,
                 onClick = { onSave(title, author, category!!, pages.toIntOrNull(), year.toIntOrNull()) },
-            ) { Text("Ekle") }
+            ) { Text(L.t("Ekle", "Add")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("Vazgeç", "Cancel")) } },
     )
+}
+
+@Composable
+private fun OnlineRow(book: Book, onAdd: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onAdd)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BookCover(book, Modifier.width(48.dp), size = CoverSize.Small, elevation = 2.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(
+                listOfNotNull(book.year?.toString(), book.pages?.let { L.t("$it sayfa", "$it pages") }).joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
+        TextButton(onClick = onAdd) { Text(L.t("Ekle", "Add")) }
+    }
 }

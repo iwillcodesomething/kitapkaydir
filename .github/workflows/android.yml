@@ -9,6 +9,12 @@ on:
 permissions:
   contents: write
 
+env:
+  # Dış hesaplara ait değerler gizli değişkenlerden gelir; boşsa ilgili özellik kapalı derlenir.
+  KITAPKAYDIR_CATALOGURL: ${{ secrets.KITAPKAYDIR_CATALOGURL }}
+  KITAPKAYDIR_ADMOBAPPID: ${{ secrets.KITAPKAYDIR_ADMOBAPPID }}
+  KITAPKAYDIR_ADMOBBANNERID: ${{ secrets.KITAPKAYDIR_ADMOBBANNERID }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,7 +32,35 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Katalog veri hattı testleri
-        run: python3 -m unittest discover -s tools/catalog/tests -v
+        run: |
+          python3 -m unittest discover -s tools/catalog/tests -v
+          python3 -m unittest discover -s tools/coread/tests -v
+
+      - name: Firebase yapılandırması (tanımlıysa)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Firebase: açık" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Firebase: kapalı (GOOGLE_SERVICES_JSON gizli değişkeni yok)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Çevrim içi sorgu yoklaması (Open Library)
+        continue-on-error: true
+        run: |
+          echo "### Open Library keşif sorguları" >> "$GITHUB_STEP_SUMMARY"
+          Y='first_publish_year:[1950 TO 2100]'
+          for q in "(subject:fantasy) language:tur $Y" "(subject:\"science fiction\") language:tur $Y" \
+                   "(subject:\"turkish fiction\" OR subject:\"turkish literature\") language:tur" \
+                   "(subject:\"detective and mystery stories\" OR subject:\"crime fiction\") language:tur $Y" \
+                   "(subject:\"self-help\" OR subject:\"personal development\") language:tur $Y"; do
+            n=$(curl -s -m 30 -G "https://openlibrary.org/search.json" --data-urlencode "q=$q" \
+              --data-urlencode "fields=key,title,cover_i" --data-urlencode "limit=40" --data-urlencode "sort=editions" \
+              -A "KitapKaydir-CI/1.0" | python3 -c 'import sys,json; d=json.load(sys.stdin); docs=d.get("docs",[]); print(d.get("numFound"), sum(1 for x in docs if x.get("cover_i")), "|", "; ".join(x["title"] for x in docs[:6]))' 2>/dev/null || echo "erişilemedi")
+            echo "- \`$q\` → $n" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
 
       - name: Birim ve ekran görüntüsü testleri
         run: ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest

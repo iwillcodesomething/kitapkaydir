@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Yalnızca kapak görselleri ve katalogda olmayan kitap için tek ISBN sorgusu. -->
+    <!-- Kapaklar, çevrim içi kitap arama, katalog güncellemesi, gruplar ve reklamlar. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Günde en fazla bir okuma hatırlatması (Yönerge v2, 3.7). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- İsteğe bağlı: okuma oturumunda Rahatsız Etmeyin (Yönerge v2, 3.4). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:name=".KitapKaydirApp"
@@ -14,6 +18,21 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.KitapKaydir">
+        <!-- AdMob uygulama kimliği derleme ayarından gelir (bkz. app/build.gradle.kts). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+        <!-- Reklam SDK'sının açılışı yavaşlatmaması için başlatma arka planda yapılır. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION"
+            android:value="true" />
+        <meta-data
+            android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING"
+            android:value="true" />
+        <!-- Crashlytics yalnızca Firebase yapılandırılmışsa ve yayın sürümünde veri toplar. -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

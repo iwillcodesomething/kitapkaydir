@@ -1,0 +1,175 @@
+package com.kitapkaydir.app.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlin.math.ln
+
+/**
+ * Çevrim içi kitap verisi (Faz 4a): gömülü katalogda olmayan kitapları Open Library'den getirir.
+ *
+ * - Arama: kullanıcının yazdığı ad/yazar için.
+ * - Keşfet: deste azaldığında kategoriye göre yeni ve popüler eserler.
+ * Türkçe baskısı olan eserler tercih edilir; kapağı, adı ve yazarı olmayan sonuçlar alınmaz (kalite kapısı).
+ */
+object OnlineCatalog {
+
+    private const val BASE = "https://openlibrary.org/search.json"
+    private const val FIELDS =
+        "key,title,author_name,subject,cover_i,first_publish_year,number_of_pages_median,isbn,language,edition_count," +
+            "editions,editions.title,editions.language,editions.cover_i,editions.isbn"
+
+    /** Kategoriye göre Open Library konu sorguları. */
+    fun subjectQuery(category: Category): String = when (category) {
+        Category.TURK -> "subject:\"turkish fiction\" OR subject:\"turkish literature\""
+        Category.KLASIK -> "subject:classics OR subject:\"classic literature\""
+        Category.COCUK -> "subject:\"juvenile fiction\" OR subject:\"children's fiction\""
+        Category.ROMAN -> "subject:fiction"
+        Category.BILIMKURGU -> "subject:\"science fiction\""
+        Category.FANTASTIK -> "subject:fantasy"
+        Category.POLISIYE -> "subject:\"detective and mystery stories\" OR subject:\"crime fiction\""
+        Category.TARIH -> "subject:history"
+        Category.FELSEFE -> "subject:philosophy"
+        Category.BILIM -> "subject:\"popular science\" OR subject:science"
+        Category.GELISIM -> "subject:\"self-help\" OR subject:\"personal development\""
+    }
+
+    private val KEYWORDS: Map<Category, List<String>> = mapOf(
+        Category.TURK to listOf("turkish fiction", "turkish literature", "turkey -- fiction", "türk edebiyatı", "türk romanı"),
+        Category.BILIMKURGU to listOf("science fiction", "dystopia", "space opera", "time travel", "bilim kurgu"),
+        Category.FANTASTIK to listOf("fantasy", "fantastic fiction", "magic", "dragons", "wizards", "fantastik"),
+        Category.POLISIYE to listOf("detective", "mystery", "crime fiction", "thriller", "suspense", "polisiye", "murder"),
+        Category.COCUK to listOf("juvenile fiction", "juvenile literature", "children's", "picture books", "çocuk"),
+        Category.FELSEFE to listOf("philosophy", "ethics", "stoic", "felsefe"),
+        Category.BILIM to listOf("popular science", "popular works", "astronomy", "evolution", "physics", "biology", "neuroscience"),
+        Category.GELISIM to listOf("self-help", "self-actualization", "personal development", "success", "habit", "kişisel gelişim"),
+        Category.TARIH to listOf("history", "tarih"),
+    )
+
+    /**
+     * Open Library konu etiketleri gürültülü olduğundan kategori sorgudan değil, eserin kendi etiketlerinden
+     * belirlenir; gömülü kataloğun kuralları da uygulanır (1950 öncesi yabancı eser → Klasik).
+     */
+    fun classify(subjects: List<String>, year: Int?, fallback: Category): Category {
+        val lower = subjects.map { it.lowercase() }
+        val historicalFiction = lower.any { "historical fiction" in it }
+        val scores = KEYWORDS.mapValues { (cat, keys) ->
+            lower.count { subj ->
+                keys.any { it in subj } && !(cat == Category.TARIH && (historicalFiction || "fiction" in subj))
+            }
+        }.filterValues { it > 0 }
+        val top = scores.maxOfOrNull { it.value }
+        val best = when {
+            top == null -> fallback
+            scores[fallback] == top -> fallback
+            else -> scores.filterValues { it == top }.keys.minByOrNull { it.ordinal } ?: fallback
+        }
+        if (best == Category.TURK) return best
+        val fiction = best !in setOf(Category.TARIH, Category.FELSEFE, Category.BILIM, Category.GELISIM)
+        return if (fiction && year != null && year < 1950 && best != Category.COCUK) Category.KLASIK else best
+    }
+
+    /** Kullanıcı araması; Türkçe baskılar önce gelir. */
+    suspend fun search(query: String, fallbackCategory: Category = Category.ROMAN): List<Book> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        val turkish = fetch("$q language:tur", sort = null, page = 1, limit = 15)
+        val any = fetch(q, sort = null, page = 1, limit = 15)
+        return (turkish + any).distinctBy { it.optString("key") }
+            .mapNotNull { toBook(it, fallbackCategory, requireCover = false) }
+    }
+
+    /** Keşfet için kategoriye göre yeni eserler (Türkçe baskısı olanlar, baskı sayısına göre). */
+    suspend fun discover(category: Category, page: Int): List<Book> {
+        val years = when (category) {
+            Category.KLASIK -> " first_publish_year:[* TO 1949]"
+            Category.TURK -> ""
+            else -> " first_publish_year:[1950 TO 2100]"
+        }
+        val q = "(${subjectQuery(category)}) language:tur$years"
+        return fetch(q, sort = "editions", page = page, limit = 40)
+            .mapNotNull { toBook(it, category, requireCover = true) }
+    }
+
+    private suspend fun fetch(q: String, sort: String?, page: Int, limit: Int): List<JSONObject> =
+        withContext(Dispatchers.IO) {
+            val url = buildString {
+                append(BASE).append("?q=").append(URLEncoder.encode(q, "UTF-8"))
+                append("&fields=").append(URLEncoder.encode(FIELDS, "UTF-8"))
+                append("&limit=").append(limit).append("&page=").append(page)
+                append("&lang=tr")
+                if (sort != null) append("&sort=").append(sort)
+            }
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                setRequestProperty("User-Agent", "KitapKaydir/1.0 (Android; https://github.com/iwillcodesomething/kitapkaydir)")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                if (conn.responseCode != 200) return@withContext emptyList()
+                parseDocs(conn.inputStream.bufferedReader().use { it.readText() })
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+    fun parseDocs(body: String): List<JSONObject> {
+        val docs = JSONObject(body).optJSONArray("docs") ?: return emptyList()
+        return (0 until docs.length()).map { docs.getJSONObject(it) }
+    }
+
+    /** Open Library sonucunu uygulamanın eser modeline çevirir; kalite kapısından geçmeyen null döner. */
+    fun toBook(doc: JSONObject, category: Category, requireCover: Boolean): Book? {
+        val key = doc.optString("key").takeIf { it.startsWith("/works/") } ?: return null
+        val authors = doc.optJSONArray("author_name").strings()
+        if (authors.isEmpty()) return null
+
+        // Sorguyla eşleşen baskı (varsa) — Türkçe baskının adını ve kapağını tercih ederiz.
+        val edition = doc.optJSONObject("editions")?.optJSONArray("docs")?.optJSONObject(0)
+        val editionTurkish = edition?.optJSONArray("language").strings().contains("tur")
+        val title = (if (editionTurkish) edition?.optString("title") else null)?.takeIf { it.isNotBlank() }
+            ?: doc.optString("title").takeIf { it.isNotBlank() }
+            ?: return null
+        val coverId = (if (editionTurkish && edition != null && edition.has("cover_i")) edition.optLong("cover_i") else null)
+            ?: if (doc.has("cover_i")) doc.optLong("cover_i") else null
+        if (requireCover && coverId == null) return null
+
+        val isbns = (edition?.optJSONArray("isbn").strings() + doc.optJSONArray("isbn").strings())
+            .map { it.filter { c -> c.isDigit() || c == 'X' } }
+            .filter { it.length == 10 || it.length == 13 }
+            .sortedBy { !(it.startsWith("978605") || it.startsWith("978975") || it.startsWith("978625")) }
+            .distinct()
+            .take(5)
+        val year = if (doc.has("first_publish_year")) doc.optInt("first_publish_year") else null
+        val finalCategory = classify(doc.optJSONArray("subject").strings(), year, category)
+        val editions = doc.optInt("edition_count", 0)
+        val pages = if (doc.has("number_of_pages_median")) doc.optInt("number_of_pages_median") else null
+
+        return Book(
+            id = "ol-" + key.removePrefix("/works/"),
+            title = title.trim(),
+            author = authors.take(2).joinToString(", "),
+            year = year,
+            category = finalCategory.id,
+            pages = pages,
+            description = null,
+            coverId = coverId,
+            series = null,
+            seriesIndex = null,
+            easyEntry = pages != null && pages <= 220 && finalCategory != Category.FELSEFE && finalCategory != Category.BILIM,
+            isSample = false,
+            // Baskı sayısını katalogdaki popülerlik ölçeğine (Vikipedi dil sayısı) yaklaşık taşırız.
+            popularity = (ln(1.0 + editions) * 8).toInt(),
+            isbns = isbns.takeIf { it.isNotEmpty() }?.joinToString(","),
+            source = SOURCE_ONLINE,
+        )
+    }
+
+    private fun JSONArray?.strings(): List<String> =
+        if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { s -> s.isNotBlank() } }
+}

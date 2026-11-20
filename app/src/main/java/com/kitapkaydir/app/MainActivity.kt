@@ -1,5 +1,6 @@
 package com.kitapkaydir.app
 
+import com.kitapkaydir.app.ui.L
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -42,6 +43,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kitapkaydir.app.ui.AppViewModel
 import com.kitapkaydir.app.ui.screens.AddBookScreen
+import com.kitapkaydir.app.ui.screens.OnboardingScreen
+import com.kitapkaydir.app.ui.screens.SettingsScreen
+import com.kitapkaydir.app.ui.screens.StatsScreen
+import com.kitapkaydir.app.data.ThemeMode
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kitapkaydir.app.ui.screens.BookDetailScreen
 import com.kitapkaydir.app.ui.screens.DiscoverScreen
 import com.kitapkaydir.app.ui.screens.LibraryScreen
@@ -55,12 +64,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val repository = (application as KitapKaydirApp).repository
+        // Reklam onayı ve SDK yalnızca ilk açılış rehberi bittikten sonra (rehberin üstüne form açılmasın).
+        if (repository.prefs.settings.value.onboarded) {
+            com.kitapkaydir.app.ads.Ads.start(this, teen = repository.prefs.settings.value.ageRange == "13–17")
+        }
         setContent {
-            KitapKaydirTheme {
-                val vm: AppViewModel = viewModel(
-                    factory = viewModelFactory { initializer { AppViewModel(repository) } },
-                )
-                AppRoot(vm)
+            val vm: AppViewModel = viewModel(
+                factory = viewModelFactory { initializer { AppViewModel(repository, cloudAvailable = com.kitapkaydir.app.cloud.Cloud.available(this@MainActivity)) } },
+            )
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val dark = when (settings.theme) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            L.override = settings.language
+            KitapKaydirTheme(darkTheme = dark) {
+                // Dil değişince tüm arayüz yeni dille yeniden kurulur.
+                key(settings.language) {
+                    AppRoot(vm, startOnboarding = !settings.onboarded)
+                }
             }
         }
     }
@@ -68,14 +91,18 @@ class MainActivity : ComponentActivity() {
 
 private enum class Tab(
     val route: String,
-    val label: String,
+    private val trLabel: String,
+    private val enLabel: String,
     val selectedIcon: ImageVector,
     val icon: ImageVector,
 ) {
-    TODAY("today", "Bugün", Icons.Filled.WbSunny, Icons.Outlined.WbSunny),
-    DISCOVER("discover", "Keşfet", Icons.Filled.Style, Icons.Outlined.Style),
-    RECS("recs", "Önerilenler", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
-    LIBRARY("library", "Kütüphanem", Icons.Filled.LocalLibrary, Icons.Outlined.LocalLibrary),
+    TODAY("today", "Bugün", "Today", Icons.Filled.WbSunny, Icons.Outlined.WbSunny),
+    DISCOVER("discover", "Keşfet", "Discover", Icons.Filled.Style, Icons.Outlined.Style),
+    RECS("recs", "Önerilenler", "For you", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
+    LIBRARY("library", "Kütüphanem", "Library", Icons.Filled.LocalLibrary, Icons.Outlined.LocalLibrary),
+    ;
+
+    val label: String get() = L.t(trLabel, enLabel)
 }
 
 private fun NavHostController.switchTab(route: String) {
@@ -87,8 +114,9 @@ private fun NavHostController.switchTab(route: String) {
 }
 
 @Composable
-private fun AppRoot(vm: AppViewModel) {
+private fun AppRoot(vm: AppViewModel, startOnboarding: Boolean) {
     val nav = rememberNavController()
+    val start = remember { if (startOnboarding) "onboarding" else Tab.TODAY.route }
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showBar = Tab.entries.any { it.route == currentRoute }
@@ -114,7 +142,7 @@ private fun AppRoot(vm: AppViewModel) {
     ) { padding ->
         NavHost(
             navController = nav,
-            startDestination = Tab.TODAY.route,
+            startDestination = start,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -123,6 +151,8 @@ private fun AppRoot(vm: AppViewModel) {
             composable(Tab.TODAY.route) {
                 TabContainer { TodayScreen(
                     vm = vm,
+                    onOpenSettings = { nav.navigate("settings") },
+                    onOpenGroups = { nav.navigate("groups") },
                     onStartSession = { id -> nav.navigate("session/${id ?: "none"}") },
                     onOpenBook = { nav.navigate("book/$it") },
                     onFindBook = { nav.switchTab(Tab.RECS.route) },
@@ -148,8 +178,42 @@ private fun AppRoot(vm: AppViewModel) {
                         vm = vm,
                         onOpenBook = { nav.navigate("book/$it") },
                         onAddBook = { nav.navigate("add") },
+                        onOpenStats = { nav.navigate("stats") },
                     )
                 }
+            }
+            composable("onboarding") {
+                OnboardingScreen(vm) {
+                    nav.navigate(Tab.TODAY.route) { popUpTo(0) { inclusive = true } }
+                }
+            }
+            composable("settings") {
+                SettingsScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onRestartOnboarding = { nav.navigate("onboarding") { popUpTo(0) { inclusive = true } } },
+                    onOpenGroups = { nav.navigate("groups") },
+                )
+            }
+            composable("groups") {
+                com.kitapkaydir.app.ui.screens.GroupsScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onOpenGroup = { nav.navigate("group/$it") },
+                )
+            }
+            composable(
+                "group/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                com.kitapkaydir.app.ui.screens.GroupDetailScreen(
+                    vm = vm,
+                    groupId = entry.arguments?.getString("id").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("stats") {
+                StatsScreen(vm = vm, onBack = { nav.popBackStack() })
             }
             composable("add") {
                 AddBookScreen(

@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -65,7 +66,7 @@ private val statusOptions = listOf(
     ReadingStatus.NOT_READ,
 )
 
-private val dropReasons = listOf("Sıkıcı geldi", "Fazla zor", "Çok uzun", "Ruh halime uymadı")
+private val dropReasons get() = listOf(L.t("Sıkıcı geldi", "It bored me"), L.t("Fazla zor", "Too hard"), L.t("Çok uzun", "Too long"), L.t("Ruh halime uymadı", "Didn't fit my mood"))
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -95,7 +96,7 @@ fun BookDetailScreen(
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("Geri", "Back")) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
@@ -122,11 +123,11 @@ fun BookDetailScreen(
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                 MetaChip(book.categoryEnum.label)
-                book.year?.let { MetaChip("İlk yayın $it") }
+                book.year?.let { MetaChip(L.t("İlk yayın $it", "First published $it")) }
                 book.series?.let { s -> MetaChip(if (book.seriesIndex != null) "$s #${book.seriesIndex}" else s) }
-                book.pages?.let { MetaChip("$it sayfa") }
-                if (book.easyEntry) MetaChip("Kolay başlangıç", highlight = true)
-                if (book.isSample) MetaChip("Örnek katalog")
+                book.pages?.let { MetaChip(L.t("$it sayfa", "$it pages")) }
+                if (book.easyEntry) MetaChip(L.t("Kolay başlangıç", "Easy start"), highlight = true)
+                if (book.isSample) MetaChip(L.t("Örnek katalog", "Sample catalog"))
             }
             book.description?.let {
                 Spacer(Modifier.height(14.dp))
@@ -150,11 +151,11 @@ fun BookDetailScreen(
             ) {
                 Icon(Icons.Filled.PlayArrow, null)
                 Spacer(Modifier.size(6.dp))
-                Text(if (status == ReadingStatus.READING) "Okumaya devam et" else "Bu kitabı okumaya başla")
+                Text(if (status == ReadingStatus.READING) L.t("Okumaya devam et", "Continue reading") else L.t("Bu kitabı okumaya başla", "Start reading this book"))
             }
 
             Spacer(Modifier.height(24.dp))
-            SectionLabel("Durum")
+            SectionLabel(L.t("Durum", "Status"))
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -169,13 +170,13 @@ fun BookDetailScreen(
             }
             if (status == ReadingStatus.READING || status == ReadingStatus.WANT) {
                 TextButton(onClick = { dropDialog = true }, modifier = Modifier.align(Alignment.Start)) {
-                    Text("Bu kitap bana göre değil")
+                    Text(L.t("Bu kitap bana göre değil", "This book isn't for me"))
                 }
             }
             if (status == ReadingStatus.DROPPED) {
                 Text(
-                    "Bıraktın" + (current.user?.dropReason?.let { ": $it" } ?: "") +
-                        ". Bırakmak başarısızlık değil; sana uygun kitabı bulmanın bir parçası.",
+                    L.t("Bıraktın", "You dropped it") + (current.user?.dropReason?.let { ": $it" } ?: "") +
+                        L.t(". Bırakmak başarısızlık değil; sana uygun kitabı bulmanın bir parçası.", ". Dropping a book isn't failure; it's part of finding the right one for you."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -184,14 +185,14 @@ fun BookDetailScreen(
 
             if (status == ReadingStatus.READ) {
                 Spacer(Modifier.height(20.dp))
-                SectionLabel("Puanın")
+                SectionLabel(L.t("Puanın", "Your rating"))
                 Row(Modifier.fillMaxWidth()) {
                     (1..5).forEach { r ->
                         val rating = current.user?.rating ?: 0
                         IconButton(onClick = { vm.setRating(book.id, if (rating == r) null else r) }) {
                             Icon(
                                 if (r <= rating) Icons.Filled.Star else Icons.Filled.StarBorder,
-                                contentDescription = "$r yıldız",
+                                contentDescription = L.t("$r yıldız", "$r stars"),
                                 tint = MaterialTheme.colorScheme.secondary,
                             )
                         }
@@ -201,18 +202,18 @@ fun BookDetailScreen(
 
             if (status != null) {
                 Spacer(Modifier.height(20.dp))
-                SectionLabel("Notun")
+                SectionLabel(L.t("Notun", "Your note"))
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
-                    placeholder = { Text("Bu kitapla ilgili aklında kalan…") },
+                    placeholder = { Text(L.t("Bu kitapla ilgili aklında kalan…", "What stayed with you from this book…")) },
                     shape = MaterialTheme.shapes.medium,
                 )
                 if (note != current.user?.note.orEmpty()) {
                     TextButton(onClick = { vm.setNote(book.id, note) }, modifier = Modifier.align(Alignment.End)) {
-                        Text("Notu kaydet")
+                        Text(L.t("Notu kaydet", "Save note"))
                     }
                 }
             }
@@ -220,13 +221,13 @@ fun BookDetailScreen(
             val notes = sessions.filter { it.note != null }
             if (notes.isNotEmpty()) {
                 Spacer(Modifier.height(20.dp))
-                SectionLabel("Kaldığın yerler")
-                val fmt = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("tr"))
+                SectionLabel(L.t("Kaldığın yerler", "Where you left off"))
+                val fmt = DateTimeFormatter.ofPattern("d MMMM", L.locale)
                 notes.take(10).forEach { s ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Text(
                             Instant.ofEpochMilli(s.startedAt).atZone(ZoneId.systemDefault()).toLocalDate().format(fmt) +
-                                (s.endPage?.let { " · sayfa $it" } ?: ""),
+                                (s.endPage?.let { L.t(" · sayfa $it", " · page $it") } ?: ""),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.secondary,
                         )
@@ -239,10 +240,10 @@ fun BookDetailScreen(
             Spacer(Modifier.height(28.dp))
             Text(
                 when (book.source) {
-                    SOURCE_CATALOG -> "Kaynak: Wikidata (CC0) ve Open Library / Internet Archive" +
+                    SOURCE_CATALOG -> L.t("Kaynak: Wikidata (CC0) ve Open Library / Internet Archive", "Source: Wikidata (CC0) and Open Library / Internet Archive") +
                         (book.isbns?.let { "\nISBN: ${it.split(',').first()}" } ?: "")
-                    SOURCE_USER -> "Bu kitabı sen ekledin; yalnızca senin kütüphanende görünür."
-                    else -> "Örnek katalog kaydı."
+                    SOURCE_USER -> L.t("Bu kitabı sen ekledin; yalnızca senin kütüphanende görünür.", "You added this book; it's visible only in your library.")
+                    else -> L.t("Örnek katalog kaydı.", "Sample catalog entry.")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -255,10 +256,10 @@ fun BookDetailScreen(
     if (dropDialog) {
         AlertDialog(
             onDismissRequest = { dropDialog = false },
-            title = { Text("Sorun değil") },
+            title = { Text(L.t("Sorun değil", "That's okay")) },
             text = {
                 Column {
-                    Text("Her kitap herkese göre değil. Nedenini seçersen sana daha uygun kitaplar öneririz.")
+                    Text(L.t("Her kitap herkese göre değil. Nedenini seçersen sana daha uygun kitaplar öneririz.", "Not every book is for everyone. Tell us why and we'll suggest better ones."))
                     Spacer(Modifier.height(12.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         dropReasons.forEach { r ->
@@ -274,7 +275,7 @@ fun BookDetailScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { dropDialog = false }) { Text("Vazgeç") } },
+            confirmButton = { TextButton(onClick = { dropDialog = false }) { Text(L.t("Vazgeç", "Cancel")) } },
         )
     }
 }

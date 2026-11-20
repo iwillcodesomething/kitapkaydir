@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import java.time.LocalDate
 
 data class TodayState(
@@ -44,6 +46,21 @@ data class DiscoverState(
 ) {
     val onBreak: Boolean get() = mode == SwipeMode.DISCOVER && seenToday >= breakAt
 }
+
+/** Çevrim içi veri durumu (Faz 4a). */
+data class OnlineState(
+    val loading: Boolean = false,
+    val lastAdded: Int? = null,
+    val error: Boolean = false,
+    val exhausted: Set<String> = emptySet(),
+)
+
+data class OnlineSearchState(
+    val query: String = "",
+    val loading: Boolean = false,
+    val results: List<Book> = emptyList(),
+    val error: Boolean = false,
+)
 
 data class RecommendationsState(
     val starters: List<Recommendation> = emptyList(),
@@ -66,13 +83,39 @@ fun String.foldForSearch(): String {
     return decomposed.replace(Regex("\\p{Mn}+"), "").trim()
 }
 
+data class Milestone(val title: String, val achieved: Boolean)
+
+data class StatsState(
+    val readCount: Int = 0,
+    val readingDays: Int = 0,
+    val totalMinutes: Int = 0,
+    val minutesThisMonth: Int = 0,
+    val pagesTotal: Int = 0,
+    /** Son 8 hafta: hafta başlangıcı -> okuma günü sayısı (eskiden yeniye). */
+    val weeks: List<Pair<LocalDate, Int>> = emptyList(),
+    val categories: List<Pair<Category, Int>> = emptyList(),
+    val authors: List<Pair<String, Int>> = emptyList(),
+    val milestones: List<Milestone> = emptyList(),
+    val weeklyGoal: Int = 5,
+)
+
 data class LibraryStats(
     val readCount: Int = 0,
     val readingDays: Int = 0,
     val totalMinutes: Int = 0,
 )
 
-class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
+class AppViewModel(
+    private val repo: LibraryRepository,
+    /** Firebase yapılandırılmış ve başlatılmışsa true (gruplar ve anonim katkı). */
+    val cloudAvailable: Boolean = false,
+) : ViewModel() {
+
+    /** Ayarlar'daki elle katalog denetimi için. */
+    val repository: LibraryRepository get() = repo
+
+    fun catalogVersion(): Long = repo.prefs.catalogVersion
+
 
     private val seed: Long get() = LocalDate.now().toEpochDay()
 
@@ -109,6 +152,11 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState())
 
+    val settings: StateFlow<com.kitapkaydir.app.data.Settings> = repo.prefs.settings
+
+    fun updateSettings(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) =
+        repo.prefs.updateSettings(transform)
+
     private val mode = MutableStateFlow(SwipeMode.DISCOVER)
     private val category = MutableStateFlow<Category?>(null)
     private val extraCards = MutableStateFlow(repo.prefs.extraCardsToday())
@@ -118,9 +166,9 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
             combine(repo.books, userBooks) { b, u -> b to u },
             combine(mode, category) { m, c -> m to c },
             repo.discoverCountToday(),
-            extraCards,
+            combine(extraCards, repo.prefs.settings) { e, st -> e to st.cardBreak },
             habit,
-        ) { (books, user), (m, c), seen, extra, h ->
+        ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
             val deck = when (m) {
                 SwipeMode.DISCOVER -> Recommender.discoverDeck(books, user, c, early, seed)
@@ -135,7 +183,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
                 category = c,
                 deck = deck,
                 seenToday = seen,
-                breakAt = Prefs.DAILY_CARD_BREAK + extra,
+                breakAt = cardBreak + extra,
                 loaded = books.isNotEmpty(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState())
@@ -162,6 +210,70 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryStats())
 
+    val fullStats: StateFlow<StatsState> =
+        combine(library, sessions, repo.prefs.weeklyGoal) { lib, ses, goal ->
+            val zone = java.time.ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val days = repo.readingDays(ses)
+            val thisWeek = com.kitapkaydir.habit.HabitEngine.weekStart(today)
+            val weeks = (7 downTo 0).map { back ->
+                val start = thisWeek.minusWeeks(back.toLong())
+                start to days.count { !it.isBefore(start) && it.isBefore(start.plusWeeks(1)) }
+            }
+            val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val read = lib.filter { it.status == ReadingStatus.READ }
+            val categories = read.groupingBy { Category.from(it.book.category) }.eachCount()
+                .toList().sortedByDescending { it.second }
+            val authors = read.groupingBy { it.book.author }.eachCount()
+                .toList().sortedByDescending { it.second }.take(5)
+            val dayCount = days.size
+            StatsState(
+                readCount = read.size,
+                readingDays = dayCount,
+                totalMinutes = ses.sumOf { it.minutes },
+                minutesThisMonth = ses.filter { it.startedAt >= monthStart }.sumOf { it.minutes },
+                pagesTotal = ses.sumOf { it.pagesRead },
+                weeks = weeks,
+                categories = categories,
+                authors = authors,
+                weeklyGoal = goal,
+                milestones = listOf(
+                    Milestone(L.t("İlk okuma günü", "First reading day"), dayCount >= 1),
+                    Milestone(L.t("7 okuma günü", "7 reading days"), dayCount >= 7),
+                    Milestone(L.t("30 okuma günü", "30 reading days"), dayCount >= 30),
+                    Milestone(L.t("66 okuma günü: alışkanlık oturdu", "66 reading days: the habit has settled"), dayCount >= 66),
+                    Milestone(L.t("10 saat kitapla", "10 hours with books"), ses.sumOf { it.minutes } >= 600),
+                    Milestone(L.t("Okur kimliğinde 25 kitap", "25 books in your reader identity"), read.size >= 25),
+                    Milestone(L.t("Okur kimliğinde 100 kitap", "100 books in your reader identity"), read.size >= 100),
+                ),
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
+
+    suspend fun exportJson(): String = repo.exportJson()
+    suspend fun exportCsv(): String = repo.exportCsv()
+    suspend fun importJson(text: String): Int = repo.importJson(text)
+
+    fun deleteAllData(onDone: () -> Unit) {
+        viewModelScope.launch {
+            // Önce buluttaki izler (anonim katkı, grup üyelikleri, anonim kimlik), sonra telefondaki veriler.
+            if (cloudAvailable) runCatching { com.kitapkaydir.app.cloud.Cloud.deleteEverything() }
+            repo.deleteAllPersonalData()
+            onDone()
+        }
+    }
+
+    /** İlk açılışta seçilen kategorilerdeki başlangıç kitapları. */
+    fun onboardingStarters(categories: Set<String>): List<Recommendation> {
+        val books = library.value.map { it.book }
+        val user = userBooks.value
+        val pool = if (categories.isEmpty()) books else books.filter { it.category in categories }
+        return Recommender.starters(pool, user, seed, limit = 3).ifEmpty { Recommender.starters(books, user, seed, limit = 3) }
+    }
+
+    fun completeOnboarding(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) {
+        repo.prefs.updateSettings { transform(it).copy(onboarded = true) }
+    }
+
     fun book(id: String): StateFlow<BookWithStatus?> =
         library.map { list -> list.firstOrNull { it.book.id == id } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), library.value.firstOrNull { it.book.id == id })
@@ -170,8 +282,141 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
         sessions.map { list -> list.filter { it.bookId == id } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _online = MutableStateFlow(OnlineState())
+    val online: StateFlow<OnlineState> = _online.asStateFlow()
+    private val onlinePages = HashMap<String, Int>()
+
+    /**
+     * Keşfet destesi azaldığında Open Library'den yeni eserler getirir.
+     * Kategori seçili değilse kullanıcının sevdiği kategorilerden sırayla biri seçilir.
+     */
+    /** Seçili raf için internette getirilecek kitap kalıp kalmadığı. */
+    fun hasMoreOnline(c: Category?): Boolean {
+        if (!repo.prefs.settings.value.onlineDiscovery) return false
+        val ex = _online.value.exhausted
+        if (c != null) return c.id !in ex
+        val preferred = repo.prefs.settings.value.categories
+        return preferred.ifEmpty { Category.entries.map { it.id } }.any { it !in ex }
+    }
+
+    fun fetchMore() {
+        if (!repo.prefs.settings.value.onlineDiscovery || _online.value.loading) return
+        val chosen = category.value ?: run {
+            val preferred = repo.prefs.settings.value.categories.mapNotNull { id -> Category.entries.firstOrNull { it.id == id } }
+            val pool = preferred.ifEmpty { Category.entries.toList() }.filter { it.id !in _online.value.exhausted }
+            pool.minByOrNull { onlinePages[it.id] ?: 1 }
+        } ?: return
+        if (chosen.id in _online.value.exhausted) return
+        val page = onlinePages[chosen.id] ?: 1
+        _online.value = _online.value.copy(loading = true, error = false)
+        viewModelScope.launch {
+            val result = runCatching { com.kitapkaydir.app.data.OnlineCatalog.discover(chosen, page) }
+            val books = result.getOrNull()
+            val added = if (books != null) repo.addOnlineBooks(books) else 0
+            onlinePages[chosen.id] = page + 1
+            _online.value = _online.value.copy(
+                loading = false,
+                lastAdded = added,
+                error = result.isFailure,
+                // Bir sayfada hiç sonuç yoksa bu kategori tükendi sayılır; 5 sayfa üst üste yenisi yoksa da.
+                exhausted = if (books != null && (books.isEmpty() || (added == 0 && page >= 5))) {
+                    _online.value.exhausted + chosen.id
+                } else {
+                    _online.value.exhausted
+                },
+            )
+        }
+    }
+
+    private val _onlineSearch = MutableStateFlow(OnlineSearchState())
+    val onlineSearch: StateFlow<OnlineSearchState> = _onlineSearch.asStateFlow()
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    /** Katalogda bulunmayan kitaplar için çevrim içi arama (yazmayı bıraktıktan kısa süre sonra). */
+    fun searchOnline(query: String) {
+        searchJob?.cancel()
+        val q = query.trim()
+        if (q.length < 3 || !repo.prefs.settings.value.onlineDiscovery) {
+            _onlineSearch.value = OnlineSearchState(query = q)
+            return
+        }
+        _onlineSearch.value = OnlineSearchState(query = q, loading = true)
+        searchJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(600)
+            val result = runCatching { com.kitapkaydir.app.data.OnlineCatalog.search(q) }
+            val known = library.value.map { it.book.id }.toHashSet()
+            _onlineSearch.value = OnlineSearchState(
+                query = q,
+                loading = false,
+                results = result.getOrDefault(emptyList()).filter { it.id !in known },
+                error = result.isFailure,
+            )
+        }
+    }
+
+    /** Çevrim içi sonucu kütüphaneye ekler ve kimliğini döndürür. */
+    fun saveOnlineBook(book: Book, onDone: (String) -> Unit) {
+        viewModelScope.launch { onDone(repo.saveOnlineBook(book)) }
+    }
+
+    // ---- Okuma grupları (Faz 4c) ----
+
+    var groupNickname: String
+        get() = repo.prefs.groupNickname
+        set(value) { repo.prefs.groupNickname = value.trim() }
+
+    fun myUid(): String? = if (cloudAvailable) com.kitapkaydir.app.cloud.Cloud.currentUid() else null
+
+    fun groups(): kotlinx.coroutines.flow.Flow<List<com.kitapkaydir.app.cloud.Groups.Group>?> =
+        kotlinx.coroutines.flow.flow<List<com.kitapkaydir.app.cloud.Groups.Group>?> {
+            if (!cloudAvailable) { emit(emptyList()); return@flow }
+            emit(null) // yükleniyor
+            val uid = com.kitapkaydir.app.cloud.Cloud.uid()
+            emitAll(com.kitapkaydir.app.cloud.Groups.observeMine(uid))
+        }.catch { emit(emptyList()) }
+
+    fun groupMembers(gid: String) = com.kitapkaydir.app.cloud.Groups.observeMembers(gid).catch { emit(emptyList()) }
+    fun groupCheers(gid: String) = com.kitapkaydir.app.cloud.Groups.observeCheers(gid).catch { emit(emptyList()) }
+
+    fun createGroup(name: String, nickname: String, goalDays: Int, onResult: (Result<String>) -> Unit) {
+        groupNickname = nickname
+        viewModelScope.launch {
+            onResult(runCatching { com.kitapkaydir.app.cloud.Groups.create(name, nickname, goalDays, repo.weekProgress()) })
+        }
+    }
+
+    fun joinGroup(code: String, nickname: String, onResult: (Result<String>) -> Unit) {
+        groupNickname = nickname
+        viewModelScope.launch {
+            onResult(runCatching { com.kitapkaydir.app.cloud.Groups.join(code, nickname, repo.weekProgress()) })
+        }
+    }
+
+    fun leaveGroup(gid: String, onDone: () -> Unit) {
+        val uid = myUid() ?: return
+        viewModelScope.launch {
+            runCatching { com.kitapkaydir.app.cloud.Groups.leave(gid, uid) }
+            onDone()
+        }
+    }
+
+    fun cheer(gid: String, toUid: String, kind: com.kitapkaydir.app.cloud.Groups.Cheer, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { com.kitapkaydir.app.cloud.Groups.cheer(gid, groupNickname.ifBlank { "?" }, toUid, kind) }.isSuccess)
+        }
+    }
+
+    /** Bu haftanın ilerlemesini gruplara yazar (grup ekranı açılınca ve oturum kaydedilince). */
+    fun publishGroupProgress() {
+        if (!cloudAvailable) return
+        viewModelScope.launch { runCatching { com.kitapkaydir.app.cloud.Groups.publishProgress(repo.weekProgress()) } }
+    }
+
     fun setMode(m: SwipeMode) { mode.value = m }
-    fun setCategory(c: Category?) { category.value = c }
+    fun setCategory(c: Category?) {
+        category.value = c
+        if (_online.value.error) _online.value = _online.value.copy(error = false)
+    }
 
     fun swipe(book: Book, status: ReadingStatus) {
         viewModelScope.launch { repo.recordSwipe(book.id, status, mode.value) }
@@ -189,7 +434,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
     }
 
     fun moreCards() {
-        repo.prefs.addExtraCards(Prefs.DAILY_CARD_BREAK)
+        repo.prefs.addExtraCards(repo.prefs.settings.value.cardBreak)
         extraCards.value = repo.prefs.extraCardsToday()
     }
 
@@ -255,6 +500,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
         val now = System.currentTimeMillis()
         viewModelScope.launch {
             repo.saveSession(bookId, now, now, minutes = 0, pagesRead = pages, endPage = endPage, note = null, mood = null)
+            publishGroupProgress()
         }
     }
 
@@ -269,6 +515,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
     ) {
         viewModelScope.launch {
             repo.saveSession(bookId, startedAt, System.currentTimeMillis(), minutes, pagesRead, endPage, note, mood)
+            publishGroupProgress()
         }
     }
 }

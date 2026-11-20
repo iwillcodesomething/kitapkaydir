@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,9 +43,9 @@ fun RecommendationsScreen(
     ) {
         item {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp)) {
-                Text("Önerilenler", style = MaterialTheme.typography.displaySmall)
+                Text(L.t("Önerilenler", "For you"), style = MaterialTheme.typography.displaySmall)
                 Text(
-                    "Kaydırdıkça seni daha iyi tanıyoruz. Her önerinin yanında nedenini görürsün.",
+                    L.t("Kaydırdıkça seni daha iyi tanıyoruz. Her önerinin yanında nedenini görürsün.", "We get to know you as you swipe. Each suggestion shows why."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -54,8 +55,8 @@ fun RecommendationsScreen(
         if (state.wantList.isNotEmpty()) {
             item {
                 Shelf(
-                    title = "Okuma listen",
-                    subtitle = "Okumak istediğin kitaplar",
+                    title = L.t("Okuma listen", "Your reading list"),
+                    subtitle = L.t("Okumak istediğin kitaplar", "Books you want to read"),
                     books = state.wantList.map { it to null },
                     onOpen = onOpenBook,
                 )
@@ -65,19 +66,23 @@ fun RecommendationsScreen(
         if (state.starters.isNotEmpty()) {
             item {
                 Shelf(
-                    title = "Başlangıç için",
-                    subtitle = "Kısa sürede içine çeken, giriş kolay kitaplar",
+                    title = L.t("Başlangıç için", "To get started"),
+                    subtitle = L.t("Kısa sürede içine çeken, giriş kolay kitaplar", "Easy-to-enter books that pull you in quickly"),
                     books = state.starters.map { it.book to it.reason },
                     onOpen = onOpenBook,
                 )
             }
         }
 
+        if (state.starters.isNotEmpty() || state.wantList.isNotEmpty()) {
+            item { com.kitapkaydir.app.ads.AdBanner(Modifier.padding(top = 8.dp)) }
+        }
+
         if (state.forYou.isNotEmpty()) {
             item {
                 Shelf(
-                    title = "Senin için",
-                    subtitle = "Kaydırma ve okuma geçmişine göre",
+                    title = L.t("Senin için", "Picked for you"),
+                    subtitle = L.t("Kaydırma ve okuma geçmişine göre", "Based on your swipes and reading"),
                     books = state.forYou.map { it.book to it.reason },
                     onOpen = onOpenBook,
                 )
@@ -88,9 +93,9 @@ fun RecommendationsScreen(
             item {
                 EmptyState(
                     icon = Icons.Filled.AutoAwesome,
-                    title = "Önerilerin hazırlanıyor",
-                    body = "Birkaç kitap kaydırdığında sana özel raflar burada belirecek.",
-                    action = { OutlinedButton(onClick = onDiscover) { Text("Keşfetmeye başla") } },
+                    title = L.t("Önerilerin hazırlanıyor", "Your suggestions are on the way"),
+                    body = L.t("Birkaç kitap kaydırdığında sana özel raflar burada belirecek.", "Swipe a few books and personal shelves will appear here."),
+                    action = { OutlinedButton(onClick = onDiscover) { Text(L.t("Keşfetmeye başla", "Start discovering")) } },
                 )
             }
         }

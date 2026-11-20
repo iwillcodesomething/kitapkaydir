@@ -1,12 +1,36 @@
 package com.kitapkaydir.app.data
 
 import android.content.Context
+import com.kitapkaydir.app.ui.L
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.LocalDate
 
-/** Basit uygulama ayarları. Faz 3'te ayarlar ekranı ve DataStore'a taşınabilir. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** Kullanıcı ayarları (Yönerge v2, 3.1, 3.7 ve 5). */
+data class Settings(
+    val onboarded: Boolean = false,
+    val ageRange: String? = null,
+    val categories: Set<String> = emptySet(),
+    /** Okuma anı: gün içindeki dakika (ör. 21:00 -> 1260). */
+    val momentMinutes: Int = 21 * 60,
+    val momentAnchor: String = "Akşam yemeğinden sonra",
+    val momentPlace: String = "Evde",
+    val remindersEnabled: Boolean = true,
+    val weeklySummary: Boolean = false,
+    val dataConsent: Boolean = false,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val cardBreak: Int = Prefs.DAILY_CARD_BREAK,
+    val reduceMotion: Boolean = false,
+    /** Keşfet ve aramada Open Library'den yeni kitap getirme (Faz 4a). */
+    val onlineDiscovery: Boolean = true,
+    /** Arayüz dili: null cihaz dili, "tr" veya "en". */
+    val language: String? = null,
+    /** Okuma oturumunda Rahatsız Etmeyin modunu aç (izin verilirse). */
+    val dndDuringSession: Boolean = false,
+)
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("kitapkaydir", Context.MODE_PRIVATE)
 
@@ -22,6 +46,58 @@ class Prefs(context: Context) {
     private val _goalChosen = MutableStateFlow(sp.getBoolean(KEY_GOAL_CHOSEN, false))
     val goalChosen: StateFlow<Boolean> = _goalChosen.asStateFlow()
 
+    private val _settings = MutableStateFlow(readSettings())
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    private fun readSettings() = Settings(
+        onboarded = sp.getBoolean("onboarded", false),
+        ageRange = sp.getString("age_range", null),
+        categories = sp.getStringSet("categories", emptySet()).orEmpty().toSet(),
+        momentMinutes = sp.getInt("moment_minutes", 21 * 60),
+        momentAnchor = sp.getString("moment_anchor", null) ?: L.t("Akşam yemeğinden sonra", "After dinner"),
+        momentPlace = sp.getString("moment_place", null) ?: L.t("Evde", "At home"),
+        remindersEnabled = sp.getBoolean("reminders", true),
+        weeklySummary = sp.getBoolean("weekly_summary", false),
+        dataConsent = sp.getBoolean("data_consent", false),
+        theme = runCatching { ThemeMode.valueOf(sp.getString("theme", "SYSTEM")!!) }.getOrDefault(ThemeMode.SYSTEM),
+        cardBreak = sp.getInt("card_break", DAILY_CARD_BREAK),
+        reduceMotion = sp.getBoolean("reduce_motion", false),
+        dndDuringSession = sp.getBoolean("dnd_session", false),
+        language = sp.getString("language", null),
+        onlineDiscovery = sp.getBoolean("online_discovery", true),
+    )
+
+    fun updateSettings(transform: (Settings) -> Settings) {
+        val s = transform(_settings.value)
+        sp.edit()
+            .putBoolean("onboarded", s.onboarded)
+            .putString("age_range", s.ageRange)
+            .putStringSet("categories", s.categories)
+            .putInt("moment_minutes", s.momentMinutes)
+            .putString("moment_anchor", s.momentAnchor)
+            .putString("moment_place", s.momentPlace)
+            .putBoolean("reminders", s.remindersEnabled)
+            .putBoolean("weekly_summary", s.weeklySummary)
+            .putBoolean("data_consent", s.dataConsent)
+            .putString("theme", s.theme.name)
+            .putInt("card_break", s.cardBreak)
+            .putBoolean("reduce_motion", s.reduceMotion)
+            .putBoolean("dnd_session", s.dndDuringSession)
+            .putString("language", s.language)
+            .putBoolean("online_discovery", s.onlineDiscovery)
+            .apply()
+        _settings.value = s
+    }
+
+    /** Tüm kişisel ayarları sıfırlar (Verileri sil). Katalog sürümü korunur. */
+    fun resetPersonal() {
+        val catalog = catalogVersion
+        sp.edit().clear().putLong(KEY_CATALOG_VERSION, catalog).putLong(KEY_START, LocalDate.now().toEpochDay()).apply()
+        _settings.value = readSettings()
+        _weeklyGoal.value = DEFAULT_GOAL
+        _goalChosen.value = false
+    }
+
     val startDate: LocalDate get() = LocalDate.ofEpochDay(sp.getLong(KEY_START, LocalDate.now().toEpochDay()))
 
     fun setWeeklyGoal(days: Int) {
@@ -30,6 +106,11 @@ class Prefs(context: Context) {
         _weeklyGoal.value = v
         _goalChosen.value = true
     }
+
+    /** Okuma gruplarında görünen takma ad (gerçek ad gerekmez). */
+    var groupNickname: String
+        get() = sp.getString("group_nickname", "").orEmpty()
+        set(value) = sp.edit().putString("group_nickname", value).apply()
 
     var catalogVersion: Long
         get() = sp.getLong(KEY_CATALOG_VERSION, 0L)

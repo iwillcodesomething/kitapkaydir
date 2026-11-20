@@ -5,6 +5,25 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Firebase yalnızca app/google-services.json varsa etkinleşir (Firebase konsolundan indirilir, repoya girmez).
+// Yoksa uygulama Firebase'siz derlenir ve çalışır; gruplar ve anonim katkı kapalı görünür.
+val hasFirebase = file("google-services.json").exists()
+if (hasFirebase) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
+}
+
+/**
+ * Dış hesaplara bağlı ayarlar kodda tutulmaz. Sırasıyla şuradan okunur:
+ * 1) ~/.gradle/gradle.properties ya da proje gradle.properties: kitapkaydir.<ad>=...
+ * 2) Ortam değişkeni (CI gizli değişkenleri): KITAPKAYDIR_<AD>
+ * Boşsa ilgili özellik kapalı kalır (uygulama yine çalışır).
+ */
+fun cfg(name: String, default: String = ""): String =
+    (project.findProperty("kitapkaydir.$name") as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv("KITAPKAYDIR_" + name.uppercase())?.takeIf { it.isNotBlank() }
+        ?: default
+
 android {
     namespace = "com.kitapkaydir.app"
     compileSdk = 35
@@ -13,13 +32,26 @@ android {
         applicationId = "com.kitapkaydir.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-faz2"
+        versionCode = 5
+        versionName = "0.4.1-faz4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.
+        buildConfigField("String", "CATALOG_URL", "\"${cfg("catalogUrl")}\"")
+        buildConfigField("boolean", "HAS_FIREBASE", hasFirebase.toString())
+
+        // AdMob uygulama kimliği manifest için zorunludur; tanımlı değilse Google'ın resmî TEST kimliği kullanılır.
+        manifestPlaceholders["admobAppId"] = cfg("admobAppId", "ca-app-pub-3940256099942544~3347511713")
     }
 
     buildTypes {
+        debug {
+            // Geliştirmede her zaman Google'ın resmî test reklamları gösterilir.
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+        }
         release {
+            // Yayın sürümünde gerçek reklam birimi yoksa reklam hiç gösterilmez (test reklamı yayına çıkmaz).
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"${cfg("admobBannerId")}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -40,6 +72,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -72,7 +105,16 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.coil.compose)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.play.services.code.scanner)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.play.services.ads)
+    implementation(libs.ump)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

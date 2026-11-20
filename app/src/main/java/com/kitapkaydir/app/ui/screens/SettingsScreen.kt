@@ -1,0 +1,403 @@
+package com.kitapkaydir.app.ui.screens
+
+import com.kitapkaydir.app.ui.L
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kitapkaydir.app.data.ThemeMode
+import com.kitapkaydir.app.ui.AppViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class SettingsDialog { GOAL, TIME, DELETE, SOURCES, PRIVACY }
+
+/** Ayarlar (Yönerge v2, Bölüm 5.F). */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: () -> Unit, onOpenGroups: () -> Unit = {}) {
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val habit by vm.habit.collectAsStateWithLifecycle()
+    var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    fun write(uri: Uri?, produce: suspend () -> String, done: String) {
+        if (uri == null) return
+        scope.launch {
+            val ok = runCatching {
+                val text = produce()
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                }
+            }.isSuccess
+            snackbar.showSnackbar(if (ok) done else L.t("Dosya yazılamadı.", "Couldn't write the file."))
+        }
+    }
+
+    val exportJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        write(it, { vm.exportJson() }, L.t("Yedek kaydedildi.", "Backup saved."))
+    }
+    val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
+        write(it, { vm.exportCsv() }, L.t("Kitap listesi kaydedildi.", "Book list saved."))
+    }
+    val importJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val message = try {
+                val text = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                } ?: error("okunamadı")
+                L.t("${vm.importJson(text)} kitap durumu geri yüklendi.", "${vm.importJson(text)} book statuses restored.")
+            } catch (e: IllegalArgumentException) {
+                e.message ?: L.t("Dosya okunamadı.", "Couldn't read the file.")
+            } catch (e: Exception) {
+                L.t("Dosya okunamadı.", "Couldn't read the file.")
+            }
+            snackbar.showSnackbar(message)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(L.t("Ayarlar", "Settings")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, L.t("Geri", "Back")) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 32.dp),
+        ) {
+            Group(L.t("Okuma alışkanlığı", "Reading habit"))
+            Item(L.t("Haftalık hedef", "Weekly goal"), L.t("Haftada ${habit?.weeklyGoal ?: 5} gün", "${habit?.weeklyGoal ?: 5} days a week")) { dialog = SettingsDialog.GOAL }
+            Item(
+                L.t("Okuma anı", "Reading moment"),
+                "${settings.momentAnchor}, ${settings.momentPlace.lowercase()} · " +
+                    "%02d:%02d".format(settings.momentMinutes / 60, settings.momentMinutes % 60),
+            ) { dialog = SettingsDialog.TIME }
+            Toggle(L.t("Okuma anı hatırlatması", "Reading moment reminder"), L.t("Günde en fazla bir kez; o gün okuduysan gelmez.", "At most once a day; skipped if you've already read."), settings.remindersEnabled) { v ->
+                vm.updateSettings { it.copy(remindersEnabled = v) }
+            }
+            Toggle(
+                L.t("Okurken Rahatsız Etmeyin", "Do Not Disturb while reading"),
+                L.t("Okuma oturumunda bildirimler sessize alınır, bitince eski haline döner.", "Notifications are silenced during a session and restored afterwards."),
+                settings.dndDuringSession,
+            ) { v ->
+                val nm = context.getSystemService(android.app.NotificationManager::class.java)
+                if (v && !nm.isNotificationPolicyAccessGranted) {
+                    scope.launch { snackbar.showSnackbar(L.t("Açılan ekranda KitapKaydır'a Rahatsız Etmeyin izni ver.", "On the next screen, allow KitapKaydır to use Do Not Disturb.")) }
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }
+                vm.updateSettings { it.copy(dndDuringSession = v) }
+            }
+            Toggle(L.t("Haftalık özet", "Weekly summary"), L.t("Pazar akşamı haftanın kısa özeti.", "A short recap of your week on Sunday evening."), settings.weeklySummary) { v ->
+                vm.updateSettings { it.copy(weeklySummary = v) }
+            }
+
+            Group(L.t("Görünüm", "Appearance"))
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(L.t("Tema", "Theme"), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val options = listOf(ThemeMode.SYSTEM to L.t("Sistem", "System"), ThemeMode.LIGHT to L.t("Açık", "Light"), ThemeMode.DARK to L.t("Koyu", "Dark"))
+                    options.forEachIndexed { i, (mode, label) ->
+                        SegmentedButton(
+                            selected = settings.theme == mode,
+                            onClick = { vm.updateSettings { it.copy(theme = mode) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                        ) { Text(label) }
+                    }
+                }
+            }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(L.t("Dil", "Language"), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val langs = listOf(null to L.t("Cihaz", "Device"), "tr" to "Türkçe", "en" to "English")
+                    langs.forEachIndexed { i, (code, label) ->
+                        SegmentedButton(
+                            selected = settings.language == code,
+                            onClick = { vm.updateSettings { it.copy(language = code) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, langs.size),
+                        ) { Text(label) }
+                    }
+                }
+            }
+            Toggle(L.t("Animasyonları azalt", "Reduce animations"), L.t("Kart geçişleri daha sade olur.", "Card transitions become simpler."), settings.reduceMotion) { v ->
+                vm.updateSettings { it.copy(reduceMotion = v) }
+            }
+
+            Group(L.t("Keşfet", "Discover"))
+            Toggle(
+                L.t("İnternetten yeni kitaplar", "New books from the internet"),
+                L.t("Deste azaldığında ve aramada bulunamayan kitaplar için Open Library'den yeni eserler getirilir. Kişisel verin gönderilmez.", "When the deck runs low or a search finds nothing, new titles are fetched from Open Library. No personal data is sent."),
+                settings.onlineDiscovery,
+            ) { v -> vm.updateSettings { it.copy(onlineDiscovery = v) } }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(L.t("Keşif molası", "Discovery break"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    L.t("Kaç kartta bir okumaya davet edilmek istersin?", "After how many cards should we invite you to read?"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(10, 20, 30, 40, 60).forEach { n ->
+                        FilterChip(selected = settings.cardBreak == n, onClick = { vm.updateSettings { it.copy(cardBreak = n) } }, label = { Text("$n") })
+                    }
+                }
+            }
+
+            Group(L.t("Gizlilik ve veri", "Privacy and data"))
+            Toggle(
+                L.t("Önerilere anonim katkı", "Anonymous contribution to suggestions"),
+                L.t("Okuma listen adın olmadan, toplu olarak önerileri iyileştirmek için kullanılır.", "Your reading list is used in aggregate, without your name, to improve suggestions."),
+                settings.dataConsent,
+            ) { v -> vm.updateSettings { it.copy(dataConsent = v) } }
+            Item(L.t("Okuma grupları", "Reading groups"), L.t("Arkadaşlarınla küçük, özel gruplar", "Small private groups with friends"), onClick = onOpenGroups)
+            if (com.kitapkaydir.app.ads.Ads.privacyOptionsRequired()) {
+                Item(L.t("Reklam gizlilik seçenekleri", "Ad privacy options"), null) {
+                    (context as? android.app.Activity)?.let { com.kitapkaydir.app.ads.Ads.showPrivacyOptions(it) }
+                }
+            }
+            Item(L.t("Yedek al (JSON)", "Back up (JSON)"), L.t("Durumların, notların ve okuma oturumların", "Your statuses, notes and reading sessions")) { exportJson.launch("kitapkaydir-yedek.json") }
+            Item(L.t("Kitap listesini dışa aktar (CSV)", "Export book list (CSV)"), L.t("Tablo programlarında açılabilir", "Opens in spreadsheet apps")) { exportCsv.launch("kitapkaydir-liste.csv") }
+            Item(L.t("Yedekten geri yükle", "Restore from backup"), L.t("Daha önce aldığın JSON yedeği", "A JSON backup you saved earlier")) { importJson.launch(arrayOf("application/json", "text/plain", "*/*")) }
+            Item(L.t("Tüm verilerimi sil", "Delete all my data"), L.t("Okuma geçmişin, notların ve ayarların kalıcı olarak silinir", "Your reading history, notes and settings are permanently deleted"), danger = true) {
+                dialog = SettingsDialog.DELETE
+            }
+
+            Group(L.t("Hakkında", "About"))
+            Item(L.t("İlk açılış rehberini yeniden göster", "Show the welcome guide again"), null) {
+                vm.updateSettings { it.copy(onboarded = false) }
+                onRestartOnboarding()
+            }
+            val catalogVersion = vm.catalogVersion()
+            val catalogDate = catalogVersion.toString().takeIf { it.length >= 8 }?.let { "${it.substring(6, 8)}.${it.substring(4, 6)}.${it.substring(0, 4)}" }
+            Item(
+                L.t("Kitap kataloğu", "Book catalog"),
+                listOfNotNull(
+                    catalogDate?.let { L.t("Sürüm: $it", "Version: $it") },
+                    if (com.kitapkaydir.app.data.CatalogUpdater.enabled) L.t("Haftada bir Wi‑Fi'de güncellenir · dokun: şimdi denetle", "Updated weekly on Wi‑Fi · tap to check now") else null,
+                ).joinToString(" · ").ifEmpty { null },
+            ) {
+                if (com.kitapkaydir.app.data.CatalogUpdater.enabled) {
+                    scope.launch {
+                        snackbar.showSnackbar(L.t("Katalog denetleniyor…", "Checking the catalog…"))
+                        val r = com.kitapkaydir.app.data.CatalogUpdater.check(context, vm.repository)
+                        snackbar.showSnackbar(
+                            when (r) {
+                                is com.kitapkaydir.app.data.CatalogUpdater.Result.Installed -> L.t("Katalog güncellendi: ${r.count} kitap.", "Catalog updated: ${r.count} books.")
+                                com.kitapkaydir.app.data.CatalogUpdater.Result.UpToDate -> L.t("Katalog güncel.", "The catalog is up to date.")
+                                else -> L.t("Şu an güncellenemedi; daha sonra yeniden denenecek.", "Couldn't update right now; we'll try again later.")
+                            },
+                        )
+                    }
+                }
+            }
+            Item(L.t("Veri kaynakları ve lisanslar", "Data sources and licenses"), null) { dialog = SettingsDialog.SOURCES }
+            Item(L.t("Gizlilik", "Privacy"), null) { dialog = SettingsDialog.PRIVACY }
+            val version = remember {
+                runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "-"
+            }
+            Text(
+                "KitapKaydır $version",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            )
+        }
+    }
+
+    when (dialog) {
+        SettingsDialog.GOAL -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(L.t("Haftalık hedef", "Weekly goal")) },
+            text = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..7).forEach { d ->
+                        FilterChip(
+                            selected = habit?.weeklyGoal == d,
+                            onClick = {
+                                vm.setWeeklyGoal(d)
+                                dialog = null
+                            },
+                            label = { Text(L.t("$d gün", "$d days")) },
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Kapat", "Close")) } },
+        )
+        SettingsDialog.TIME -> {
+            val state = rememberTimePickerState(settings.momentMinutes / 60, settings.momentMinutes % 60, is24Hour = true)
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text(L.t("Okuma anı saati", "Reading moment time")) },
+                text = { TimePicker(state = state) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        vm.updateSettings { it.copy(momentMinutes = state.hour * 60 + state.minute) }
+                        dialog = null
+                    }) { Text(L.t("Tamam", "OK")) }
+                },
+                dismissButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Vazgeç", "Cancel")) } },
+            )
+        }
+        SettingsDialog.DELETE -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(L.t("Tüm veriler silinsin mi?", "Delete all data?")) },
+            text = {
+                Text(
+                    L.t("Okuduğun kitaplar, notların, okuma oturumların, eklediğin kitaplar ve ayarların bu telefondan kalıcı olarak silinir. ", "Your read books, notes, reading sessions, added books and settings will be permanently deleted from this phone. ") +
+                        L.t("Önce yedek almak isteyebilirsin. Bu işlem geri alınamaz.", "You may want to back up first. This can't be undone."),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    dialog = null
+                    vm.deleteAllData { onRestartOnboarding() }
+                }) { Text(L.t("Kalıcı olarak sil", "Delete permanently"), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Vazgeç", "Cancel")) } },
+        )
+        SettingsDialog.SOURCES -> InfoDialog(
+            title = L.t("Veri kaynakları", "Data sources"),
+            text = L.t("Kitap bilgileri Wikidata'dan (CC0 kamu malı lisansı) ve Open Library / Internet Archive'dan alınmıştır. ", "Book information comes from Wikidata (CC0 public domain) and Open Library / Internet Archive. ") +
+                L.t("Kapak görselleri Open Library kapak sunucusundan yüklenir; bulunamadığında uygulamaya ait özgün kapak tasarımı gösterilir. ", "Cover images load from the Open Library covers server; when missing, the app's own original cover design is shown. ") +
+                L.t("Uygulama hiçbir kitap mağazasıyla resmî iş ortaklığı içinde değildir.", "The app has no official partnership with any bookstore."),
+        ) { dialog = null }
+        SettingsDialog.PRIVACY -> InfoDialog(
+            title = L.t("Gizlilik", "Privacy"),
+            text = L.t("Okuma geçmişin, notların ve ayarların yalnızca bu telefonda tutulur. Hesap gerektirmez. Okuma grubuna katılırsan grup üyeleri yalnızca takma adını ve bu haftaki okuma gün/dakikanı görür. ", "Your reading history, notes and settings are kept only on this phone. No account needed. If you join a reading group, members only see your nickname and this week's reading days/minutes. ") +
+                L.t("İnternet; kitap kapaklarını yüklemek, katalogda olmayan kitapları Open Library'de aramak ve kataloğu güncellemek için kullanılır. Bu isteklerde kişisel verin gönderilmez. ", "The internet is used to load book covers, to search Open Library for books not in the catalog and to update the catalog. No personal data is sent with these requests. ") +
+                L.t("Anonim katkıyı açarsan okuduğun kitapların listesi adın olmadan toplu olarak işlenir. ", "If you turn on anonymous contribution, your list of read books is processed in aggregate without your name. ") +
+                L.t("Ayrıntılı gizlilik politikası Google Play sürümüyle birlikte yayımlanacaktır.", "A detailed privacy policy will be published with the Google Play release.") +
+                L.t(" Önerilenler ve Kütüphanem ekranlarında Google AdMob reklamı gösterilir; AB'de reklam onayı ayrıca sorulur. Okuma oturumunda reklam yoktur.", " Google AdMob ads appear on the For you and Library screens; in the EU ad consent is asked separately. There are no ads during reading sessions."),
+        ) { dialog = null }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(L.t("Tamam", "OK")) } },
+    )
+}
+
+@Composable
+private fun Group(title: String) {
+    Column {
+        Spacer(Modifier.height(16.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun Item(title: String, subtitle: String?, danger: Boolean = false, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+        if (subtitle != null) {
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}

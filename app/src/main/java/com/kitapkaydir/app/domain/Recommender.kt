@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.domain
 
+import com.kitapkaydir.app.ui.L
 import com.kitapkaydir.app.data.Book
 import com.kitapkaydir.app.data.Category
 import com.kitapkaydir.app.data.ReadingStatus
@@ -8,6 +9,17 @@ import com.kitapkaydir.app.data.categoryEnum
 import com.kitapkaydir.app.data.statusEnum
 
 data class Recommendation(val book: Book, val score: Double, val reason: String)
+
+/**
+ * Anonim eş-okuma modeli (Faz 4c). Sunucuda en az [MIN_READERS] farklı okuyucunun birlikte okuduğu
+ * eser çiftlerinden üretilir; tek bir kişinin listesi hiçbir zaman çıkarılamaz. Boşsa motor eski kurallarla çalışır.
+ */
+object CoReadingModel {
+    const val MIN_READERS = 20
+
+    @Volatile
+    var neighbors: Map<String, List<Pair<String, Double>>> = emptyMap()
+}
 
 /**
  * Faz 1 öneri ve "okumuş olabileceklerin" motoru. Yönerge v2, Bölüm 7.
@@ -23,6 +35,10 @@ object Recommender {
         val readAuthors: Set<String>,
         val readSeries: Map<String, Int>,
         val rejectedSeries: Map<String, Int>,
+        /** Anonim eş-okuma: okuduğun eserleri okuyanların da okuduğu eserler (hedef → puan). */
+        val coread: Map<String, Double>,
+        /** Eş-okuma puanının en çok geldiği, okunmuş eserin adı (açıklama için). */
+        val coreadSource: Map<String, String>,
     )
 
     private fun profile(books: List<Book>, user: Map<String, UserBook>): Profile {
@@ -53,7 +69,29 @@ object Recommender {
                 rejectedSeries[s] = minOf(rejectedSeries[s] ?: Int.MAX_VALUE, idx)
             }
         }
-        return Profile(cat, auth, readAuthors, readSeries, rejectedSeries)
+        val co = HashMap<String, Double>()
+        val coSrc = HashMap<String, String>()
+        val best = HashMap<String, Double>()
+        val neighbors = CoReadingModel.neighbors
+        if (neighbors.isNotEmpty()) {
+            val titles = books.associate { it.id to it.title }
+            for ((id, u) in user) {
+                val w = when (u.statusEnum) {
+                    ReadingStatus.READ -> 1.0 + ((u.rating ?: 3) - 3) * 0.25
+                    ReadingStatus.READING -> 0.8
+                    ReadingStatus.DROPPED -> -0.3
+                    else -> continue
+                }
+                for ((target, score) in neighbors[id] ?: continue) {
+                    co[target] = (co[target] ?: 0.0) + score * w
+                    if (score * w > (best[target] ?: 0.0)) {
+                        best[target] = score * w
+                        titles[id]?.let { coSrc[target] = it }
+                    }
+                }
+            }
+        }
+        return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc)
     }
 
     /** Popülerlik önseli (Vikipedi dil sayısı) logaritmik ölçekte; çok bilinen eserler baskın olmasın. */
@@ -81,14 +119,17 @@ object Recommender {
                 val nextInSeries = book.series != null && book.seriesIndex != null &&
                     (p.readSeries[book.series] ?: -1) == book.seriesIndex - 1
                 val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
-                val score = cat + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) +
+                val co = p.coread[book.id] ?: 0.0
+                val score = cat + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + co * 2.0 +
                     pop(book) * 0.12 + jitter(book.id, seed)
+                val coSource = p.coreadSource[book.id]
                 val reason = when {
-                    nextInSeries -> "Serinin devamı: ${book.series}"
-                    author >= 1.0 -> "${book.author} kitaplarını seviyorsun"
-                    cat >= 1.0 -> "${book.categoryEnum.label} okumalarına yakın"
-                    easy > 0 -> "Akıcı ve giriş kolay bir kitap"
-                    else -> "Keşfetmeye değer"
+                    nextInSeries -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
+                    co >= 0.4 && coSource != null -> L.t("$coSource okuyanlar bunu da okudu", "Readers of $coSource also read this")
+                    author >= 1.0 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
+                    cat >= 1.0 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
+                    easy > 0 -> L.t("Akıcı ve giriş kolay bir kitap", "An easy, gripping read")
+                    else -> L.t("Keşfetmeye değer", "Worth discovering")
                 }
                 Recommendation(book, score, reason)
             }
@@ -115,7 +156,7 @@ object Recommender {
         books.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
             .sortedByDescending { pop(it) * 0.4 + jitter(it.id, seed) * 3 }
             .take(limit)
-            .map { Recommendation(it, 1.0, "Kısa sürede içine çeken bir başlangıç") }
+            .map { Recommendation(it, 1.0, L.t("Kısa sürede içine çeken bir başlangıç", "A start that pulls you in quickly")) }
 
     /** Keşfet destesi: hiç kaydırılmamış eserler, öneri puanına göre. */
     fun discoverDeck(
@@ -164,6 +205,8 @@ object Recommender {
                 if (b.author in p.readAuthors) score += 1.0
                 if (b.easyEntry) score += 0.3
                 score += (p.category[b.category] ?: 0.0) * 0.3
+                // Okuduklarını okuyanların da okuduğu eserler büyük olasılıkla okunmuştur.
+                score += (p.coread[b.id] ?: 0.0) * 3.0
                 // Okumuş olma olasılığının önseli: çok okunan eserler daha olası.
                 score += pop(b) * 0.6
                 b to score + jitter(b.id, seed)

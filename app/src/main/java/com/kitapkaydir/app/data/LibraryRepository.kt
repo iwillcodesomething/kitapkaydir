@@ -72,6 +72,39 @@ class LibraryRepository(
 
     suspend fun findByIsbn(isbn: String): Book? = db.bookDao().findByIsbn(isbn)
 
+    /**
+     * Çevrim içi gelen eserleri ekler; zaten olanları (aynı kimlik ya da aynı ad + yazar) atlar.
+     * Eklenen eser sayısını döndürür.
+     */
+    suspend fun addOnlineBooks(books: List<Book>): Int {
+        if (books.isEmpty()) return 0
+        val existing = db.bookDao().all()
+        val ids = existing.map { it.id }.toHashSet()
+        val keys = existing.map { dedupeKey(it) }.toHashSet()
+        val fresh = books.filter { it.id !in ids && dedupeKey(it) !in keys }.distinctBy { dedupeKey(it) }
+        db.bookDao().insertAll(fresh)
+        return fresh.size
+    }
+
+    /** Tek bir çevrim içi eseri kaydeder (zaten varsa mevcut kimliği döndürür). */
+    suspend fun saveOnlineBook(book: Book): String {
+        val existing = db.bookDao().all().firstOrNull { it.id == book.id || dedupeKey(it) == dedupeKey(book) }
+        if (existing != null) return existing.id
+        db.bookDao().upsert(book)
+        return book.id
+    }
+
+    private fun dedupeKey(b: Book): String =
+        normalizeKey(b.title) + "|" + normalizeKey(b.author.substringBefore(","))
+
+    private fun normalizeKey(s: String): String {
+        val lower = s.replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i')
+        return java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+    }
+
     /** Kullanıcının elle ya da ISBN ile eklediği kitap; yalnızca kendi kütüphanesinde görünür. */
     suspend fun addUserBook(
         title: String,
@@ -193,6 +226,64 @@ class LibraryRepository(
                 )
             }
         }
+    }
+
+    /** Durum verilmiş eserler ve durumları (anonim katkı ve grup ilerlemesi için). */
+    suspend fun allBooksWithStatus(): List<Pair<Book, UserBook>> {
+        val books = db.bookDao().all().associateBy { it.id }
+        return db.userBookDao().all().mapNotNull { ub -> books[ub.bookId]?.let { it to ub } }
+    }
+
+    /** Bu hafta (Pazartesiden beri) okuma yapılan gün sayısı ve toplam dakika. */
+    suspend fun weekProgress(): Pair<Int, Int> {
+        val monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+        val since = monday.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val sessions = db.sessionDao().all().filter { it.startedAt >= since }
+        val days = sessions.map {
+            java.time.Instant.ofEpochMilli(it.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        }.toSet().size
+        val minutes = sessions.sumOf { it.minutes }
+        return days to minutes
+    }
+
+    suspend fun exportJson(): String =
+        DataPorter.exportJson(db.bookDao().all(), db.userBookDao().all(), db.sessionDao().all())
+
+    suspend fun exportCsv(): String = DataPorter.exportCsv(db.bookDao().all(), db.userBookDao().all())
+
+    /** Yedeği içe aktarır; mevcut kayıtların üzerine yazar, oturumları tekrar eklemez. Eklenen durum sayısını döndürür. */
+    suspend fun importJson(text: String): Int {
+        val data = DataPorter.parseJson(text)
+        return db.withTransaction {
+            data.books.forEach { db.bookDao().upsert(it) }
+            val known = db.bookDao().all().map { it.id }.toSet()
+            val statuses = data.statuses.filter { it.bookId in known }
+            statuses.forEach { db.userBookDao().upsert(it) }
+            val existing = db.sessionDao().all().map { it.bookId to it.startedAt }.toSet()
+            data.sessions.filter { (it.bookId to it.startedAt) !in existing }.forEach { db.sessionDao().insert(it) }
+            statuses.size
+        }
+    }
+
+    /** Hesap ve veri silme: tüm kişisel veriler ve ayarlar silinir, katalog kalır. */
+    suspend fun deleteAllPersonalData() {
+        db.withTransaction {
+            db.userBookDao().deleteAll()
+            db.sessionDao().deleteAll()
+            db.swipeEventDao().deleteAll()
+            db.bookDao().deleteUserAdded()
+        }
+        prefs.resetPersonal()
+    }
+
+    suspend fun readingDaysThisWeek(): Int {
+        val weekStart = HabitEngine.weekStart(LocalDate.now(zone))
+        return readingDays(db.sessionDao().all()).count { !it.isBefore(weekStart) }
+    }
+
+    suspend fun hasReadToday(): Boolean {
+        val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        return db.sessionDao().countReadingSince(since) > 0
     }
 
     private suspend fun upsertStatus(bookId: String, status: ReadingStatus, current: UserBook?) {

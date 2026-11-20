@@ -25,3 +25,7 @@ google-services.json
 
 # Katalog veri hattı önbelleği
 tools/catalog/.cache/
+
+# Firebase Hosting'e yayın sırasında üretilir
+hosting/catalog/
+.firebase/
