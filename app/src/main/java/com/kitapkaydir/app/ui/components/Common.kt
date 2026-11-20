@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-private val dayLabels = listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")
+private val dayLabels get() = listOf(L.t("Pzt", "Mon"), L.t("Sal", "Tue"), L.t("Çar", "Wed"), L.t("Per", "Thu"), L.t("Cum", "Fri"), L.t("Cmt", "Sat"), L.t("Paz", "Sun"))
 
 /** Haftanın yedi günü; okunan günler dolu, bugün çerçeveli. */
 @Composable

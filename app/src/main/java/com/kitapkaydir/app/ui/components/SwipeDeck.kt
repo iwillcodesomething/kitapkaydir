@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -90,15 +91,15 @@ private class SwipeCardState {
         launch { animate(dy, 0f, animationSpec = spring(dampingRatio = 0.7f, stiffness = 400f)) { v, _ -> dy = v } }
     }
 
-    suspend fun flyOut(direction: SwipeDirection, width: Float, height: Float) = coroutineScope {
+    suspend fun flyOut(direction: SwipeDirection, width: Float, height: Float, durationMs: Int = 240) = coroutineScope {
         val (tx, ty) = when (direction) {
             SwipeDirection.RIGHT -> width * 1.6f to dy
             SwipeDirection.LEFT -> -width * 1.6f to dy
             SwipeDirection.UP -> dx to -height * 1.4f
             SwipeDirection.DOWN -> dx to height * 1.4f
         }
-        launch { animate(dx, tx, animationSpec = tween(240)) { v, _ -> dx = v } }
-        launch { animate(dy, ty, animationSpec = tween(240)) { v, _ -> dy = v } }
+        launch { animate(dx, tx, animationSpec = tween(durationMs)) { v, _ -> dx = v } }
+        launch { animate(dy, ty, animationSpec = tween(durationMs)) { v, _ -> dy = v } }
     }
 }
 
@@ -109,6 +110,7 @@ fun SwipeDeck(
     onSwiped: (Book, SwipeDirection) -> Unit,
     onOpen: (Book) -> Unit,
     modifier: Modifier = Modifier,
+    reduceMotion: Boolean = false,
 ) {
     val top = books.getOrNull(0)
     val next = books.getOrNull(1)
@@ -130,7 +132,7 @@ fun SwipeDeck(
         busy = true
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
-            state.flyOut(direction, areaW, areaH)
+            state.flyOut(direction, areaW, areaH, if (reduceMotion) 60 else 240)
             onSwiped(book, direction)
         }
     }
@@ -278,8 +280,8 @@ private fun BookCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MetaChip(book.categoryEnum.label)
                     book.year?.let { MetaChip(it.toString()) }
-                    book.pages?.let { MetaChip("$it s.") }
-                    if (book.easyEntry) MetaChip("Kolay", highlight = true)
+                    book.pages?.let { MetaChip(L.t("$it s.", "$it p.")) }
+                    if (book.easyEntry) MetaChip(L.t("Kolay", "Easy"), highlight = true)
                 }
             }
             if (stamp != null) {
@@ -305,10 +307,10 @@ fun MetaChip(text: String, highlight: Boolean = false) {
 }
 
 private fun SwipeDirection.label(): String = when (this) {
-    SwipeDirection.RIGHT -> "OKUDUM"
-    SwipeDirection.LEFT -> "OKUMADIM"
-    SwipeDirection.UP -> "OKUMAK İSTİYORUM"
-    SwipeDirection.DOWN -> "EMİN DEĞİLİM"
+    SwipeDirection.RIGHT -> L.t("OKUDUM", "READ IT")
+    SwipeDirection.LEFT -> L.t("OKUMADIM", "NOT READ")
+    SwipeDirection.UP -> L.t("OKUMAK İSTİYORUM", "WANT TO READ")
+    SwipeDirection.DOWN -> L.t("EMİN DEĞİLİM", "NOT SURE")
 }
 
 @Composable
@@ -358,12 +360,12 @@ private fun DeckButtons(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.Top,
     ) {
-        ActionButton(Icons.Filled.Close, "Okumadım", c.notRead, enabled) { onAction(SwipeDirection.LEFT) }
+        ActionButton(Icons.Filled.Close, L.t("Okumadım", "Not read"), c.notRead, enabled) { onAction(SwipeDirection.LEFT) }
         if (allowVertical) {
-            ActionButton(Icons.Filled.QuestionMark, "Emin değilim", c.unsure, enabled) { onAction(SwipeDirection.DOWN) }
-            ActionButton(Icons.Filled.Bookmark, "Okumak\nistiyorum", c.want, enabled) { onAction(SwipeDirection.UP) }
+            ActionButton(Icons.Filled.QuestionMark, L.t("Emin değilim", "Not sure"), c.unsure, enabled) { onAction(SwipeDirection.DOWN) }
+            ActionButton(Icons.Filled.Bookmark, L.t("Okumak\nistiyorum", "Want to\nread"), c.want, enabled) { onAction(SwipeDirection.UP) }
         }
-        ActionButton(Icons.Filled.Check, "Okudum", c.read, enabled, large = true) { onAction(SwipeDirection.RIGHT) }
+        ActionButton(Icons.Filled.Check, L.t("Okudum", "Read it"), c.read, enabled, large = true) { onAction(SwipeDirection.RIGHT) }
     }
 }
 

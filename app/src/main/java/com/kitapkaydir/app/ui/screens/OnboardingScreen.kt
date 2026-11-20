@@ -1,0 +1,507 @@
+package com.kitapkaydir.app.ui.screens
+
+import com.kitapkaydir.app.ui.L
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kitapkaydir.app.data.Category
+import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.data.Settings
+import com.kitapkaydir.app.data.SwipeMode
+import com.kitapkaydir.app.domain.Recommender
+import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.components.BookCover
+import com.kitapkaydir.app.ui.components.CoverSize
+import com.kitapkaydir.app.ui.components.SwipeDeck
+import java.time.LocalDate
+
+private enum class Step { WELCOME, AGE, CATEGORIES, ARCHIVE, REVEAL, GOAL, MOMENT, CONSENT, FIRST_BOOK }
+
+private val ageRanges = listOf("13–17", "18–24", "25–34", "35–44", "45–54", "55+")
+
+private data class Anchor(val label: String, val minutes: Int)
+
+private val anchors get() = listOf(
+    Anchor(L.t("Sabah kahvesiyle", "With morning coffee"), 8 * 60),
+    Anchor(L.t("İşe ya da okula giderken", "On the way to work or school"), 8 * 60 + 30),
+    Anchor(L.t("Öğle arasında", "At lunch break"), 12 * 60 + 30),
+    Anchor(L.t("Akşam yemeğinden sonra", "After dinner"), 20 * 60 + 30),
+    Anchor(L.t("Yatmadan önce", "Before bed"), 22 * 60 + 30),
+)
+
+private val places get() = listOf(L.t("Evde", "At home"), L.t("Yatakta", "In bed"), L.t("Yolda", "On the go"), L.t("Kafede", "At a café"), L.t("Bahçede", "In the garden"))
+
+/** İlk açılış akışı (Yönerge v2, 3.1). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
+    val current by vm.settings.collectAsStateWithLifecycle()
+    var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
+    var draft by remember { mutableStateOf(current) }
+    var goal by rememberSaveable { mutableIntStateOf(0) }
+
+    fun next() {
+        step = Step.entries[(step.ordinal + 1).coerceAtMost(Step.entries.lastIndex)]
+    }
+
+    BackHandler(enabled = step != Step.WELCOME) { step = Step.entries[step.ordinal - 1] }
+
+    fun finish() {
+        if (goal > 0) vm.setWeeklyGoal(goal)
+        vm.setMode(SwipeMode.DISCOVER)
+        vm.completeOnboarding { draft }
+        onDone()
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding(),
+    ) {
+        if (step != Step.WELCOME) {
+            LinearProgressIndicator(
+                progress = { step.ordinal / Step.entries.lastIndex.toFloat() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+            )
+        }
+        AnimatedContent(
+            targetState = step,
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            modifier = Modifier.weight(1f),
+            label = "onboarding",
+        ) { s ->
+            when (s) {
+                Step.WELCOME -> Welcome(onStart = ::next)
+                Step.AGE -> Page(
+                    title = L.t("Kaç yaşındasın?", "How old are you?"),
+                    body = L.t("İsteğe bağlı. Okul yıllarında okuduğun kitapları daha isabetli tahmin etmemize yardım eder. Yalnızca telefonunda kalır.", "Optional. It helps us guess the books you read in school. It stays on your phone."),
+                    primary = L.t("Devam", "Continue"),
+                    onPrimary = ::next,
+                    secondary = L.t("Atla", "Skip"),
+                    onSecondary = {
+                        draft = draft.copy(ageRange = null)
+                        next()
+                    },
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ageRanges.forEach { a ->
+                            FilterChip(selected = draft.ageRange == a, onClick = { draft = draft.copy(ageRange = a) }, label = { Text(a) })
+                        }
+                    }
+                }
+                Step.CATEGORIES -> Page(
+                    title = L.t("Neleri okumayı seversin?", "What do you like to read?"),
+                    body = L.t("Birkaç tane seç; sonra kaydırdıkça seni daha iyi tanıyacağız.", "Pick a few; we'll get to know you better as you swipe."),
+                    primary = L.t("Devam", "Continue"),
+                    onPrimary = ::next,
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Category.entries.forEach { c ->
+                            val selected = c.id in draft.categories
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    draft = draft.copy(categories = if (selected) draft.categories - c.id else draft.categories + c.id)
+                                },
+                                label = { Text(c.label) },
+                            )
+                        }
+                    }
+                }
+                Step.ARCHIVE -> ArchiveStep(vm, draft.categories, onDone = ::next)
+                Step.REVEAL -> RevealStep(vm, onNext = ::next)
+                Step.GOAL -> Page(
+                    title = L.t("Haftada kaç gün okumak istersin?", "How many days a week would you like to read?"),
+                    body = L.t("Her gün olmak zorunda değil. Bir gün kaçırmak sorun değil; okudukça dinlenme günleri kazanırsın. Günlük hedefin yalnızca 1 sayfa ya da 5 dakika.", "It doesn't have to be every day. Missing a day is fine; you earn rest days as you read. Your daily goal is just 1 page or 5 minutes."),
+                    primary = L.t("Devam", "Continue"),
+                    onPrimary = ::next,
+                    primaryEnabled = goal > 0,
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (3..7).forEach { d ->
+                            FilterChip(selected = goal == d, onClick = { goal = d }, label = { Text(L.t("$d gün", "$d days")) })
+                        }
+                    }
+                    if (goal == 0) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            L.t("Çoğu okur için 5 gün iyi bir başlangıç.", "5 days is a good start for most readers."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Step.MOMENT -> MomentStep(draft, onChange = { draft = it }, onNext = ::next)
+                Step.CONSENT -> Page(
+                    title = L.t("Önerileri birlikte iyileştirelim", "Let's improve suggestions together"),
+                    body = L.t("İzin verirsen, hangi kitapları okuduğun adın ve hesabın olmadan, rastgele bir kimlikle toplu olarak işlenir. Böylece \"bunu okuyanlar şunu da sevdi\" önerileri herkes için daha isabetli olur. Notların, tarihlerin ve konumun asla gönderilmez. Bu ayarı istediğin an değiştirebilirsin.", "If you allow it, the books you've read are processed in aggregate under a random ID, without your name or account. That makes \"readers of this also liked\" suggestions better for everyone. Your notes, dates and location are never sent. You can change this anytime."),
+                    primary = L.t("Devam", "Continue"),
+                    onPrimary = ::next,
+                ) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { draft = draft.copy(dataConsent = !draft.dataConsent) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = draft.dataConsent, onCheckedChange = { draft = draft.copy(dataConsent = it) })
+                        Text(L.t("Anonim okuma verimle önerilere katkı vermek istiyorum", "I want to contribute my anonymous reading data to suggestions"), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                Step.FIRST_BOOK -> FirstBookStep(vm, draft.categories, onDone = ::finish)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Welcome(onStart: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(28.dp),
+    ) {
+        Spacer(Modifier.height(40.dp))
+        Text("KitapKaydır", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(8.dp))
+        Text(L.t("Okuma alışkanlığını küçük adımlarla geri kazan.", "Win back your reading habit, one small step at a time."), style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(32.dp))
+        Promise(Icons.Filled.AutoStories, L.t("Önce ne kadar okuduğunu keşfet", "First, discover how much you've read"), L.t("Geçmişte okuduğun kitapları kaydırarak okur kimliğini gör.", "Swipe through books you've read and see your reader identity."))
+        Promise(Icons.Filled.Spa, L.t("Günde 1 sayfa yeter", "One page a day is enough"), L.t("Büyük hedefler yerine kolayca tutturabileceğin küçük adımlar.", "Small steps you can actually keep, instead of big goals."))
+        Promise(Icons.Filled.Favorite, L.t("Kaçırmak sorun değil", "Missing a day is fine"), L.t("Affedici seri ve dinlenme günleriyle suçluluk yok, devamlılık var.", "A forgiving streak and rest days: no guilt, just continuity."))
+        Spacer(Modifier.height(40.dp))
+        Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text(L.t("Başlayalım", "Let's begin")) }
+    }
+}
+
+@Composable
+private fun Promise(icon: ImageVector, title: String, body: String) {
+    Row(Modifier.padding(vertical = 10.dp)) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun Page(
+    title: String,
+    body: String,
+    primary: String,
+    onPrimary: () -> Unit,
+    primaryEnabled: Boolean = true,
+    secondary: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Spacer(Modifier.height(16.dp))
+            Text(title, style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(24.dp))
+            content()
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (secondary != null && onSecondary != null) {
+                TextButton(onClick = onSecondary) { Text(secondary) }
+            }
+            Spacer(Modifier.weight(1f))
+            Button(onClick = onPrimary, enabled = primaryEnabled, modifier = Modifier.height(52.dp)) { Text(primary) }
+        }
+    }
+}
+
+@Composable
+private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, onDone: () -> Unit) {
+    val lib by vm.library.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.setMode(SwipeMode.ARCHIVE) }
+    val user = remember(lib) { lib.mapNotNull { it.user }.associateBy { it.bookId } }
+    val books = remember(lib, categories) {
+        val all = lib.map { it.book }
+        val pool = if (categories.isEmpty()) all else all.filter { it.category in categories }
+        Recommender.archiveDeck(pool, user, LocalDate.now().toEpochDay()).take(80)
+    }
+    val readCount = lib.count { it.status == ReadingStatus.READ }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text(L.t("Hangilerini okudun?", "Which ones have you read?"), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                L.t("Okuduysan sağa, okumadıysan sola kaydır. İstediğin zaman bitirebilirsin.", "Swipe right if you've read it, left if not. Stop whenever you like."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        SwipeDeck(
+            books = books,
+            allowVertical = false,
+            onSwiped = { book, dir ->
+                vm.swipe(book, if (dir.status == ReadingStatus.READ) ReadingStatus.READ else ReadingStatus.NOT_READ)
+            },
+            onOpen = {},
+            modifier = Modifier.weight(1f).padding(top = 8.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (readCount > 0) L.t("$readCount kitap okudun", if (readCount == 1) "1 book read" else "$readCount books read") else L.t("Henüz kitap seçmedin", "No books picked yet"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = onDone, modifier = Modifier.height(52.dp)) { Text(L.t("Bitirdim", "Done")) }
+        }
+    }
+}
+
+@Composable
+private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
+    val lib by vm.library.collectAsStateWithLifecycle()
+    val read = lib.filter { it.status == ReadingStatus.READ }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (read.isEmpty()) {
+            Text(L.t("Sıfırdan başlamak da güzel", "Starting fresh is great too"), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                L.t("Okur kimliğin bugün başlıyor. İlk sayfa en kıymetlisi.", "Your reader identity starts today. The first page is the most precious."),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Text(L.t("Şimdiye kadar", "So far you've read"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${read.size}", style = MaterialTheme.typography.displaySmall.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize * 2), color = MaterialTheme.colorScheme.primary)
+            Text(L.t("kitap okumuşsun", "books"), style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy((-18).dp)) {
+                read.take(5).forEach { BookCover(it.book, Modifier.width(64.dp), size = CoverSize.Small) }
+            }
+            Spacer(Modifier.height(20.dp))
+            Text(
+                L.t("Sen zaten bir okursun. Şimdi bu hikâyeyi küçük adımlarla sürdürelim.", "You're already a reader. Let's continue the story with small steps."),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(32.dp))
+        Button(onClick = onNext, modifier = Modifier.height(52.dp)) { Text(L.t("Devam", "Continue")) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: () -> Unit) {
+    var picker by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) onChange(draft.copy(remindersEnabled = false))
+        onNext()
+    }
+    val time = "%02d:%02d".format(draft.momentMinutes / 60, draft.momentMinutes % 60)
+
+    Page(
+        title = L.t("Ne zaman ve nerede okuyacaksın?", "When and where will you read?"),
+        body = L.t("Okumayı günlük bir anına bağlamak, \"vakit bulunca\" demekten çok daha işe yarar.", "Tying reading to a moment in your day works much better than \"when I find time\"."),
+        primary = L.t("Devam", "Continue"),
+        onPrimary = {
+            if (draft.remindersEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                onNext()
+            }
+        },
+    ) {
+        Text(L.t("Ne zaman?", "When?"), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            anchors.forEach { a ->
+                FilterChip(
+                    selected = draft.momentAnchor == a.label,
+                    onClick = { onChange(draft.copy(momentAnchor = a.label, momentMinutes = a.minutes)) },
+                    label = { Text(a.label) },
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(L.t("Nerede?", "Where?"), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            places.forEach { p ->
+                FilterChip(selected = draft.momentPlace == p, onClick = { onChange(draft.copy(momentPlace = p)) }, label = { Text(p) })
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(18.dp)) {
+                Text(L.t("Okuma sözün", "Your reading promise"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    L.t("${draft.momentAnchor}, ${draft.momentPlace.lowercase()} en az 1 sayfa okuyacağım.", "${draft.momentAnchor}, ${draft.momentPlace.lowercase()}, I'll read at least 1 page."),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Schedule, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(L.t("Hatırlatma: $time", "Reminder: $time"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    L.t("Günde en fazla bir kez; o gün okuduysan gelmez.", "At most once a day; skipped if you've already read."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = draft.remindersEnabled, onCheckedChange = { onChange(draft.copy(remindersEnabled = it)) })
+        }
+        TextButton(onClick = { picker = true }) { Text(L.t("Saati değiştir", "Change time")) }
+    }
+
+    if (picker) {
+        val state = rememberTimePickerState(draft.momentMinutes / 60, draft.momentMinutes % 60, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { picker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    onChange(draft.copy(momentMinutes = state.hour * 60 + state.minute))
+                    picker = false
+                }) { Text(L.t("Tamam", "OK")) }
+            },
+            dismissButton = { TextButton(onClick = { picker = false }) { Text(L.t("Vazgeç", "Cancel")) } },
+            text = { TimePicker(state = state) },
+        )
+    }
+}
+
+@Composable
+private fun FirstBookStep(vm: AppViewModel, categories: Set<String>, onDone: () -> Unit) {
+    val starters = remember(categories) { vm.onboardingStarters(categories) }
+    Page(
+        title = L.t("İlk kitabını seç", "Pick your first book"),
+        body = L.t("Kısa ve akıcı bir kitapla başlamak, devam etmeyi kolaylaştırır. Elindeki bir kitapla da başlayabilirsin.", "Starting with a short, gripping book makes it easier to keep going. You can also start with a book you already have."),
+        primary = L.t("Elimdeki kitapla başlayacağım", "I'll start with my own book"),
+        onPrimary = onDone,
+    ) {
+        starters.forEach { r ->
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
+                    .clickable {
+                        vm.setStatus(r.book.id, ReadingStatus.READING)
+                        onDone()
+                    },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BookCover(r.book, Modifier.width(56.dp), size = CoverSize.Small, elevation = 2.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(r.book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        r.book.pages?.let { Text(L.t("$it sayfa", "$it pages"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
+                    }
+                    OutlinedButton(onClick = {
+                        vm.setStatus(r.book.id, ReadingStatus.READING)
+                        onDone()
+                    }) { Text(L.t("Başla", "Start")) }
+                }
+            }
+        }
+    }
+}

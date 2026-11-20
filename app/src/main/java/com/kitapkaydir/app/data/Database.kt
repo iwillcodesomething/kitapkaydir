@@ -36,6 +36,15 @@ interface BookDao {
 
     @Query("SELECT * FROM books WHERE isbns LIKE '%' || :isbn || '%' LIMIT 1")
     suspend fun findByIsbn(isbn: String): Book?
+
+    @Query("SELECT * FROM books WHERE source = 'user'")
+    suspend fun userAdded(): List<Book>
+
+    @Query("SELECT * FROM books")
+    suspend fun all(): List<Book>
+
+    @Query("DELETE FROM books WHERE source = 'user'")
+    suspend fun deleteUserAdded()
 }
 
 @Dao
@@ -51,6 +60,12 @@ interface UserBookDao {
 
     @Query("DELETE FROM user_books WHERE bookId = :bookId")
     suspend fun delete(bookId: String)
+
+    @Query("SELECT * FROM user_books")
+    suspend fun all(): List<UserBook>
+
+    @Query("DELETE FROM user_books")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -66,6 +81,9 @@ interface SwipeEventDao {
 
     @Query("SELECT COUNT(*) FROM swipe_events WHERE timestamp >= :since AND mode = :mode")
     fun observeCountSince(since: Long, mode: String): Flow<Int>
+
+    @Query("DELETE FROM swipe_events")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -75,6 +93,15 @@ interface SessionDao {
 
     @Query("SELECT * FROM sessions ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<ReadingSession>>
+
+    @Query("SELECT * FROM sessions ORDER BY startedAt DESC")
+    suspend fun all(): List<ReadingSession>
+
+    @Query("SELECT COUNT(*) FROM sessions WHERE startedAt >= :since AND (minutes >= 5 OR pagesRead >= 1)")
+    suspend fun countReadingSince(since: Long): Int
+
+    @Query("DELETE FROM sessions")
+    suspend fun deleteAll()
 }
 
 @Database(

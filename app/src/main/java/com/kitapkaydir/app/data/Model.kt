@@ -1,35 +1,40 @@
 package com.kitapkaydir.app.data
 
 import androidx.room.ColumnInfo
+import com.kitapkaydir.app.ui.L
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /** Kullanıcının bir eserle ilişkisi. */
-enum class ReadingStatus(val label: String) {
-    READ("Okudum"),
-    READING("Okuyorum"),
-    WANT("Okumak istiyorum"),
-    UNSURE("Emin değilim"),
-    NOT_READ("Okumadım"),
-    DROPPED("Bıraktım");
+enum class ReadingStatus(private val trLabel: String, private val enLabel: String) {
+    READ("Okudum", "Read"),
+    READING("Okuyorum", "Reading"),
+    WANT("Okumak istiyorum", "Want to read"),
+    UNSURE("Emin değilim", "Not sure"),
+    NOT_READ("Okumadım", "Not read"),
+    DROPPED("Bıraktım", "Dropped");
+
+    val label: String get() = L.t(trLabel, enLabel)
 
     companion object {
         fun from(value: String?): ReadingStatus? = entries.firstOrNull { it.name == value }
     }
 }
 
-enum class Category(val id: String, val label: String, val color: Long) {
-    TURK("turk", "Türk edebiyatı", 0xFF8C3B2E),
-    KLASIK("klasik", "Dünya klasikleri", 0xFF2F4858),
-    COCUK("cocuk", "Çocukluk ve gençlik", 0xFFD08C2E),
-    ROMAN("roman", "Roman", 0xFF6B4E71),
-    BILIMKURGU("bilimkurgu", "Bilim kurgu", 0xFF1E5A73),
-    FANTASTIK("fantastik", "Fantastik", 0xFF3E6B48),
-    POLISIYE("polisiye", "Polisiye", 0xFF2B2D42),
-    TARIH("tarih", "Tarih", 0xFF7A5C3E),
-    FELSEFE("felsefe", "Felsefe", 0xFF4A4E69),
-    BILIM("bilim", "Bilim ve popüler bilim", 0xFF2A7F7F),
-    GELISIM("gelisim", "Kişisel gelişim", 0xFFB5654A);
+enum class Category(val id: String, private val trLabel: String, private val enLabel: String, val color: Long) {
+    TURK("turk", "Türk edebiyatı", "Turkish literature", 0xFF8C3B2E),
+    KLASIK("klasik", "Dünya klasikleri", "World classics", 0xFF2F4858),
+    COCUK("cocuk", "Çocukluk ve gençlik", "Children & young adult", 0xFFD08C2E),
+    ROMAN("roman", "Roman", "Novels", 0xFF6B4E71),
+    BILIMKURGU("bilimkurgu", "Bilim kurgu", "Science fiction", 0xFF1E5A73),
+    FANTASTIK("fantastik", "Fantastik", "Fantasy", 0xFF3E6B48),
+    POLISIYE("polisiye", "Polisiye", "Crime & mystery", 0xFF2B2D42),
+    TARIH("tarih", "Tarih", "History", 0xFF7A5C3E),
+    FELSEFE("felsefe", "Felsefe", "Philosophy", 0xFF4A4E69),
+    BILIM("bilim", "Bilim ve popüler bilim", "Popular science", 0xFF2A7F7F),
+    GELISIM("gelisim", "Kişisel gelişim", "Self-improvement", 0xFFB5654A);
+
+    val label: String get() = L.t(trLabel, enLabel)
 
     companion object {
         fun from(id: String): Category = entries.firstOrNull { it.id == id } ?: ROMAN

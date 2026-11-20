@@ -1,11 +1,11 @@
-# Katalog raporu — sürüm 202611192330
+# Katalog raporu — sürüm 202611200044
 
 - Wikidata'dan gelen benzersiz eser: 3904
 - Kataloğa giren: 1695
-- Kapağı olan: 1364 (%80)
-- Sayfa sayısı olan: 1451 (%85)
+- Kapağı olan: 1365 (%80)
+- Sayfa sayısı olan: 1452 (%85)
 - Tanıtım cümlesi olan: 1104 (%65)
-- ISBN'i olan: 1411
+- ISBN'i olan: 1412
 - Kolay başlangıç işaretli: 560
 
 ## Kategoriler

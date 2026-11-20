@@ -3,6 +3,10 @@
 
     <!-- Yalnızca kapak görselleri ve katalogda olmayan kitap için tek ISBN sorgusu. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Günde en fazla bir okuma hatırlatması (Yönerge v2, 3.7). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- İsteğe bağlı: okuma oturumunda Rahatsız Etmeyin (Yönerge v2, 3.4). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:name=".KitapKaydirApp"

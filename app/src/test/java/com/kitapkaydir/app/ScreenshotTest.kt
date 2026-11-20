@@ -21,7 +21,11 @@ import com.kitapkaydir.app.data.ReadingStatus
 import com.kitapkaydir.app.data.SampleCatalog
 import com.kitapkaydir.app.data.UserBook
 import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.L
 import com.kitapkaydir.app.ui.screens.AddBookScreen
+import com.kitapkaydir.app.ui.screens.OnboardingScreen
+import com.kitapkaydir.app.ui.screens.SettingsScreen
+import com.kitapkaydir.app.ui.screens.StatsScreen
 import com.kitapkaydir.app.ui.screens.BookDetailScreen
 import com.kitapkaydir.app.ui.screens.DiscoverScreen
 import com.kitapkaydir.app.ui.screens.LibraryScreen
@@ -57,6 +61,7 @@ class ScreenshotTest {
 
     @Before
     fun setUp() {
+        L.override = "tr"
         val context = ApplicationProvider.getApplicationContext<Application>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -162,6 +167,37 @@ class ScreenshotTest {
     @Test
     fun kitapEkle() = shoot("08-kitap-ekle", waitText = "Barkod okut") {
         AddBookScreen(vm, onBack = {}, onOpenBook = {})
+    }
+
+    @Test
+    fun ilkAcilis() = shoot("09-ilk-acilis", waitText = "Başlayalım") {
+        OnboardingScreen(vm, onDone = {})
+    }
+
+    @Test
+    fun ayarlar() = shoot("10-ayarlar", waitText = "Haftalık hedef") {
+        SettingsScreen(vm, onBack = {}, onRestartOnboarding = {})
+    }
+
+    @Test
+    fun istatistikler() = shoot("11-istatistikler", waitText = "Son 8 hafta") {
+        StatsScreen(vm, onBack = {})
+    }
+
+    @Test
+    fun bugunIngilizce() {
+        L.override = "en"
+        shoot("12-today-english", waitText = "Start reading") {
+            TodayScreen(vm, onStartSession = {}, onOpenBook = {}, onFindBook = {})
+        }
+    }
+
+    @Test
+    fun kesfetIngilizce() {
+        L.override = "en"
+        shoot("13-discover-english", waitText = "Read it") {
+            DiscoverScreen(vm, onOpenBook = {}, onGoRead = {})
+        }
     }
 
     @Test

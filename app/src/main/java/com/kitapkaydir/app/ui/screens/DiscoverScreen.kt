@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ fun DiscoverScreen(
     val state by vm.discover.collectAsStateWithLifecycle()
     val undo by vm.undoAvailable.collectAsStateWithLifecycle()
     val recs by vm.recommendations.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -58,9 +60,9 @@ fun DiscoverScreen(
                 .padding(start = 20.dp, end = 8.dp, top = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Keşfet", style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
+            Text(L.t("Keşfet", "Discover"), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
             IconButton(onClick = { vm.undo() }, enabled = undo) {
-                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Son kaydırmayı geri al")
+                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = L.t("Son kaydırmayı geri al", "Undo last swipe"))
             }
         }
 
@@ -73,12 +75,12 @@ fun DiscoverScreen(
                 selected = state.mode == SwipeMode.DISCOVER,
                 onClick = { vm.setMode(SwipeMode.DISCOVER) },
                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            ) { Text("Yeni kitaplar") }
+            ) { Text(L.t("Yeni kitaplar", "New books")) }
             SegmentedButton(
                 selected = state.mode == SwipeMode.ARCHIVE,
                 onClick = { vm.setMode(SwipeMode.ARCHIVE) },
                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-            ) { Text("Okuduklarımı ekle") }
+            ) { Text(L.t("Okuduklarımı ekle", "Add books I've read")) }
         }
 
         LazyRow(
@@ -86,7 +88,7 @@ fun DiscoverScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                FilterChip(selected = state.category == null, onClick = { vm.setCategory(null) }, label = { Text("Tümü") })
+                FilterChip(selected = state.category == null, onClick = { vm.setCategory(null) }, label = { Text(L.t("Tümü", "All")) })
             }
             items(Category.entries) { c ->
                 FilterChip(
@@ -99,9 +101,9 @@ fun DiscoverScreen(
 
         Text(
             text = if (state.mode == SwipeMode.DISCOVER) {
-                "Sağa okudum · Sola okumadım · Yukarı okumak istiyorum · Aşağı emin değilim"
+                L.t("Sağa okudum · Sola okumadım · Yukarı okumak istiyorum · Aşağı emin değilim", "Right: read · Left: not read · Up: want to read · Down: not sure")
             } else {
-                "Daha önce okuduklarını hızlıca ekle: sağa okudum, sola okumadım."
+                L.t("Daha önce okuduklarını hızlıca ekle: sağa okudum, sola okumadım.", "Quickly add books you've read: right if you read it, left if not.")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -123,10 +125,10 @@ fun DiscoverScreen(
                 )
                 state.deck.isEmpty() -> EmptyState(
                     icon = Icons.Filled.DoneAll,
-                    title = "Bu raftaki tüm kitaplara baktın",
-                    body = "Başka bir kategori seçebilir ya da okuma listendeki bir kitaba başlayabilirsin.",
+                    title = L.t("Bu raftaki tüm kitaplara baktın", "You've seen every book on this shelf"),
+                    body = L.t("Başka bir kategori seçebilir ya da okuma listendeki bir kitaba başlayabilirsin.", "Pick another category or start a book from your reading list."),
                     modifier = Modifier.align(Alignment.Center),
-                    action = { OutlinedButton(onClick = { vm.setCategory(null) }) { Text("Tüm kategoriler") } },
+                    action = { OutlinedButton(onClick = { vm.setCategory(null) }) { Text(L.t("Tüm kategoriler", "All categories")) } },
                 )
                 else -> SwipeDeck(
                     books = state.deck,
@@ -141,13 +143,14 @@ fun DiscoverScreen(
                     },
                     onOpen = { onOpenBook(it.id) },
                     modifier = Modifier.fillMaxSize(),
+                    reduceMotion = settings.reduceMotion,
                 )
             }
         }
 
         if (state.mode == SwipeMode.DISCOVER && !state.onBreak && state.deck.isNotEmpty() && state.seenToday > 0) {
             Text(
-                "Bugün ${state.seenToday} kitaba baktın",
+                L.t("Bugün ${state.seenToday} kitaba baktın", "You looked at ${state.seenToday} books today"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -162,18 +165,18 @@ fun DiscoverScreen(
 private fun BreakCard(wantCount: Int, onRead: () -> Unit, onMore: () -> Unit) {
     EmptyState(
         icon = Icons.Filled.LocalCafe,
-        title = "Bugün güzel bir keşif yaptın",
+        title = L.t("Bugün güzel bir keşif yaptın", "Nice discovering today"),
         body = if (wantCount > 0) {
-            "Okuma listende $wantCount kitap seni bekliyor. Birkaç sayfa okumaya ne dersin?"
+            L.t("Okuma listende $wantCount kitap seni bekliyor. Birkaç sayfa okumaya ne dersin?", "$wantCount books are waiting on your reading list. How about reading a few pages?")
         } else {
-            "Şimdi birkaç sayfa okumaya ne dersin? Keşfe yarın devam edebilirsin."
+            L.t("Şimdi birkaç sayfa okumaya ne dersin? Keşfe yarın devam edebilirsin.", "How about reading a few pages now? You can keep discovering tomorrow.")
         },
         modifier = Modifier.fillMaxSize().padding(top = 24.dp),
         action = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Button(onClick = onRead, modifier = Modifier.height(52.dp)) { Text("Okumaya başla") }
+                Button(onClick = onRead, modifier = Modifier.height(52.dp)) { Text(L.t("Okumaya başla", "Start reading")) }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onMore) { Text("30 kart daha") }
+                OutlinedButton(onClick = onMore) { Text(L.t("Biraz daha keşfet", "Discover a bit more")) }
             }
         },
     )

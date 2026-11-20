@@ -66,6 +66,22 @@ fun String.foldForSearch(): String {
     return decomposed.replace(Regex("\\p{Mn}+"), "").trim()
 }
 
+data class Milestone(val title: String, val achieved: Boolean)
+
+data class StatsState(
+    val readCount: Int = 0,
+    val readingDays: Int = 0,
+    val totalMinutes: Int = 0,
+    val minutesThisMonth: Int = 0,
+    val pagesTotal: Int = 0,
+    /** Son 8 hafta: hafta başlangıcı -> okuma günü sayısı (eskiden yeniye). */
+    val weeks: List<Pair<LocalDate, Int>> = emptyList(),
+    val categories: List<Pair<Category, Int>> = emptyList(),
+    val authors: List<Pair<String, Int>> = emptyList(),
+    val milestones: List<Milestone> = emptyList(),
+    val weeklyGoal: Int = 5,
+)
+
 data class LibraryStats(
     val readCount: Int = 0,
     val readingDays: Int = 0,
@@ -109,6 +125,11 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState())
 
+    val settings: StateFlow<com.kitapkaydir.app.data.Settings> = repo.prefs.settings
+
+    fun updateSettings(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) =
+        repo.prefs.updateSettings(transform)
+
     private val mode = MutableStateFlow(SwipeMode.DISCOVER)
     private val category = MutableStateFlow<Category?>(null)
     private val extraCards = MutableStateFlow(repo.prefs.extraCardsToday())
@@ -118,9 +139,9 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
             combine(repo.books, userBooks) { b, u -> b to u },
             combine(mode, category) { m, c -> m to c },
             repo.discoverCountToday(),
-            extraCards,
+            combine(extraCards, repo.prefs.settings) { e, st -> e to st.cardBreak },
             habit,
-        ) { (books, user), (m, c), seen, extra, h ->
+        ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
             val deck = when (m) {
                 SwipeMode.DISCOVER -> Recommender.discoverDeck(books, user, c, early, seed)
@@ -135,7 +156,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
                 category = c,
                 deck = deck,
                 seenToday = seen,
-                breakAt = Prefs.DAILY_CARD_BREAK + extra,
+                breakAt = cardBreak + extra,
                 loaded = books.isNotEmpty(),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState())
@@ -161,6 +182,68 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
                 totalMinutes = ses.sumOf { it.minutes },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryStats())
+
+    val fullStats: StateFlow<StatsState> =
+        combine(library, sessions, repo.prefs.weeklyGoal) { lib, ses, goal ->
+            val zone = java.time.ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            val days = repo.readingDays(ses)
+            val thisWeek = com.kitapkaydir.habit.HabitEngine.weekStart(today)
+            val weeks = (7 downTo 0).map { back ->
+                val start = thisWeek.minusWeeks(back.toLong())
+                start to days.count { !it.isBefore(start) && it.isBefore(start.plusWeeks(1)) }
+            }
+            val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val read = lib.filter { it.status == ReadingStatus.READ }
+            val categories = read.groupingBy { Category.from(it.book.category) }.eachCount()
+                .toList().sortedByDescending { it.second }
+            val authors = read.groupingBy { it.book.author }.eachCount()
+                .toList().sortedByDescending { it.second }.take(5)
+            val dayCount = days.size
+            StatsState(
+                readCount = read.size,
+                readingDays = dayCount,
+                totalMinutes = ses.sumOf { it.minutes },
+                minutesThisMonth = ses.filter { it.startedAt >= monthStart }.sumOf { it.minutes },
+                pagesTotal = ses.sumOf { it.pagesRead },
+                weeks = weeks,
+                categories = categories,
+                authors = authors,
+                weeklyGoal = goal,
+                milestones = listOf(
+                    Milestone(L.t("İlk okuma günü", "First reading day"), dayCount >= 1),
+                    Milestone(L.t("7 okuma günü", "7 reading days"), dayCount >= 7),
+                    Milestone(L.t("30 okuma günü", "30 reading days"), dayCount >= 30),
+                    Milestone(L.t("66 okuma günü: alışkanlık oturdu", "66 reading days: the habit has settled"), dayCount >= 66),
+                    Milestone(L.t("10 saat kitapla", "10 hours with books"), ses.sumOf { it.minutes } >= 600),
+                    Milestone(L.t("Okur kimliğinde 25 kitap", "25 books in your reader identity"), read.size >= 25),
+                    Milestone(L.t("Okur kimliğinde 100 kitap", "100 books in your reader identity"), read.size >= 100),
+                ),
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
+
+    suspend fun exportJson(): String = repo.exportJson()
+    suspend fun exportCsv(): String = repo.exportCsv()
+    suspend fun importJson(text: String): Int = repo.importJson(text)
+
+    fun deleteAllData(onDone: () -> Unit) {
+        viewModelScope.launch {
+            repo.deleteAllPersonalData()
+            onDone()
+        }
+    }
+
+    /** İlk açılışta seçilen kategorilerdeki başlangıç kitapları. */
+    fun onboardingStarters(categories: Set<String>): List<Recommendation> {
+        val books = library.value.map { it.book }
+        val user = userBooks.value
+        val pool = if (categories.isEmpty()) books else books.filter { it.category in categories }
+        return Recommender.starters(pool, user, seed, limit = 3).ifEmpty { Recommender.starters(books, user, seed, limit = 3) }
+    }
+
+    fun completeOnboarding(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) {
+        repo.prefs.updateSettings { transform(it).copy(onboarded = true) }
+    }
 
     fun book(id: String): StateFlow<BookWithStatus?> =
         library.map { list -> list.firstOrNull { it.book.id == id } }
@@ -189,7 +272,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
     }
 
     fun moreCards() {
-        repo.prefs.addExtraCards(Prefs.DAILY_CARD_BREAK)
+        repo.prefs.addExtraCards(repo.prefs.settings.value.cardBreak)
         extraCards.value = repo.prefs.extraCardsToday()
     }
 
