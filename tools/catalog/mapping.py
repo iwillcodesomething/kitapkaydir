@@ -141,7 +141,7 @@ def genre_category(row: WorkRow) -> str | None:
 # Kurmaca dışı eserlerin ana konusundan (P921) kategori.
 SUBJECT_KEYWORDS = [
     ("gelisim", ("habit", "self-help", "productivity", "success", "motivation", "personal development", "happiness", "leadership")),
-    ("felsefe", ("philosophy", "philosophical", "ethics", "stoicism", "meaning of life")),
+    ("felsefe", ("philosophy", "philosophical", "ethics", "stoicism", "meaning of life", "political science", "politics", "political philosophy")),
     ("bilim", ("science", "physics", "cosmology", "universe", "evolution", "biology", "brain", "neuroscience",
                "psychology", "mathematics", "genetics", "astronomy", "economics", "behavioral economics")),
     ("tarih", ("history", "civilization", "war", "empire", "humankind", "biography")),
@@ -220,7 +220,7 @@ def plausible_pages(pages: int | None, category: str, sitelinks: int) -> int | N
     if pages < 50 and category != "cocuk":
         return None
     # Çok bilinen klasiklerin Türkçe pazarında kısaltılmış (çocuk/gençlik) baskıları çoktur.
-    if category == "klasik" and sitelinks >= 100 and pages < 200:
+    if category == "klasik" and sitelinks >= 50 and pages < 200:
         return None
     return pages
 
