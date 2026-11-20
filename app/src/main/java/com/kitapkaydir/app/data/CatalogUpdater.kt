@@ -129,6 +129,9 @@ object CatalogUpdater {
 class CatalogUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): androidx.work.ListenableWorker.Result {
         val app = applicationContext as KitapKaydirApp
+        // Haftalık işte eş-okuma modeli indirilir ve anonim katkı (onay varsa) tazelenir.
+        runCatching { com.kitapkaydir.app.cloud.CoReading.download(app) }
+        runCatching { com.kitapkaydir.app.cloud.CoReading.sync(app, app.repository) }
         return when (CatalogUpdater.check(app, app.repository)) {
             is CatalogUpdater.Result.Failed ->
                 if (runAttemptCount < 3) androidx.work.ListenableWorker.Result.retry() else androidx.work.ListenableWorker.Result.success()

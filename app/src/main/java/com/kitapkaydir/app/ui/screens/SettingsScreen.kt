@@ -62,7 +62,7 @@ private enum class SettingsDialog { GOAL, TIME, DELETE, SOURCES, PRIVACY }
 /** Ayarlar (Yönerge v2, Bölüm 5.F). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: () -> Unit, onOpenGroups: () -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val habit by vm.habit.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
@@ -215,6 +215,12 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 L.t("Okuma listen adın olmadan, toplu olarak önerileri iyileştirmek için kullanılır.", "Your reading list is used in aggregate, without your name, to improve suggestions."),
                 settings.dataConsent,
             ) { v -> vm.updateSettings { it.copy(dataConsent = v) } }
+            Item(L.t("Okuma grupları", "Reading groups"), L.t("Arkadaşlarınla küçük, özel gruplar", "Small private groups with friends"), onClick = onOpenGroups)
+            if (com.kitapkaydir.app.ads.Ads.privacyOptionsRequired()) {
+                Item(L.t("Reklam gizlilik seçenekleri", "Ad privacy options"), null) {
+                    (context as? android.app.Activity)?.let { com.kitapkaydir.app.ads.Ads.showPrivacyOptions(it) }
+                }
+            }
             Item(L.t("Yedek al (JSON)", "Back up (JSON)"), L.t("Durumların, notların ve okuma oturumların", "Your statuses, notes and reading sessions")) { exportJson.launch("kitapkaydir-yedek.json") }
             Item(L.t("Kitap listesini dışa aktar (CSV)", "Export book list (CSV)"), L.t("Tablo programlarında açılabilir", "Opens in spreadsheet apps")) { exportCsv.launch("kitapkaydir-liste.csv") }
             Item(L.t("Yedekten geri yükle", "Restore from backup"), L.t("Daha önce aldığın JSON yedeği", "A JSON backup you saved earlier")) { importJson.launch(arrayOf("application/json", "text/plain", "*/*")) }
@@ -324,10 +330,11 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
         ) { dialog = null }
         SettingsDialog.PRIVACY -> InfoDialog(
             title = L.t("Gizlilik", "Privacy"),
-            text = L.t("Okuma geçmişin, notların ve ayarların yalnızca bu telefonda tutulur. Hesap gerektirmez. ", "Your reading history, notes and settings are kept only on this phone. No account needed. ") +
+            text = L.t("Okuma geçmişin, notların ve ayarların yalnızca bu telefonda tutulur. Hesap gerektirmez. Okuma grubuna katılırsan grup üyeleri yalnızca takma adını ve bu haftaki okuma gün/dakikanı görür. ", "Your reading history, notes and settings are kept only on this phone. No account needed. If you join a reading group, members only see your nickname and this week's reading days/minutes. ") +
                 L.t("İnternet; kitap kapaklarını yüklemek, katalogda olmayan kitapları Open Library'de aramak ve kataloğu güncellemek için kullanılır. Bu isteklerde kişisel verin gönderilmez. ", "The internet is used to load book covers, to search Open Library for books not in the catalog and to update the catalog. No personal data is sent with these requests. ") +
                 L.t("Anonim katkıyı açarsan okuduğun kitapların listesi adın olmadan toplu olarak işlenir. ", "If you turn on anonymous contribution, your list of read books is processed in aggregate without your name. ") +
-                L.t("Ayrıntılı gizlilik politikası Google Play sürümüyle birlikte yayımlanacaktır.", "A detailed privacy policy will be published with the Google Play release."),
+                L.t("Ayrıntılı gizlilik politikası Google Play sürümüyle birlikte yayımlanacaktır.", "A detailed privacy policy will be published with the Google Play release.") +
+                L.t(" Önerilenler ve Kütüphanem ekranlarında Google AdMob reklamı gösterilir; AB'de reklam onayı ayrıca sorulur. Okuma oturumunda reklam yoktur.", " Google AdMob ads appear on the For you and Library screens; in the EU ad consent is asked separately. There are no ads during reading sessions."),
         ) { dialog = null }
         null -> Unit
     }

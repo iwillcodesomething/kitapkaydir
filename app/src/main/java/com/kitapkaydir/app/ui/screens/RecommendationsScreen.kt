@@ -74,6 +74,10 @@ fun RecommendationsScreen(
             }
         }
 
+        if (state.starters.isNotEmpty() || state.wantList.isNotEmpty()) {
+            item { com.kitapkaydir.app.ads.AdBanner(Modifier.padding(top = 8.dp)) }
+        }
+
         if (state.forYou.isNotEmpty()) {
             item {
                 Shelf(

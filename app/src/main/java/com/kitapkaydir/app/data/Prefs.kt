@@ -107,6 +107,11 @@ class Prefs(context: Context) {
         _goalChosen.value = true
     }
 
+    /** Okuma gruplarında görünen takma ad (gerçek ad gerekmez). */
+    var groupNickname: String
+        get() = sp.getString("group_nickname", "").orEmpty()
+        set(value) = sp.edit().putString("group_nickname", value).apply()
+
     var catalogVersion: Long
         get() = sp.getLong(KEY_CATALOG_VERSION, 0L)
         set(value) = sp.edit().putLong(KEY_CATALOG_VERSION, value).apply()

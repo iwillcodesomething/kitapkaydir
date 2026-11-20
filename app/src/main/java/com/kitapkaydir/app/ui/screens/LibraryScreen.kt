@@ -142,6 +142,13 @@ fun LibraryScreen(
                     modifier = Modifier.clickable { onOpenBook(item.book.id) },
                 )
             }
+            // Liste sonunda tek afiş; altındaki boşluk "Kitap ekle" düğmesiyle çakışmayı önler.
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    com.kitapkaydir.app.ads.AdBanner()
+                    Spacer(Modifier.height(72.dp))
+                }
+            }
         }
     }
     ExtendedFloatingActionButton(

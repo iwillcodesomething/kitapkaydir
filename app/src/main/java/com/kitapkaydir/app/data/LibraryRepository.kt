@@ -228,6 +228,24 @@ class LibraryRepository(
         }
     }
 
+    /** Durum verilmiş eserler ve durumları (anonim katkı ve grup ilerlemesi için). */
+    suspend fun allBooksWithStatus(): List<Pair<Book, UserBook>> {
+        val books = db.bookDao().all().associateBy { it.id }
+        return db.userBookDao().all().mapNotNull { ub -> books[ub.bookId]?.let { it to ub } }
+    }
+
+    /** Bu hafta (Pazartesiden beri) okuma yapılan gün sayısı ve toplam dakika. */
+    suspend fun weekProgress(): Pair<Int, Int> {
+        val monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+        val since = monday.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val sessions = db.sessionDao().all().filter { it.startedAt >= since }
+        val days = sessions.map {
+            java.time.Instant.ofEpochMilli(it.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        }.toSet().size
+        val minutes = sessions.sumOf { it.minutes }
+        return days to minutes
+    }
+
     suspend fun exportJson(): String =
         DataPorter.exportJson(db.bookDao().all(), db.userBookDao().all(), db.sessionDao().all())
 

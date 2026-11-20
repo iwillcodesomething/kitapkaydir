@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import java.time.LocalDate
 
 data class TodayState(
@@ -103,7 +105,11 @@ data class LibraryStats(
     val totalMinutes: Int = 0,
 )
 
-class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
+class AppViewModel(
+    private val repo: LibraryRepository,
+    /** Firebase yapılandırılmış ve başlatılmışsa true (gruplar ve anonim katkı). */
+    val cloudAvailable: Boolean = false,
+) : ViewModel() {
 
     /** Ayarlar'daki elle katalog denetimi için. */
     val repository: LibraryRepository get() = repo
@@ -249,6 +255,8 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
 
     fun deleteAllData(onDone: () -> Unit) {
         viewModelScope.launch {
+            // Önce buluttaki izler (anonim katkı, grup üyelikleri, anonim kimlik), sonra telefondaki veriler.
+            if (cloudAvailable) runCatching { com.kitapkaydir.app.cloud.Cloud.deleteEverything() }
             repo.deleteAllPersonalData()
             onDone()
         }
@@ -351,6 +359,59 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
         viewModelScope.launch { onDone(repo.saveOnlineBook(book)) }
     }
 
+    // ---- Okuma grupları (Faz 4c) ----
+
+    var groupNickname: String
+        get() = repo.prefs.groupNickname
+        set(value) { repo.prefs.groupNickname = value.trim() }
+
+    fun myUid(): String? = if (cloudAvailable) com.kitapkaydir.app.cloud.Cloud.currentUid() else null
+
+    fun groups(): kotlinx.coroutines.flow.Flow<List<com.kitapkaydir.app.cloud.Groups.Group>?> =
+        kotlinx.coroutines.flow.flow<List<com.kitapkaydir.app.cloud.Groups.Group>?> {
+            if (!cloudAvailable) { emit(emptyList()); return@flow }
+            emit(null) // yükleniyor
+            val uid = com.kitapkaydir.app.cloud.Cloud.uid()
+            emitAll(com.kitapkaydir.app.cloud.Groups.observeMine(uid))
+        }.catch { emit(emptyList()) }
+
+    fun groupMembers(gid: String) = com.kitapkaydir.app.cloud.Groups.observeMembers(gid).catch { emit(emptyList()) }
+    fun groupCheers(gid: String) = com.kitapkaydir.app.cloud.Groups.observeCheers(gid).catch { emit(emptyList()) }
+
+    fun createGroup(name: String, nickname: String, goalDays: Int, onResult: (Result<String>) -> Unit) {
+        groupNickname = nickname
+        viewModelScope.launch {
+            onResult(runCatching { com.kitapkaydir.app.cloud.Groups.create(name, nickname, goalDays, repo.weekProgress()) })
+        }
+    }
+
+    fun joinGroup(code: String, nickname: String, onResult: (Result<String>) -> Unit) {
+        groupNickname = nickname
+        viewModelScope.launch {
+            onResult(runCatching { com.kitapkaydir.app.cloud.Groups.join(code, nickname, repo.weekProgress()) })
+        }
+    }
+
+    fun leaveGroup(gid: String, onDone: () -> Unit) {
+        val uid = myUid() ?: return
+        viewModelScope.launch {
+            runCatching { com.kitapkaydir.app.cloud.Groups.leave(gid, uid) }
+            onDone()
+        }
+    }
+
+    fun cheer(gid: String, toUid: String, kind: com.kitapkaydir.app.cloud.Groups.Cheer, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            onResult(runCatching { com.kitapkaydir.app.cloud.Groups.cheer(gid, groupNickname.ifBlank { "?" }, toUid, kind) }.isSuccess)
+        }
+    }
+
+    /** Bu haftanın ilerlemesini gruplara yazar (grup ekranı açılınca ve oturum kaydedilince). */
+    fun publishGroupProgress() {
+        if (!cloudAvailable) return
+        viewModelScope.launch { runCatching { com.kitapkaydir.app.cloud.Groups.publishProgress(repo.weekProgress()) } }
+    }
+
     fun setMode(m: SwipeMode) { mode.value = m }
     fun setCategory(c: Category?) {
         category.value = c
@@ -439,6 +500,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
         val now = System.currentTimeMillis()
         viewModelScope.launch {
             repo.saveSession(bookId, now, now, minutes = 0, pagesRead = pages, endPage = endPage, note = null, mood = null)
+            publishGroupProgress()
         }
     }
 
@@ -453,6 +515,7 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
     ) {
         viewModelScope.launch {
             repo.saveSession(bookId, startedAt, System.currentTimeMillis(), minutes, pagesRead, endPage, note, mood)
+            publishGroupProgress()
         }
     }
 }

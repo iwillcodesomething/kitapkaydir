@@ -35,6 +35,15 @@ class KitapKaydirApp : Application() {
             }
         }
         CatalogUpdater.schedule(this)
+        com.kitapkaydir.app.cloud.Cloud.initCrashReporting(this)
+        com.kitapkaydir.app.cloud.CoReading.loadLocal(this)
+        // Anonim katkı onayı değiştikçe buluttaki listeyi güncelle ya da sil.
+        appScope.launch {
+            repository.prefs.settings
+                .map { it.dataConsent }
+                .distinctUntilChanged()
+                .collect { runCatching { com.kitapkaydir.app.cloud.CoReading.sync(this@KitapKaydirApp, repository) } }
+        }
         // Okuma anı veya hatırlatma ayarı değiştikçe hatırlatmayı yeniden kur.
         appScope.launch {
             repository.prefs.settings

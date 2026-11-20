@@ -40,7 +40,9 @@ jobs:
           python-version: "3.12"
 
       - name: Veri hattı testleri
-        run: python -m unittest discover -s tools/catalog/tests -v
+        run: |
+          python -m unittest discover -s tools/catalog/tests -v
+          python -m unittest discover -s tools/coread/tests -v
 
       - name: Open Library önbelleğini geri yükle
         uses: actions/cache/restore@v4
@@ -77,7 +79,10 @@ jobs:
           python tools/catalog/publish.py app/src/main/assets/catalog.json.gz hosting/catalog
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx --yes firebase-tools@13 deploy --only hosting --project "$FIREBASE_PROJECT_ID" --non-interactive
+          # Anonim eş-okuma modeli (k ≥ 20); veri yoksa boş model yayınlanır.
+          pip install --quiet google-auth requests
+          python tools/coread/aggregate.py "$FIREBASE_PROJECT_ID" hosting/catalog/coread.json || echo "Eş-okuma modeli üretilemedi; atlandı."
+          npx --yes firebase-tools@13 deploy --only hosting,firestore:rules --project "$FIREBASE_PROJECT_ID" --non-interactive
           echo "Yayınlandı: https://$FIREBASE_PROJECT_ID.web.app/catalog/version.json" | tee -a "$GITHUB_STEP_SUMMARY"
           rm -f "$RUNNER_TEMP/sa.json"
 

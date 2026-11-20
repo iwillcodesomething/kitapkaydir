@@ -20,7 +20,7 @@ object OnlineCatalog {
 
     private const val BASE = "https://openlibrary.org/search.json"
     private const val FIELDS =
-        "key,title,author_name,cover_i,first_publish_year,number_of_pages_median,isbn,language,edition_count," +
+        "key,title,author_name,subject,cover_i,first_publish_year,number_of_pages_median,isbn,language,edition_count," +
             "editions,editions.title,editions.language,editions.cover_i,editions.isbn"
 
     /** Kategoriye göre Open Library konu sorguları. */
@@ -38,6 +38,41 @@ object OnlineCatalog {
         Category.GELISIM -> "subject:\"self-help\" OR subject:\"personal development\""
     }
 
+    private val KEYWORDS: Map<Category, List<String>> = mapOf(
+        Category.TURK to listOf("turkish fiction", "turkish literature", "turkey -- fiction", "türk edebiyatı", "türk romanı"),
+        Category.BILIMKURGU to listOf("science fiction", "dystopia", "space opera", "time travel", "bilim kurgu"),
+        Category.FANTASTIK to listOf("fantasy", "fantastic fiction", "magic", "dragons", "wizards", "fantastik"),
+        Category.POLISIYE to listOf("detective", "mystery", "crime fiction", "thriller", "suspense", "polisiye", "murder"),
+        Category.COCUK to listOf("juvenile fiction", "juvenile literature", "children's", "picture books", "çocuk"),
+        Category.FELSEFE to listOf("philosophy", "ethics", "stoic", "felsefe"),
+        Category.BILIM to listOf("popular science", "popular works", "astronomy", "evolution", "physics", "biology", "neuroscience"),
+        Category.GELISIM to listOf("self-help", "self-actualization", "personal development", "success", "habit", "kişisel gelişim"),
+        Category.TARIH to listOf("history", "tarih"),
+    )
+
+    /**
+     * Open Library konu etiketleri gürültülü olduğundan kategori sorgudan değil, eserin kendi etiketlerinden
+     * belirlenir; gömülü kataloğun kuralları da uygulanır (1950 öncesi yabancı eser → Klasik).
+     */
+    fun classify(subjects: List<String>, year: Int?, fallback: Category): Category {
+        val lower = subjects.map { it.lowercase() }
+        val historicalFiction = lower.any { "historical fiction" in it }
+        val scores = KEYWORDS.mapValues { (cat, keys) ->
+            lower.count { subj ->
+                keys.any { it in subj } && !(cat == Category.TARIH && (historicalFiction || "fiction" in subj))
+            }
+        }.filterValues { it > 0 }
+        val top = scores.maxOfOrNull { it.value }
+        val best = when {
+            top == null -> fallback
+            scores[fallback] == top -> fallback
+            else -> scores.filterValues { it == top }.keys.minByOrNull { it.ordinal } ?: fallback
+        }
+        if (best == Category.TURK) return best
+        val fiction = best !in setOf(Category.TARIH, Category.FELSEFE, Category.BILIM, Category.GELISIM)
+        return if (fiction && year != null && year < 1950 && best != Category.COCUK) Category.KLASIK else best
+    }
+
     /** Kullanıcı araması; Türkçe baskılar önce gelir. */
     suspend fun search(query: String, fallbackCategory: Category = Category.ROMAN): List<Book> {
         val q = query.trim()
@@ -50,7 +85,12 @@ object OnlineCatalog {
 
     /** Keşfet için kategoriye göre yeni eserler (Türkçe baskısı olanlar, baskı sayısına göre). */
     suspend fun discover(category: Category, page: Int): List<Book> {
-        val q = "(${subjectQuery(category)}) language:tur"
+        val years = when (category) {
+            Category.KLASIK -> " first_publish_year:[* TO 1949]"
+            Category.TURK -> ""
+            else -> " first_publish_year:[1950 TO 2100]"
+        }
+        val q = "(${subjectQuery(category)}) language:tur$years"
         return fetch(q, sort = "editions", page = page, limit = 40)
             .mapNotNull { toBook(it, category, requireCover = true) }
     }
@@ -105,6 +145,8 @@ object OnlineCatalog {
             .sortedBy { !(it.startsWith("978605") || it.startsWith("978975") || it.startsWith("978625")) }
             .distinct()
             .take(5)
+        val year = if (doc.has("first_publish_year")) doc.optInt("first_publish_year") else null
+        val finalCategory = classify(doc.optJSONArray("subject").strings(), year, category)
         val editions = doc.optInt("edition_count", 0)
         val pages = if (doc.has("number_of_pages_median")) doc.optInt("number_of_pages_median") else null
 
@@ -112,14 +154,14 @@ object OnlineCatalog {
             id = "ol-" + key.removePrefix("/works/"),
             title = title.trim(),
             author = authors.take(2).joinToString(", "),
-            year = if (doc.has("first_publish_year")) doc.optInt("first_publish_year") else null,
-            category = category.id,
+            year = year,
+            category = finalCategory.id,
             pages = pages,
             description = null,
             coverId = coverId,
             series = null,
             seriesIndex = null,
-            easyEntry = pages != null && pages <= 220 && category != Category.FELSEFE && category != Category.BILIM,
+            easyEntry = pages != null && pages <= 220 && finalCategory != Category.FELSEFE && finalCategory != Category.BILIM,
             isSample = false,
             // Baskı sayısını katalogdaki popülerlik ölçeğine (Vikipedi dil sayısı) yaklaşık taşırız.
             popularity = (ln(1.0 + editions) * 8).toInt(),

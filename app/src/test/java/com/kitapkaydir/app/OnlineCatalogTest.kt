@@ -79,4 +79,16 @@ class OnlineCatalogTest {
         val older = plain.copy(version = 1L)
         assertEquals(202611200900L, com.kitapkaydir.app.data.CatalogUpdater.newest(older, null, gz)!!.version)
     }
+
+    @Test
+    fun `kategori eserin kendi etiketlerinden belirlenir`() {
+        // Bilim kurgu sorgusunda çıkan eski bir deniz romanı Klasik'e gider.
+        assertEquals(Category.KLASIK, OnlineCatalog.classify(listOf("Sea stories", "Whaling", "Fiction"), 1851, Category.BILIMKURGU))
+        assertEquals(Category.POLISIYE, OnlineCatalog.classify(listOf("Detective and mystery stories", "Fiction"), 1990, Category.ROMAN))
+        assertEquals(Category.BILIMKURGU, OnlineCatalog.classify(listOf("Science fiction", "Dystopias"), 1985, Category.BILIMKURGU))
+        assertEquals(Category.TURK, OnlineCatalog.classify(listOf("Turkish fiction"), 1930, Category.ROMAN))
+        // Tarihî roman Tarih sayılmaz.
+        assertEquals(Category.ROMAN, OnlineCatalog.classify(listOf("Historical fiction", "History"), 2005, Category.ROMAN))
+        assertEquals(Category.GELISIM, OnlineCatalog.classify(listOf("Self-help techniques", "Habit"), 2018, Category.ROMAN))
+    }
 }

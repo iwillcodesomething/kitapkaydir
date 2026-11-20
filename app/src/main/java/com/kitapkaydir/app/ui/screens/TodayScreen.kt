@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.AlertDialog
@@ -61,6 +62,7 @@ import java.time.LocalTime
 fun TodayScreen(
     vm: AppViewModel,
     onOpenSettings: () -> Unit = {},
+    onOpenGroups: () -> Unit = {},
     onStartSession: (String?) -> Unit,
     onOpenBook: (String) -> Unit,
     onFindBook: () -> Unit,
@@ -76,7 +78,7 @@ fun TodayScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp),
     ) {
-        Header(onOpenSettings)
+        Header(onOpenSettings, onOpenGroups)
 
         val habit = state.habit
         if (!state.goalChosen) {
@@ -158,7 +160,7 @@ fun TodayScreen(
 }
 
 @Composable
-private fun Header(onOpenSettings: () -> Unit) {
+private fun Header(onOpenSettings: () -> Unit, onOpenGroups: () -> Unit) {
     val hour = LocalTime.now().hour
     val greeting = when (hour) {
         in 5..11 -> L.t("Günaydın", "Good morning")
@@ -170,6 +172,7 @@ private fun Header(onOpenSettings: () -> Unit) {
             Text(greeting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(L.t("Bugün", "Today"), style = MaterialTheme.typography.displaySmall)
         }
+        IconButton(onClick = onOpenGroups) { Icon(Icons.Filled.Groups, contentDescription = L.t("Okuma grupları", "Reading groups")) }
         IconButton(onClick = onOpenSettings) { Icon(Icons.Filled.Settings, contentDescription = L.t("Ayarlar", "Settings")) }
     }
 }

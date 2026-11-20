@@ -64,9 +64,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val repository = (application as KitapKaydirApp).repository
+        // Reklam onayı ve SDK yalnızca ilk açılış rehberi bittikten sonra (rehberin üstüne form açılmasın).
+        if (repository.prefs.settings.value.onboarded) {
+            com.kitapkaydir.app.ads.Ads.start(this, teen = repository.prefs.settings.value.ageRange == "13–17")
+        }
         setContent {
             val vm: AppViewModel = viewModel(
-                factory = viewModelFactory { initializer { AppViewModel(repository) } },
+                factory = viewModelFactory { initializer { AppViewModel(repository, cloudAvailable = com.kitapkaydir.app.cloud.Cloud.available(this@MainActivity)) } },
             )
             val settings by vm.settings.collectAsStateWithLifecycle()
             val dark = when (settings.theme) {
@@ -148,6 +152,7 @@ private fun AppRoot(vm: AppViewModel, startOnboarding: Boolean) {
                 TabContainer { TodayScreen(
                     vm = vm,
                     onOpenSettings = { nav.navigate("settings") },
+                    onOpenGroups = { nav.navigate("groups") },
                     onStartSession = { id -> nav.navigate("session/${id ?: "none"}") },
                     onOpenBook = { nav.navigate("book/$it") },
                     onFindBook = { nav.switchTab(Tab.RECS.route) },
@@ -187,6 +192,24 @@ private fun AppRoot(vm: AppViewModel, startOnboarding: Boolean) {
                     vm = vm,
                     onBack = { nav.popBackStack() },
                     onRestartOnboarding = { nav.navigate("onboarding") { popUpTo(0) { inclusive = true } } },
+                    onOpenGroups = { nav.navigate("groups") },
+                )
+            }
+            composable("groups") {
+                com.kitapkaydir.app.ui.screens.GroupsScreen(
+                    vm = vm,
+                    onBack = { nav.popBackStack() },
+                    onOpenGroup = { nav.navigate("group/$it") },
+                )
+            }
+            composable(
+                "group/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                com.kitapkaydir.app.ui.screens.GroupDetailScreen(
+                    vm = vm,
+                    groupId = entry.arguments?.getString("id").orEmpty(),
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable("stats") {
