@@ -28,6 +28,17 @@ jobs:
       - name: Katalog veri hattı testleri
         run: python3 -m unittest discover -s tools/catalog/tests -v
 
+      - name: Çevrim içi sorgu yoklaması (Open Library)
+        continue-on-error: true
+        run: |
+          echo "### Open Library keşif sorguları" >> "$GITHUB_STEP_SUMMARY"
+          for q in 'subject:fantasy' 'subject:"science fiction"' 'subject:"turkish fiction" OR subject:"turkish literature"' 'subject:"detective and mystery stories" OR subject:"crime fiction"' 'subject:"self-help" OR subject:"personal development"'; do
+            n=$(curl -s -m 30 -G "https://openlibrary.org/search.json" --data-urlencode "q=($q) language:tur" \
+              --data-urlencode "fields=key,title,cover_i" --data-urlencode "limit=40" --data-urlencode "sort=editions" \
+              -A "KitapKaydir-CI/1.0" | python3 -c 'import sys,json; d=json.load(sys.stdin); docs=d.get("docs",[]); print(d.get("numFound"), sum(1 for x in docs if x.get("cover_i")), "|", "; ".join(x["title"] for x in docs[:4]))' 2>/dev/null || echo "erişilemedi")
+            echo "- \`$q\` → $n" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
       - name: Birim ve ekran görüntüsü testleri
         run: ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest
 

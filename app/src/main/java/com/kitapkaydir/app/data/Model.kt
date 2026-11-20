@@ -68,6 +68,9 @@ const val SOURCE_SAMPLE = "sample"
 const val SOURCE_CATALOG = "catalog"
 const val SOURCE_USER = "user"
 
+/** Çevrim içi aramayla ya da Keşfet'te Open Library'den getirilen eser (Faz 4a). */
+const val SOURCE_ONLINE = "online"
+
 fun Book.coverUrl(large: Boolean): String? =
     coverId?.let { "https://covers.openlibrary.org/b/id/$it-${if (large) "L" else "M"}.jpg" }
 

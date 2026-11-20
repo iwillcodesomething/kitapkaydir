@@ -69,6 +69,8 @@ class ScreenshotTest {
             .build()
         val prefs = Prefs(context)
         prefs.setWeeklyGoal(5)
+        // Ekran görüntüleri belirlenimli olsun: testte internetten veri çekilmez.
+        prefs.updateSettings { it.copy(onlineDiscovery = false) }
         val repo = LibraryRepository(db, prefs)
         runBlocking {
             repo.seedIfEmpty()

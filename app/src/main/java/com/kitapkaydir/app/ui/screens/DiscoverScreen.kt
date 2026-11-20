@@ -29,7 +29,10 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -52,6 +55,16 @@ fun DiscoverScreen(
     val undo by vm.undoAvailable.collectAsStateWithLifecycle()
     val recs by vm.recommendations.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val online by vm.online.collectAsStateWithLifecycle()
+
+    // Deste azaldığında internetten yeni kitap getir (yalnızca Yeni kitaplar modunda).
+    LaunchedEffect(state.loaded, state.deck.size, state.category, state.mode, settings.onlineDiscovery, online.loading) {
+        if (state.loaded && state.mode == SwipeMode.DISCOVER && settings.onlineDiscovery && state.deck.size < 8 &&
+            !online.loading && !online.error && vm.hasMoreOnline(state.category)
+        ) {
+            vm.fetchMore()
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -110,6 +123,10 @@ fun DiscoverScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
         )
 
+        if (online.loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp))
+        }
+
         Box(
             Modifier
                 .weight(1f)
@@ -122,6 +139,20 @@ fun DiscoverScreen(
                     wantCount = recs.wantList.size,
                     onRead = onGoRead,
                     onMore = { vm.moreCards() },
+                )
+                state.deck.isEmpty() && state.mode == SwipeMode.DISCOVER && settings.onlineDiscovery &&
+                    (online.loading || online.error || vm.hasMoreOnline(state.category)) -> EmptyState(
+                    icon = Icons.Filled.CloudDownload,
+                    title = if (online.error) L.t("Yeni kitaplara ulaşılamadı", "Couldn't reach new books") else L.t("Yeni kitaplar getiriliyor", "Fetching new books"),
+                    body = if (online.error) {
+                        L.t("İnternet bağlantını kontrol edip yeniden deneyebilirsin.", "Check your connection and try again.")
+                    } else {
+                        L.t("Bu rafa birkaç saniye içinde yeni kitaplar eklenecek.", "New books will land on this shelf in a few seconds.")
+                    },
+                    modifier = Modifier.align(Alignment.Center),
+                    action = if (online.error) {
+                        { OutlinedButton(onClick = { vm.fetchMore() }) { Text(L.t("Yeniden dene", "Try again")) } }
+                    } else null,
                 )
                 state.deck.isEmpty() -> EmptyState(
                     icon = Icons.Filled.DoneAll,

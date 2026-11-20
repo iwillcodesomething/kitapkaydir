@@ -21,7 +21,9 @@ object DataPorter {
         root.put(
             "userBooks",
             JSONArray().apply {
-                books.filter { it.source == SOURCE_USER }.forEach { b ->
+                // Kullanıcının eklediği kitaplar + durum verdiği çevrim içi eserler (katalogda olmadıkları için).
+                val withStatus = userBooks.map { it.bookId }.toHashSet()
+                books.filter { it.source == SOURCE_USER || (it.source == SOURCE_ONLINE && it.id in withStatus) }.forEach { b ->
                     put(
                         JSONObject().apply {
                             put("id", b.id)
@@ -32,6 +34,7 @@ object DataPorter {
                             put("pages", b.pages ?: JSONObject.NULL)
                             put("coverId", b.coverId ?: JSONObject.NULL)
                             put("isbns", b.isbns ?: JSONObject.NULL)
+                            put("source", b.source)
                         },
                     )
                 }
@@ -132,7 +135,7 @@ object DataPorter {
                 isSample = false,
                 popularity = 0,
                 isbns = o.str("isbns"),
-                source = SOURCE_USER,
+                source = if (o.str("source") == SOURCE_ONLINE) SOURCE_ONLINE else SOURCE_USER,
             )
         }
         val statuses = root.optJSONArray("statuses").objects().mapNotNull { o ->

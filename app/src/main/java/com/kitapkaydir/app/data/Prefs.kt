@@ -24,6 +24,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val cardBreak: Int = Prefs.DAILY_CARD_BREAK,
     val reduceMotion: Boolean = false,
+    /** Keşfet ve aramada Open Library'den yeni kitap getirme (Faz 4a). */
+    val onlineDiscovery: Boolean = true,
     /** Arayüz dili: null cihaz dili, "tr" veya "en". */
     val language: String? = null,
     /** Okuma oturumunda Rahatsız Etmeyin modunu aç (izin verilirse). */
@@ -62,6 +64,7 @@ class Prefs(context: Context) {
         reduceMotion = sp.getBoolean("reduce_motion", false),
         dndDuringSession = sp.getBoolean("dnd_session", false),
         language = sp.getString("language", null),
+        onlineDiscovery = sp.getBoolean("online_discovery", true),
     )
 
     fun updateSettings(transform: (Settings) -> Settings) {
@@ -81,6 +84,7 @@ class Prefs(context: Context) {
             .putBoolean("reduce_motion", s.reduceMotion)
             .putBoolean("dnd_session", s.dndDuringSession)
             .putString("language", s.language)
+            .putBoolean("online_discovery", s.onlineDiscovery)
             .apply()
         _settings.value = s
     }

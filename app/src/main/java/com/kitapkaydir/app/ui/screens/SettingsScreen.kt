@@ -189,6 +189,11 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
             }
 
             Group(L.t("Keşfet", "Discover"))
+            Toggle(
+                L.t("İnternetten yeni kitaplar", "New books from the internet"),
+                L.t("Deste azaldığında ve aramada bulunamayan kitaplar için Open Library'den yeni eserler getirilir. Kişisel verin gönderilmez.", "When the deck runs low or a search finds nothing, new titles are fetched from Open Library. No personal data is sent."),
+                settings.onlineDiscovery,
+            ) { v -> vm.updateSettings { it.copy(onlineDiscovery = v) } }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text(L.t("Keşif molası", "Discovery break"), style = MaterialTheme.typography.titleMedium)
                 Text(

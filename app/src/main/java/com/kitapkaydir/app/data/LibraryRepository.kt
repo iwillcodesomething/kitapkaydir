@@ -72,6 +72,39 @@ class LibraryRepository(
 
     suspend fun findByIsbn(isbn: String): Book? = db.bookDao().findByIsbn(isbn)
 
+    /**
+     * Çevrim içi gelen eserleri ekler; zaten olanları (aynı kimlik ya da aynı ad + yazar) atlar.
+     * Eklenen eser sayısını döndürür.
+     */
+    suspend fun addOnlineBooks(books: List<Book>): Int {
+        if (books.isEmpty()) return 0
+        val existing = db.bookDao().all()
+        val ids = existing.map { it.id }.toHashSet()
+        val keys = existing.map { dedupeKey(it) }.toHashSet()
+        val fresh = books.filter { it.id !in ids && dedupeKey(it) !in keys }.distinctBy { dedupeKey(it) }
+        db.bookDao().insertAll(fresh)
+        return fresh.size
+    }
+
+    /** Tek bir çevrim içi eseri kaydeder (zaten varsa mevcut kimliği döndürür). */
+    suspend fun saveOnlineBook(book: Book): String {
+        val existing = db.bookDao().all().firstOrNull { it.id == book.id || dedupeKey(it) == dedupeKey(book) }
+        if (existing != null) return existing.id
+        db.bookDao().upsert(book)
+        return book.id
+    }
+
+    private fun dedupeKey(b: Book): String =
+        normalizeKey(b.title) + "|" + normalizeKey(b.author.substringBefore(","))
+
+    private fun normalizeKey(s: String): String {
+        val lower = s.replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i')
+        return java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
+    }
+
     /** Kullanıcının elle ya da ISBN ile eklediği kitap; yalnızca kendi kütüphanesinde görünür. */
     suspend fun addUserBook(
         title: String,

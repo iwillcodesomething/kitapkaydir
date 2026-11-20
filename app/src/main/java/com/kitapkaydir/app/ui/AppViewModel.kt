@@ -45,6 +45,21 @@ data class DiscoverState(
     val onBreak: Boolean get() = mode == SwipeMode.DISCOVER && seenToday >= breakAt
 }
 
+/** Çevrim içi veri durumu (Faz 4a). */
+data class OnlineState(
+    val loading: Boolean = false,
+    val lastAdded: Int? = null,
+    val error: Boolean = false,
+    val exhausted: Set<String> = emptySet(),
+)
+
+data class OnlineSearchState(
+    val query: String = "",
+    val loading: Boolean = false,
+    val results: List<Book> = emptyList(),
+    val error: Boolean = false,
+)
+
 data class RecommendationsState(
     val starters: List<Recommendation> = emptyList(),
     val forYou: List<Recommendation> = emptyList(),
@@ -253,8 +268,88 @@ class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
         sessions.map { list -> list.filter { it.bookId == id } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _online = MutableStateFlow(OnlineState())
+    val online: StateFlow<OnlineState> = _online.asStateFlow()
+    private val onlinePages = HashMap<String, Int>()
+
+    /**
+     * Keşfet destesi azaldığında Open Library'den yeni eserler getirir.
+     * Kategori seçili değilse kullanıcının sevdiği kategorilerden sırayla biri seçilir.
+     */
+    /** Seçili raf için internette getirilecek kitap kalıp kalmadığı. */
+    fun hasMoreOnline(c: Category?): Boolean {
+        if (!repo.prefs.settings.value.onlineDiscovery) return false
+        val ex = _online.value.exhausted
+        if (c != null) return c.id !in ex
+        val preferred = repo.prefs.settings.value.categories
+        return preferred.ifEmpty { Category.entries.map { it.id } }.any { it !in ex }
+    }
+
+    fun fetchMore() {
+        if (!repo.prefs.settings.value.onlineDiscovery || _online.value.loading) return
+        val chosen = category.value ?: run {
+            val preferred = repo.prefs.settings.value.categories.mapNotNull { id -> Category.entries.firstOrNull { it.id == id } }
+            val pool = preferred.ifEmpty { Category.entries.toList() }.filter { it.id !in _online.value.exhausted }
+            pool.minByOrNull { onlinePages[it.id] ?: 1 }
+        } ?: return
+        if (chosen.id in _online.value.exhausted) return
+        val page = onlinePages[chosen.id] ?: 1
+        _online.value = _online.value.copy(loading = true, error = false)
+        viewModelScope.launch {
+            val result = runCatching { com.kitapkaydir.app.data.OnlineCatalog.discover(chosen, page) }
+            val books = result.getOrNull()
+            val added = if (books != null) repo.addOnlineBooks(books) else 0
+            onlinePages[chosen.id] = page + 1
+            _online.value = _online.value.copy(
+                loading = false,
+                lastAdded = added,
+                error = result.isFailure,
+                // Bir sayfada hiç sonuç yoksa bu kategori tükendi sayılır; 5 sayfa üst üste yenisi yoksa da.
+                exhausted = if (books != null && (books.isEmpty() || (added == 0 && page >= 5))) {
+                    _online.value.exhausted + chosen.id
+                } else {
+                    _online.value.exhausted
+                },
+            )
+        }
+    }
+
+    private val _onlineSearch = MutableStateFlow(OnlineSearchState())
+    val onlineSearch: StateFlow<OnlineSearchState> = _onlineSearch.asStateFlow()
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    /** Katalogda bulunmayan kitaplar için çevrim içi arama (yazmayı bıraktıktan kısa süre sonra). */
+    fun searchOnline(query: String) {
+        searchJob?.cancel()
+        val q = query.trim()
+        if (q.length < 3 || !repo.prefs.settings.value.onlineDiscovery) {
+            _onlineSearch.value = OnlineSearchState(query = q)
+            return
+        }
+        _onlineSearch.value = OnlineSearchState(query = q, loading = true)
+        searchJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(600)
+            val result = runCatching { com.kitapkaydir.app.data.OnlineCatalog.search(q) }
+            val known = library.value.map { it.book.id }.toHashSet()
+            _onlineSearch.value = OnlineSearchState(
+                query = q,
+                loading = false,
+                results = result.getOrDefault(emptyList()).filter { it.id !in known },
+                error = result.isFailure,
+            )
+        }
+    }
+
+    /** Çevrim içi sonucu kütüphaneye ekler ve kimliğini döndürür. */
+    fun saveOnlineBook(book: Book, onDone: (String) -> Unit) {
+        viewModelScope.launch { onDone(repo.saveOnlineBook(book)) }
+    }
+
     fun setMode(m: SwipeMode) { mode.value = m }
-    fun setCategory(c: Category?) { category.value = c }
+    fun setCategory(c: Category?) {
+        category.value = c
+        if (_online.value.error) _online.value = _online.value.copy(error = false)
+    }
 
     fun swipe(book: Book, status: ReadingStatus) {
         viewModelScope.launch { repo.recordSwipe(book.id, status, mode.value) }
