@@ -107,3 +107,15 @@ class MappingTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PublishTest(unittest.TestCase):
+    def test_kucuk_katalog_yayinlanmaz(self):
+        import publish
+        with self.assertRaises(SystemExit):
+            publish.manifest({"version": 1, "books": [{}] * 10})
+
+    def test_manifest(self):
+        import publish
+        m = publish.manifest({"version": 202611200900, "books": [{}] * 600})
+        self.assertEqual(m, {"version": 202611200900, "count": 600, "file": "catalog.json.gz"})

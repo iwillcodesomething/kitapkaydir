@@ -66,4 +66,17 @@ class OnlineCatalogTest {
         assertEquals(listOf(book.id), imported.books.map { it.id })
         assertEquals(SOURCE_ONLINE, imported.books.single().source)
     }
+
+    @Test
+    fun `katalog guncelleyici gzip ve duz json okur, yeni surumu secer`() {
+        val json = """{"version": 202611200900, "books": [{"id": "Q1", "title": "Kitap", "author": "Yazar", "category": "roman"}]}"""
+        val plain = com.kitapkaydir.app.data.CatalogUpdater.parseBytes(json.toByteArray())
+        val bos = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(bos).use { it.write(json.toByteArray()) }
+        val gz = com.kitapkaydir.app.data.CatalogUpdater.parseBytes(bos.toByteArray())
+        assertEquals(202611200900L, plain.version)
+        assertEquals(plain.books, gz.books)
+        val older = plain.copy(version = 1L)
+        assertEquals(202611200900L, com.kitapkaydir.app.data.CatalogUpdater.newest(older, null, gz)!!.version)
+    }
 }

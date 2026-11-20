@@ -105,6 +105,12 @@ data class LibraryStats(
 
 class AppViewModel(private val repo: LibraryRepository) : ViewModel() {
 
+    /** Ayarlar'daki elle katalog denetimi için. */
+    val repository: LibraryRepository get() = repo
+
+    fun catalogVersion(): Long = repo.prefs.catalogVersion
+
+
     private val seed: Long get() = LocalDate.now().toEpochDay()
 
     val library: StateFlow<List<BookWithStatus>> =

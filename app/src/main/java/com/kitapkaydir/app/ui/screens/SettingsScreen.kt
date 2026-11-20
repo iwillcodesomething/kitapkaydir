@@ -227,6 +227,29 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 vm.updateSettings { it.copy(onboarded = false) }
                 onRestartOnboarding()
             }
+            val catalogVersion = vm.catalogVersion()
+            val catalogDate = catalogVersion.toString().takeIf { it.length >= 8 }?.let { "${it.substring(6, 8)}.${it.substring(4, 6)}.${it.substring(0, 4)}" }
+            Item(
+                L.t("Kitap kataloğu", "Book catalog"),
+                listOfNotNull(
+                    catalogDate?.let { L.t("Sürüm: $it", "Version: $it") },
+                    if (com.kitapkaydir.app.data.CatalogUpdater.enabled) L.t("Haftada bir Wi‑Fi'de güncellenir · dokun: şimdi denetle", "Updated weekly on Wi‑Fi · tap to check now") else null,
+                ).joinToString(" · ").ifEmpty { null },
+            ) {
+                if (com.kitapkaydir.app.data.CatalogUpdater.enabled) {
+                    scope.launch {
+                        snackbar.showSnackbar(L.t("Katalog denetleniyor…", "Checking the catalog…"))
+                        val r = com.kitapkaydir.app.data.CatalogUpdater.check(context, vm.repository)
+                        snackbar.showSnackbar(
+                            when (r) {
+                                is com.kitapkaydir.app.data.CatalogUpdater.Result.Installed -> L.t("Katalog güncellendi: ${r.count} kitap.", "Catalog updated: ${r.count} books.")
+                                com.kitapkaydir.app.data.CatalogUpdater.Result.UpToDate -> L.t("Katalog güncel.", "The catalog is up to date.")
+                                else -> L.t("Şu an güncellenemedi; daha sonra yeniden denenecek.", "Couldn't update right now; we'll try again later.")
+                            },
+                        )
+                    }
+                }
+            }
             Item(L.t("Veri kaynakları ve lisanslar", "Data sources and licenses"), null) { dialog = SettingsDialog.SOURCES }
             Item(L.t("Gizlilik", "Privacy"), null) { dialog = SettingsDialog.PRIVACY }
             val version = remember {
@@ -302,7 +325,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
         SettingsDialog.PRIVACY -> InfoDialog(
             title = L.t("Gizlilik", "Privacy"),
             text = L.t("Okuma geçmişin, notların ve ayarların yalnızca bu telefonda tutulur. Hesap gerektirmez. ", "Your reading history, notes and settings are kept only on this phone. No account needed. ") +
-                L.t("İnternet yalnızca kitap kapaklarını yüklemek ve katalogda olmayan bir kitabın ISBN'ini sorgulamak için kullanılır. ", "The internet is used only to load book covers and to look up the ISBN of a book that isn't in the catalog. ") +
+                L.t("İnternet; kitap kapaklarını yüklemek, katalogda olmayan kitapları Open Library'de aramak ve kataloğu güncellemek için kullanılır. Bu isteklerde kişisel verin gönderilmez. ", "The internet is used to load book covers, to search Open Library for books not in the catalog and to update the catalog. No personal data is sent with these requests. ") +
                 L.t("Anonim katkıyı açarsan okuduğun kitapların listesi adın olmadan toplu olarak işlenir. ", "If you turn on anonymous contribution, your list of read books is processed in aggregate without your name. ") +
                 L.t("Ayrıntılı gizlilik politikası Google Play sürümüyle birlikte yayımlanacaktır.", "A detailed privacy policy will be published with the Google Play release."),
         ) { dialog = null }

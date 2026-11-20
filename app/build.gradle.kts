@@ -5,6 +5,17 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/**
+ * Dış hesaplara bağlı ayarlar kodda tutulmaz. Sırasıyla şuradan okunur:
+ * 1) ~/.gradle/gradle.properties ya da proje gradle.properties: kitapkaydir.<ad>=...
+ * 2) Ortam değişkeni (CI gizli değişkenleri): KITAPKAYDIR_<AD>
+ * Boşsa ilgili özellik kapalı kalır (uygulama yine çalışır).
+ */
+fun cfg(name: String, default: String = ""): String =
+    (project.findProperty("kitapkaydir.$name") as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv("KITAPKAYDIR_" + name.uppercase())?.takeIf { it.isNotBlank() }
+        ?: default
+
 android {
     namespace = "com.kitapkaydir.app"
     compileSdk = 35
@@ -16,6 +27,9 @@ android {
         versionCode = 4
         versionName = "0.4.0-faz4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.
+        buildConfigField("String", "CATALOG_URL", "\"${cfg("catalogUrl")}\"")
     }
 
     buildTypes {
@@ -40,6 +54,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
