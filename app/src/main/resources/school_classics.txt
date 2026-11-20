@@ -1,0 +1,78 @@
+# Okul yıllarında sık okunan eserler ("okumuş olabileceklerin" destesinde öne alınır).
+# Biçim: Eser adı | yazarın soyadı (ya da adının bir parçası). Eşleştirme aksan ve büyük/küçük harf duyarsızdır.
+# Resmî bir liste değildir; Türkiye'de ortaokul-lisede yaygın okutulan/önerilen eserlerden derlenmiştir.
+Çalıkuşu | Güntekin
+Yaprak Dökümü | Güntekin
+Kürk Mantolu Madonna | Ali
+Kuyucaklı Yusuf | Ali
+İçimizdeki Şeytan | Ali
+Sinekli Bakkal | Adıvar
+Ateşten Gömlek | Adıvar
+Mai ve Siyah | Uşaklıgil
+Aşk-ı Memnu | Uşaklıgil
+Araba Sevdası | Ekrem
+Eylül | Rauf
+İntibah | Kemal
+Yaban | Karaosmanoğlu
+Kiralık Konak | Karaosmanoğlu
+Huzur | Tanpınar
+Saatleri Ayarlama Enstitüsü | Tanpınar
+Dokuzuncu Hariciye Koğuşu | Safa
+Fatih-Harbiye | Safa
+Yalnızız | Safa
+İnce Memed | Kemal
+Sergüzeşt | Sami
+Bir Bilim Adamının Romanı | Atay
+Küçük Ağa | Buğra
+Aylak Adam | Atılgan
+Bereketli Topraklar Üzerinde | Kemal
+Sefiller | Hugo
+Suç ve Ceza | Dostoyevski
+Karamazov Kardeşler | Dostoyevski
+Kumarbaz | Dostoyevski
+Anna Karenina | Tolstoy
+Savaş ve Barış | Tolstoy
+İnsan Ne İle Yaşar | Tolstoy
+Don Kişot | Cervantes
+Robinson Crusoe | Defoe
+Define Adası | Stevenson
+Gulliver'in Gezileri | Swift
+Oliver Twist | Dickens
+İki Şehrin Hikâyesi | Dickens
+Tom Sawyer'ın Maceraları | Twain
+Huckleberry Finn'in Maceraları | Twain
+Beyaz Diş | London
+Martin Eden | London
+Vahşetin Çağrısı | London
+Fareler ve İnsanlar | Steinbeck
+Gazap Üzümleri | Steinbeck
+Yaşlı Adam ve Deniz | Hemingway
+Küçük Prens | Saint-Exupéry
+Şeker Portakalı | Vasconcelos
+Pollyanna | Porter
+Heidi | Spyri
+Alice Harikalar Diyarında | Carroll
+Pinokyo | Collodi
+Seksen Günde Devriâlem | Verne
+Denizler Altında Yirmi Bin Fersah | Verne
+Romeo ve Juliet | Shakespeare
+Hamlet | Shakespeare
+Hayvan Çiftliği | Orwell
+Dönüşüm | Kafka
+Yabancı | Camus
+Faust | Goethe
+Genç Werther'in Acıları | Goethe
+Madam Bovary | Flaubert
+Babalar ve Oğullar | Turgenyev
+Üç Silahşörler | Dumas
+Monte Kristo Kontu | Dumas
+Küçük Kadınlar | Alcott
+Çocuk Kalbi | Amicis
+Gurur ve Önyargı | Austen
+Jane Eyre | Brontë
+Uğultulu Tepeler | Brontë
+Ivanhoe | Scott
+Notre Dame'ın Kamburu | Hugo
+Martin Eden | London
+Simyacı | Coelho
+Momo | Ende

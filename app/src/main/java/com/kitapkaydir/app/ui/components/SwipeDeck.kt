@@ -146,79 +146,81 @@ fun SwipeDeck(
         (abs(state.dy) / thresholdY).coerceIn(0f, 1f)
     }
 
-    Column(modifier) {
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .onSizeChanged {
-                    areaW = it.width.toFloat().coerceAtLeast(1f)
-                    areaH = it.height.toFloat().coerceAtLeast(1f)
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (next != null) {
-                val scale = 0.93f + 0.07f * progress
-                BookCard(
-                    book = next,
-                    reason = reasons[next.id],
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = 0.6f + 0.4f * progress
-                        },
-                )
-            }
-
-            if (top != null) {
-                BookCard(
-                    book = top,
-                    reason = reasons[top.id],
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
-                        .graphicsLayer {
-                            translationX = state.dx
-                            translationY = state.dy
-                            rotationZ = (state.dx / areaW) * 14f
-                        }
-                        .pointerInput(top.id) { detectTapGestures(onTap = { onOpen(top) }) }
-                        .pointerInput(top.id, allowVertical) {
-                            detectDragGestures(
-                                onDragEnd = {
-                                    val dir = state.decide(areaW * 0.26f, areaH * 0.16f, allowVertical)
-                                    if (dir != null) commit(dir) else scope.launch { state.reset() }
-                                },
-                                onDragCancel = { scope.launch { state.reset() } },
-                            ) { change, amount ->
-                                if (!busy) {
-                                    change.consume()
-                                    state.dx += amount.x
-                                    state.dy += if (allowVertical) amount.y else amount.y * 0.25f
-                                }
-                            }
-                        },
-                    stamp = when {
-                        progress < 0.08f -> null
-                        horizontal && state.dx > 0 -> SwipeDirection.RIGHT
-                        horizontal -> SwipeDirection.LEFT
-                        state.dy < 0 -> SwipeDirection.UP
-                        else -> SwipeDirection.DOWN
+    androidx.compose.runtime.CompositionLocalProvider(LocalDiscoverDeck provides allowVertical) {
+        Column(modifier) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .onSizeChanged {
+                        areaW = it.width.toFloat().coerceAtLeast(1f)
+                        areaH = it.height.toFloat().coerceAtLeast(1f)
                     },
-                    stampAlpha = progress,
-                )
-            }
-        }
+                contentAlignment = Alignment.Center,
+            ) {
+                if (next != null) {
+                    val scale = 0.93f + 0.07f * progress
+                    BookCard(
+                        book = next,
+                        reason = reasons[next.id],
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = 0.6f + 0.4f * progress
+                            },
+                    )
+                }
 
-        Spacer(Modifier.height(12.dp))
-        DeckButtons(
-            enabled = top != null,
-            allowVertical = allowVertical,
-            onAction = { commit(it) },
-        )
+                if (top != null) {
+                    BookCard(
+                        book = top,
+                        reason = reasons[top.id],
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .graphicsLayer {
+                                translationX = state.dx
+                                translationY = state.dy
+                                rotationZ = (state.dx / areaW) * 14f
+                            }
+                            .pointerInput(top.id) { detectTapGestures(onTap = { onOpen(top) }) }
+                            .pointerInput(top.id, allowVertical) {
+                                detectDragGestures(
+                                    onDragEnd = {
+                                        val dir = state.decide(areaW * 0.26f, areaH * 0.16f, allowVertical)
+                                        if (dir != null) commit(dir) else scope.launch { state.reset() }
+                                    },
+                                    onDragCancel = { scope.launch { state.reset() } },
+                                ) { change, amount ->
+                                    if (!busy) {
+                                        change.consume()
+                                        state.dx += amount.x
+                                        state.dy += if (allowVertical) amount.y else amount.y * 0.25f
+                                    }
+                                }
+                            },
+                        stamp = when {
+                            progress < 0.08f -> null
+                            horizontal && state.dx > 0 -> SwipeDirection.RIGHT
+                            horizontal -> SwipeDirection.LEFT
+                            state.dy < 0 -> SwipeDirection.UP
+                            else -> SwipeDirection.DOWN
+                        },
+                        stampAlpha = progress,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            DeckButtons(
+                enabled = top != null,
+                allowVertical = allowVertical,
+                onAction = { commit(it) },
+            )
+        }
     }
 }
 
@@ -323,9 +325,13 @@ fun MetaChip(text: String, highlight: Boolean = false) {
     )
 }
 
+/** Keşfet modunda sola kaydırma "ilgimi çekmedi", arşiv modunda "okumadım" anlamına gelir. */
+private val LocalDiscoverDeck = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable
 private fun SwipeDirection.label(): String = when (this) {
     SwipeDirection.RIGHT -> L.t("OKUDUM", "READ IT")
-    SwipeDirection.LEFT -> L.t("OKUMADIM", "NOT READ")
+    SwipeDirection.LEFT -> if (LocalDiscoverDeck.current) L.t("İLGİMİ ÇEKMEDİ", "NOT FOR ME") else L.t("OKUMADIM", "NOT READ")
     SwipeDirection.UP -> L.t("OKUMAK İSTİYORUM", "WANT TO READ")
     SwipeDirection.DOWN -> L.t("EMİN DEĞİLİM", "NOT SURE")
 }
@@ -377,7 +383,12 @@ private fun DeckButtons(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.Top,
     ) {
-        ActionButton(Icons.Filled.Close, L.t("Okumadım", "Not read"), c.notRead, enabled) { onAction(SwipeDirection.LEFT) }
+        ActionButton(
+            Icons.Filled.Close,
+            if (allowVertical) L.t("İlgimi\nçekmedi", "Not for\nme") else L.t("Okumadım", "Not read"),
+            c.notRead,
+            enabled,
+        ) { onAction(SwipeDirection.LEFT) }
         if (allowVertical) {
             ActionButton(Icons.Filled.QuestionMark, L.t("Emin değilim", "Not sure"), c.unsure, enabled) { onAction(SwipeDirection.DOWN) }
             ActionButton(Icons.Filled.Bookmark, L.t("Okumak\nistiyorum", "Want to\nread"), c.want, enabled) { onAction(SwipeDirection.UP) }

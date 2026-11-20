@@ -234,6 +234,7 @@ private fun AppRoot(vm: AppViewModel, startOnboarding: Boolean) {
                     bookId = id,
                     onBack = { nav.popBackStack() },
                     onStartSession = { nav.navigate("session/$it") },
+                    onOpenBook = { nav.navigate("book/$it") },
                 )
             }
             composable(

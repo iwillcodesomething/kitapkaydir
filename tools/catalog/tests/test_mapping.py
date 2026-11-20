@@ -137,3 +137,27 @@ class ThemesTest(unittest.TestCase):
         import themes as th
         labels = ["Dystopias", "Love stories", "Murder", "Magic", "Friendship", "War stories", "Humor", "Animals"]
         self.assertEqual(len(th.themes_for(labels)), 6)
+
+
+class Faz6MappingTest(unittest.TestCase):
+    def _row(self, **kw):
+        base = dict(qid="Q1", title_tr="X", authors=["Y"], year=1949, classes={"Q8261"})
+        base.update(kw)
+        return m.WorkRow(**base)
+
+    def test_siyasi_kurmaca_elenmez(self):
+        # 1984 ve Cesur Yeni Dünya: "political fiction" türü romanı katalog dışında bırakmamalı.
+        r = self._row(genre_labels={"dystopian novel", "political fiction", "science fiction"})
+        self.assertEqual(m.categorize(r), "bilimkurgu")
+
+    def test_manifesto_ve_kanun_elenir_kelime_siniri(self):
+        self.assertTrue(m.is_excluded(self._row(classes={"Q571"}, genre_labels={"political manifesto"})))
+        self.assertTrue(m.is_excluded(self._row(classes={"Q571"}, genre_labels={"law"})))
+        # "outlaw" kanun değildir.
+        self.assertFalse(m.is_excluded(self._row(genre_labels={"outlaw fiction"})))
+
+    def test_kurmaca_disi_ana_konudan_kategorilenir(self):
+        sapiens = self._row(classes={"Q571"}, year=2011, genre_labels={"non-fiction"}, subject_labels={"history of humankind"})
+        habits = self._row(classes={"Q571"}, year=2018, genre_labels={"non-fiction"}, subject_labels={"habit"})
+        self.assertEqual(m.categorize(sapiens), "tarih")
+        self.assertEqual(m.categorize(habits), "gelisim")
