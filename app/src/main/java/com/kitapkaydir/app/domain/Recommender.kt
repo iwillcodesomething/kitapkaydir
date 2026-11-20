@@ -128,8 +128,15 @@ object Recommender {
         earlyHabit: Boolean,
         seed: Long,
         limit: Int = 20,
+        /** İlk açılışta seçilen kategoriler: profil zayıfken yön verir, okudukça etkisi azalır. */
+        preferred: Set<String> = emptySet(),
+        ageRange: String? = null,
     ): List<Recommendation> {
         val p = profile(books, user)
+        val coldness = 1.0 - (p.taste.signalCount / 8.0).coerceIn(0.0, 1.0) * 0.6
+        // Yetişkin okura çocuk kitapları, kendisi seçmedikçe öne çıkmaz.
+        val teen = ageRange == "13–17"
+        val kidsWanted = Category.COCUK.id in preferred || teen
         val excluded = setOf(ReadingStatus.READ, ReadingStatus.READING, ReadingStatus.WANT, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
         val scored = books
             .filter { user[it.id]?.statusEnum !in excluded }
@@ -141,7 +148,9 @@ object Recommender {
                 val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
                 val co = p.coread[book.id] ?: 0.0
                 val f = fit(book, p.taste)
-                val score = cat * 0.8 + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + co * 2.0 + f.total +
+                val prefPrior = if (book.category in preferred) 1.2 * coldness else 0.0
+                val kidPenalty = if (book.category == Category.COCUK.id && !kidsWanted) -1.0 else 0.0
+                val score = prefPrior + kidPenalty + cat * 0.8 + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + co * 2.0 + f.total +
                     pop(book) * 0.12 + jitter(book.id, seed)
                 val coSource = p.coreadSource[book.id]
                 val reason = when {
@@ -151,6 +160,8 @@ object Recommender {
                     author >= 1.0 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
                     f.theme >= 0.25 && f.themes.isNotEmpty() -> themeReason(f.themes)
                     cat >= 1.0 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
+                    prefPrior > 0 && p.taste.signalCount < 3 ->
+                        L.t("Seçtiğin ${book.categoryEnum.label} türünden", "From the ${book.categoryEnum.label} genre you picked")
                     f.length >= 0.85 && p.taste.pageRange != null && book.pages != null ->
                         L.t("Rahat bitirdiğin uzunlukta: ${book.pages} sayfa", "A length you finish comfortably: ${book.pages} pages")
                     easy > 0 -> L.t("Akıcı ve giriş kolay bir kitap", "An easy, gripping read")
@@ -220,11 +231,26 @@ object Recommender {
     }
 
     /** Başlangıç için: giriş kolaylığı yüksek, henüz ilişki kurulmamış eserler. */
-    fun starters(books: List<Book>, user: Map<String, UserBook>, seed: Long, limit: Int = 10): List<Recommendation> =
-        books.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
-            .sortedByDescending { pop(it) * 0.4 + jitter(it.id, seed) * 3 }
+    fun starters(
+        books: List<Book>,
+        user: Map<String, UserBook>,
+        seed: Long,
+        limit: Int = 10,
+        preferred: Set<String> = emptySet(),
+        ageRange: String? = null,
+    ): List<Recommendation> {
+        val kidsWanted = Category.COCUK.id in preferred || ageRange == "13–17"
+        val p = if (user.isEmpty()) null else Taste.build(books, user)
+        return books.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
+            .filter { kidsWanted || it.category != Category.COCUK.id }
+            .sortedByDescending {
+                pop(it) * 0.4 + jitter(it.id, seed) * 3 +
+                    (if (it.category in preferred) 1.5 else 0.0) +
+                    (p?.let { t -> Taste.themeMatch(it, t).first * 1.5 } ?: 0.0)
+            }
             .take(limit)
             .map { Recommendation(it, 1.0, L.t("Kısa sürede içine çeken bir başlangıç", "A start that pulls you in quickly")) }
+    }
 
     /**
      * Keşfet destesi: hiç kaydırılmamış eserler, okur profiline göre puanlanmış (gerekçeleriyle).
@@ -236,12 +262,14 @@ object Recommender {
         category: Category?,
         earlyHabit: Boolean,
         seed: Long,
+        preferred: Set<String> = emptySet(),
+        ageRange: String? = null,
     ): List<Recommendation> {
         val signal = books.filter { user[it.id] != null }
         val candidates = books.filter { user[it.id] == null && (category == null || it.category == category.id) }
         // recommend() profili kendisine verilen listeden kurar: okunanlar + adaylar birlikte verilir, adaylar süzülür.
         val ids = candidates.map { it.id }.toHashSet()
-        return recommend(signal + candidates, user, earlyHabit, seed, limit = Int.MAX_VALUE)
+        return recommend(signal + candidates, user, earlyHabit, seed, limit = Int.MAX_VALUE, preferred = preferred, ageRange = ageRange)
             .filter { it.book.id in ids }
             .let { diversifyDeck(it) }
     }

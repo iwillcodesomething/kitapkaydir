@@ -32,7 +32,8 @@ TURKCE = {"Q256", "Q36730"}            # Türkçe, Osmanlı Türkçesi
 
 # Tür etiketlerinin (İngilizce) anahtar kelimelerine göre kategori eşlemesi. Sıra önemlidir.
 GENRE_KEYWORDS = [
-    ("bilimkurgu", ("science fiction", "dystopia", "cyberpunk", "space opera")),
+    # "dystopia" tek başına bilim kurgu sayılmaz (Dava, Sineklerin Tanrısı); distopya bir temadır.
+    ("bilimkurgu", ("science fiction", "cyberpunk", "space opera")),
     ("fantastik", ("fantasy",)),
     ("polisiye", ("detective", "crime", "mystery", "thriller", "spy fiction", "noir")),
     ("cocuk", ("children", "young adult", "fairy tale", "picture book")),
@@ -204,6 +205,35 @@ def categorize(row: WorkRow) -> str | None:
     if row.year is None or row.year < CLASSIC_BEFORE_YEAR:
         return "klasik"
     return "roman"
+
+
+def clean_title(title: str) -> str:
+    """Wikidata ayrım eklerini atar: 'Sürgün (Salvatore romanı)' → 'Sürgün', 'Tahtakurusu (oyun)' → 'Tahtakurusu'."""
+    return re.sub(r"\s*\([^)]*\)\s*$", "", title.strip()) or title.strip()
+
+
+def plausible_pages(pages: int | None, category: str, sitelinks: int) -> int | None:
+    """Open Library'deki sayfa ortancası kısaltılmış baskılardan bozulabilir (Savaş ve Barış 146 s.).
+    Güvenilmez değerler bilinmiyor sayılır; böylece eser yanlışlıkla 'kolay başlangıç' olmaz."""
+    if pages is None:
+        return None
+    if pages < 50 and category != "cocuk":
+        return None
+    # Çok bilinen klasiklerin Türkçe pazarında kısaltılmış (çocuk/gençlik) baskıları çoktur.
+    if category == "klasik" and sitelinks >= 100 and pages < 200:
+        return None
+    return pages
+
+
+TURKISH_ISBN = ("978605", "978975", "978625", "975", "605")
+
+
+def has_turkish_edition(title_tr: str, title_en: str | None, isbns: list[str]) -> bool:
+    """Türkçe adı İngilizce adıyla aynı olan eser (ör. 'The Adventure of Black Peter') yalnızca Türk ISBN'i
+    varsa alınır; aksi hâlde Türkçe yayımlanmamış olma olasılığı yüksektir."""
+    if not title_en or normalize(title_tr) != normalize(title_en):
+        return True
+    return any(i.startswith(TURKISH_ISBN) for i in isbns)
 
 
 def easy_entry(category: str, pages: int | None) -> bool:

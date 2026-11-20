@@ -269,11 +269,14 @@ def build(limit: int, use_ol: bool) -> None:
         if use_ol and i % 100 == 0:
             cache_path.write_text(json.dumps(cache))
             print(f"  {i}/{len(selected)}", flush=True)
-        pages = (ol or {}).get("pages")
+        pages = m.plausible_pages((ol or {}).get("pages"), category, w.sitelinks)
+        if not m.has_turkish_edition(w.title_tr, w.title_en, (ol or {}).get("isbns") or []):
+            rejected["Türkçe baskısı yok (İngilizce ad)"] += 1
+            continue
         easy_override = (cur.get("easy") or "").strip()
         book = {
             "id": w.qid,
-            "title": w.title_tr.strip(),
+            "title": m.clean_title(w.title_tr),
             "author": ", ".join(w.authors[:2]),
             "year": w.year,
             "category": category,

@@ -221,7 +221,12 @@ class AppViewModel(
             habit,
         ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
-            val recs = if (m == SwipeMode.DISCOVER) Recommender.discoverDeck(books, user, c, early, seed) else emptyList()
+            val st = repo.prefs.settings.value
+            val recs = if (m == SwipeMode.DISCOVER) {
+                Recommender.discoverDeck(books, user, c, early, seed, st.categories, st.ageRange)
+            } else {
+                emptyList()
+            }
             val deck = when (m) {
                 SwipeMode.DISCOVER -> recs.map { it.book }
                 SwipeMode.ARCHIVE -> Recommender.archiveDeck(
@@ -245,11 +250,16 @@ class AppViewModel(
     val recommendations: StateFlow<RecommendationsState> =
         combine(repo.books, userBooks, habit) { books, user, h ->
             val early = (h?.totalReadingDays ?: 0) < 30
-            val starters = Recommender.starters(books, user, seed)
+            val st = repo.prefs.settings.value
+            val starters = Recommender.starters(books, user, seed, preferred = st.categories, ageRange = st.ageRange)
             val starterIds = starters.map { it.book.id }.toSet()
             RecommendationsState(
                 starters = starters,
-                forYou = Recommender.recommend(books, user, early, seed).filter { it.book.id !in starterIds },
+                forYou = Recommender.recommend(
+                    books, user, early, seed,
+                    preferred = repo.prefs.settings.value.categories,
+                    ageRange = repo.prefs.settings.value.ageRange,
+                ).filter { it.book.id !in starterIds },
                 wantList = books.filter { user[it.id]?.statusEnum == ReadingStatus.WANT }
                     .sortedByDescending { user[it.id]?.updatedAt ?: 0 },
             )

@@ -161,3 +161,24 @@ class Faz6MappingTest(unittest.TestCase):
         habits = self._row(classes={"Q571"}, year=2018, genre_labels={"non-fiction"}, subject_labels={"habit"})
         self.assertEqual(m.categorize(sapiens), "tarih")
         self.assertEqual(m.categorize(habits), "gelisim")
+
+
+class Faz6DataQualityTest(unittest.TestCase):
+    def test_baslik_ayrim_eki(self):
+        self.assertEqual(m.clean_title("Sürgün (Salvatore romanı)"), "Sürgün")
+        self.assertEqual(m.clean_title("Kürk Mantolu Madonna"), "Kürk Mantolu Madonna")
+
+    def test_sayfa_akla_yatkinligi(self):
+        self.assertIsNone(m.plausible_pages(24, "klasik", 10))
+        self.assertIsNone(m.plausible_pages(146, "klasik", 150))  # Savaş ve Barış'ın kısaltılmış baskısı
+        self.assertEqual(m.plausible_pages(146, "roman", 150), 146)
+        self.assertEqual(m.plausible_pages(30, "cocuk", 50), 30)
+
+    def test_turkce_baskisi_olmayan_ingilizce_ad(self):
+        self.assertFalse(m.has_turkish_edition("The Secret Agent", "The Secret Agent", ["9780141441580"]))
+        self.assertTrue(m.has_turkish_edition("Dune", "Dune", ["9786053757818"]))
+        self.assertTrue(m.has_turkish_edition("Kürk Mantolu Madonna", "Madonna in a Fur Coat", []))
+
+    def test_distopya_tek_basina_bilimkurgu_degil(self):
+        row = m.WorkRow(qid="Q1", title_tr="Dava", authors=["Kafka"], year=1925, classes={"Q8261"}, genre_labels={"dystopian novel"})
+        self.assertNotEqual(m.categorize(row), "bilimkurgu")

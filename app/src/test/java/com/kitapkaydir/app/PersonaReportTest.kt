@@ -121,12 +121,13 @@ class PersonaReportTest {
             out.appendLine("- İnternet keşif planı: ${plan.take(6).joinToString { it.key }}")
             out.appendLine()
 
-            val deck = Recommender.discoverDeck(books, user, null, earlyHabit = user.isEmpty(), seed = 7).take(12)
+            val prefs = p.prefs.map { it.id }.toSet()
+            val deck = Recommender.discoverDeck(books, user, null, earlyHabit = user.isEmpty(), seed = 7, preferred = prefs, ageRange = p.age).take(12)
             out.appendLine("**Keşfet destesinin ilk 12 kartı**")
             out.appendLine()
             deck.forEachIndexed { i, r -> out.appendLine("${i + 1}. ${line(r.book)} — _${r.reason}_") }
             out.appendLine()
-            val recs = Recommender.recommend(books, user, earlyHabit = false, seed = 7, limit = 8)
+            val recs = Recommender.recommend(books, user, earlyHabit = false, seed = 7, limit = 8, preferred = prefs, ageRange = p.age)
             out.appendLine("**Önerilenler (ilk 8)**")
             out.appendLine()
             recs.forEachIndexed { i, r -> out.appendLine("${i + 1}. ${line(r.book)} — _${r.reason}_") }
@@ -137,6 +138,12 @@ class PersonaReportTest {
             archive.forEachIndexed { i, b -> out.appendLine("${i + 1}. ${line(b)}${if (SchoolClassics.contains(b)) " · okul klasiği" else ""}") }
             out.appendLine()
 
+            // Yeni kullanıcı: deste seçtiği kategorilere yönelmeli, yetişkine çocuk kitabı öne çıkmamalı.
+            if (user.isEmpty() && prefs.isNotEmpty()) {
+                val inPrefs = deck.count { it.book.category in prefs }
+                if (inPrefs < deck.size / 2) failures += "${p.name}: destenin yarısından azı seçilen kategorilerde ($inPrefs/${deck.size})"
+                if (deck.take(5).any { it.book.category == Category.COCUK.id }) failures += "${p.name}: ilk 5 kartta çocuk kitabı var"
+            }
             // Asgari beklentiler: bulunan kitaplar varsa öneriler ilk kategorilerle ilişkili olmalı.
             val liked = user.filter { it.value.statusEnumIsPositive() }.keys
             if (liked.isNotEmpty()) {
