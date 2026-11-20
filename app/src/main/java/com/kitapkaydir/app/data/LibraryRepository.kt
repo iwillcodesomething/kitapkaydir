@@ -64,11 +64,20 @@ class LibraryRepository(
         }
         if (prefs.catalogVersion >= catalog.version && db.bookDao().count() > 0) return
         db.withTransaction {
-            db.bookDao().upsertAll(catalog.books)
+            // Katalogda teması olmayan eserlerde cihazda yapılmış analiz korunur.
+            val analyzed = db.bookDao().analyzedThemes().associate { it.id to it.themes }
+            db.bookDao().upsertAll(
+                catalog.books.map { b -> if (b.themes == null && analyzed[b.id] != null) b.copy(themes = analyzed[b.id]) else b },
+            )
             db.bookDao().deleteUnusedSamples()
         }
         prefs.catalogVersion = catalog.version
     }
+
+    suspend fun needingAnalysis(limit: Int): List<Book> = db.bookDao().needingAnalysis(limit)
+
+    suspend fun setAnalysis(id: String, themes: List<String>, pages: Int?, coverId: Long?) =
+        db.bookDao().setAnalysis(id, themes.joinToString("|"), pages, coverId)
 
     suspend fun findByIsbn(isbn: String): Book? = db.bookDao().findByIsbn(isbn)
 

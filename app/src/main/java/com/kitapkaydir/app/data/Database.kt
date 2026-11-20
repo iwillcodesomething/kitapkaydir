@@ -43,6 +43,20 @@ interface BookDao {
     @Query("SELECT * FROM books")
     suspend fun all(): List<Book>
 
+    /** Okur profiline sinyal veren ama henüz teması çıkarılmamış eserler (en yeni işaretlenen önce). */
+    @Query(
+        "SELECT b.* FROM books b JOIN user_books u ON u.bookId = b.id " +
+            "WHERE b.themes IS NULL AND u.status IN ('READ','READING','WANT','DROPPED') " +
+            "ORDER BY u.updatedAt DESC LIMIT :limit",
+    )
+    suspend fun needingAnalysis(limit: Int): List<Book>
+
+    @Query("UPDATE books SET themes = :themes, pages = COALESCE(pages, :pages), coverId = COALESCE(coverId, :coverId) WHERE id = :id")
+    suspend fun setAnalysis(id: String, themes: String, pages: Int?, coverId: Long?)
+
+    @Query("SELECT id, themes FROM books WHERE themes IS NOT NULL")
+    suspend fun analyzedThemes(): List<IdThemes>
+
     @Query("DELETE FROM books WHERE source = 'user'")
     suspend fun deleteUserAdded()
 }
@@ -106,7 +120,7 @@ interface SessionDao {
 
 @Database(
     entities = [Book::class, UserBook::class, SwipeEvent::class, ReadingSession::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -125,9 +139,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 -> v3: okur profili için kitap temaları (Faz 5). */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE books ADD COLUMN themes TEXT")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "kitapkaydir.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }
+
+data class IdThemes(val id: String, val themes: String?)

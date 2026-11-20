@@ -175,6 +175,7 @@ fun DiscoverScreen(
                     onOpen = { onOpenBook(it.id) },
                     modifier = Modifier.fillMaxSize(),
                     reduceMotion = settings.reduceMotion,
+                    reasons = state.reasons,
                 )
             }
         }

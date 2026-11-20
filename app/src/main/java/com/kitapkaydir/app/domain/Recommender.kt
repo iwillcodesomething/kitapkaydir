@@ -24,8 +24,8 @@ object CoReadingModel {
 /**
  * Faz 1 öneri ve "okumuş olabileceklerin" motoru. Yönerge v2, Bölüm 7.
  *
- * Cihaz üzerinde, açıklanabilir kurallarla çalışır. Faz 2'de zengin kitap profili, Faz 4'te
- * anonim eş-okuma verisi bu motora eklenecek.
+ * Cihaz üzerinde, açıklanabilir kurallarla çalışır: kategori, yazar, seri, okur profili (tema, uzunluk,
+ * dönem — bkz. [Taste]), anonim eş-okuma ve popülerlik önseli.
  */
 object Recommender {
 
@@ -39,7 +39,32 @@ object Recommender {
         val coread: Map<String, Double>,
         /** Eş-okuma puanının en çok geldiği, okunmuş eserin adı (açıklama için). */
         val coreadSource: Map<String, String>,
+        /** Tema, uzunluk ve dönem eğilimleriyle okur profili. */
+        val taste: TasteProfile,
     )
+
+    /** Ekranda gösterilen okur profili. */
+    fun taste(books: List<Book>, user: Map<String, UserBook>): TasteProfile = Taste.build(books, user)
+
+    private data class Fit(val theme: Double, val themes: List<String>, val length: Double, val era: Double, val total: Double)
+
+    private fun fit(book: Book, t: TasteProfile): Fit {
+        val (tm, ids) = Taste.themeMatch(book, t)
+        val theme = tm * 2.4 * (0.4 + 0.6 * t.confidence)
+        val length = Taste.lengthFit(book, t)
+        val lengthAdj = if (t.pageCenter != null && book.pages != null) (length - 0.5) * 0.8 else 0.0
+        val eraAdj = Taste.eraFit(book, t) * 0.6
+        return Fit(tm, ids, length, eraAdj, theme + lengthAdj + eraAdj)
+    }
+
+    private fun themeReason(ids: List<String>): String {
+        val labels = ids.map { Themes.label(it).lowercase(L.locale) }
+        return if (labels.size >= 2) {
+            L.t("Sevdiğin ${labels[0]} ve ${labels[1]} temalarında", "In the ${labels[0]} and ${labels[1]} themes you love")
+        } else {
+            L.t("Sevdiğin ${labels[0]} temasında", "In the ${labels[0]} theme you love")
+        }
+    }
 
     private fun profile(books: List<Book>, user: Map<String, UserBook>): Profile {
         val cat = HashMap<String, Double>()
@@ -91,7 +116,7 @@ object Recommender {
                 }
             }
         }
-        return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc)
+        return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, Taste.build(books, user))
     }
 
     /** Popülerlik önseli (Vikipedi dil sayısı) logaritmik ölçekte; çok bilinen eserler baskın olmasın. */
@@ -120,14 +145,19 @@ object Recommender {
                     (p.readSeries[book.series] ?: -1) == book.seriesIndex - 1
                 val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
                 val co = p.coread[book.id] ?: 0.0
-                val score = cat + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + co * 2.0 +
+                val f = fit(book, p.taste)
+                val score = cat * 0.8 + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + co * 2.0 + f.total +
                     pop(book) * 0.12 + jitter(book.id, seed)
                 val coSource = p.coreadSource[book.id]
                 val reason = when {
                     nextInSeries -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
                     co >= 0.4 && coSource != null -> L.t("$coSource okuyanlar bunu da okudu", "Readers of $coSource also read this")
+                    f.theme >= 0.45 && f.themes.isNotEmpty() -> themeReason(f.themes)
                     author >= 1.0 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
+                    f.theme >= 0.25 && f.themes.isNotEmpty() -> themeReason(f.themes)
                     cat >= 1.0 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
+                    f.length >= 0.85 && p.taste.pageRange != null && book.pages != null ->
+                        L.t("Rahat bitirdiğin uzunlukta: ${book.pages} sayfa", "A length you finish comfortably: ${book.pages} pages")
                     easy > 0 -> L.t("Akıcı ve giriş kolay bir kitap", "An easy, gripping read")
                     else -> L.t("Keşfetmeye değer", "Worth discovering")
                 }
@@ -158,23 +188,40 @@ object Recommender {
             .take(limit)
             .map { Recommendation(it, 1.0, L.t("Kısa sürede içine çeken bir başlangıç", "A start that pulls you in quickly")) }
 
-    /** Keşfet destesi: hiç kaydırılmamış eserler, öneri puanına göre. */
+    /**
+     * Keşfet destesi: hiç kaydırılmamış eserler, okur profiline göre puanlanmış (gerekçeleriyle).
+     * Profil, adayların değil tüm kitapların (okunanların) üzerinden kurulur.
+     */
     fun discoverDeck(
         books: List<Book>,
         user: Map<String, UserBook>,
         category: Category?,
         earlyHabit: Boolean,
         seed: Long,
-    ): List<Book> {
+    ): List<Recommendation> {
+        val signal = books.filter { user[it.id] != null }
         val candidates = books.filter { user[it.id] == null && (category == null || it.category == category.id) }
-        val order = recommend(candidates, user, earlyHabit, seed, limit = Int.MAX_VALUE)
-            .associate { it.book.id to it.score }
-        val p = profile(books, user)
-        return candidates.sortedByDescending { book ->
-            val base = order[book.id] ?: 0.0
-            val catBoost = p.category[book.category] ?: 0.0
-            base + catBoost * 0.2
+        // recommend() profili kendisine verilen listeden kurar: okunanlar + adaylar birlikte verilir, adaylar süzülür.
+        val ids = candidates.map { it.id }.toHashSet()
+        return recommend(signal + candidates, user, earlyHabit, seed, limit = Int.MAX_VALUE)
+            .filter { it.book.id in ids }
+            .let { diversifyDeck(it) }
+    }
+
+    /** Destede aynı yazarın kitapları art arda gelmesin (sıra korunarak hafifçe karıştırılır). */
+    private fun diversifyDeck(list: List<Recommendation>): List<Recommendation> {
+        val out = ArrayList<Recommendation>(list.size)
+        val pending = ArrayDeque(list)
+        val deferred = ArrayList<Recommendation>()
+        while (pending.isNotEmpty()) {
+            val r = pending.removeFirst()
+            val recent = out.takeLast(3).map { it.book.author }
+            if (r.book.author in recent && pending.isNotEmpty()) deferred += r else out += r
+            if (deferred.isNotEmpty() && out.takeLast(3).none { it.book.author == deferred.first().book.author }) {
+                out += deferred.removeAt(0)
+            }
         }
+        return out + deferred
     }
 
     /**
@@ -205,6 +252,8 @@ object Recommender {
                 if (b.author in p.readAuthors) score += 1.0
                 if (b.easyEntry) score += 0.3
                 score += (p.category[b.category] ?: 0.0) * 0.3
+                // Okuduklarına tematik olarak yakın eserleri okumuş olma olasılığı da daha yüksektir.
+                score += Taste.themeMatch(b, p.taste).first * 0.8
                 // Okuduklarını okuyanların da okuduğu eserler büyük olasılıkla okunmuştur.
                 score += (p.coread[b.id] ?: 0.0) * 3.0
                 // Okumuş olma olasılığının önseli: çok okunan eserler daha olası.

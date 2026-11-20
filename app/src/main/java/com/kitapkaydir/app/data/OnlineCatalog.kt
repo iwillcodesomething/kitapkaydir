@@ -83,17 +83,54 @@ object OnlineCatalog {
             .mapNotNull { toBook(it, fallbackCategory, requireCover = false) }
     }
 
-    /** Keşfet için kategoriye göre yeni eserler (Türkçe baskısı olanlar, baskı sayısına göre). */
-    suspend fun discover(category: Category, page: Int): List<Book> {
-        val years = when (category) {
-            Category.KLASIK -> " first_publish_year:[* TO 1949]"
-            Category.TURK -> ""
-            else -> " first_publish_year:[1950 TO 2100]"
-        }
-        val q = "(${subjectQuery(category)}) language:tur$years"
-        return fetch(q, sort = "editions", page = page, limit = 40)
-            .mapNotNull { toBook(it, category, requireCover = true) }
+    /** Kategori için yıl süzgeci: klasikler 1950 öncesi, diğerleri sonrası (Türk edebiyatı serbest). */
+    fun yearFilter(category: Category): String = when (category) {
+        Category.KLASIK -> " first_publish_year:[* TO 1949]"
+        Category.TURK -> ""
+        else -> " first_publish_year:[1950 TO 2100]"
     }
+
+    /** Keşfet için kategoriye göre yeni eserler (Türkçe baskısı olanlar, baskı sayısına göre). */
+    suspend fun discover(category: Category, page: Int): List<Book> =
+        discoverQuery("(${subjectQuery(category)})${yearFilter(category)}", category, page)
+
+    /**
+     * Okur profilinden üretilen sorguyla keşif (tema, yazar ya da kategori). Yalnızca Türkçe baskısı olan,
+     * kapaklı eserler alınır; kategori eserin kendi etiketlerinden belirlenir.
+     */
+    suspend fun discoverQuery(query: String, fallback: Category, page: Int): List<Book> =
+        fetch("$query language:tur", sort = "editions", page = page, limit = 40)
+            .mapNotNull { toBook(it, fallback, requireCover = true) }
+
+    /** Okur profili analizi: eserin Open Library konu etiketlerinden çıkarılan temalar ve eksik bilgiler. */
+    data class Analysis(val themes: List<String>, val pages: Int?, val coverId: Long?)
+
+    /**
+     * Katalogdaki ya da kullanıcının eklediği bir eseri Open Library'de bulur ve temalarını çıkarır.
+     * Eser bulunamazsa boş tema listesi döner (bir daha sorulmaz); bağlantı hatasında istisna fırlatır.
+     */
+    suspend fun analyze(book: Book): Analysis = withContext(Dispatchers.IO) {
+        val author = book.author.substringBefore(",").trim()
+        val surname = normalize(author.substringAfterLast(' '))
+        val params = "title=" + URLEncoder.encode(book.title, "UTF-8") +
+            "&author=" + URLEncoder.encode(author, "UTF-8") +
+            "&fields=" + URLEncoder.encode("key,title,author_name,subject,number_of_pages_median,cover_i,edition_count", "UTF-8") +
+            "&limit=5"
+        val docs = get("$BASE?$params")?.let { parseDocs(it) } ?: throw java.io.IOException("Open Library yanıt vermedi")
+        val doc = docs
+            .filter { d -> d.optJSONArray("author_name").strings().any { surname.isNotEmpty() && surname in normalize(it) } }
+            .maxByOrNull { it.optJSONArray("subject")?.length() ?: 0 }
+            ?: return@withContext Analysis(emptyList(), null, null)
+        Analysis(
+            themes = com.kitapkaydir.app.domain.Themes.forSubjects(doc.optJSONArray("subject").strings()),
+            pages = if (doc.has("number_of_pages_median")) doc.optInt("number_of_pages_median") else null,
+            coverId = if (doc.has("cover_i")) doc.optLong("cover_i") else null,
+        )
+    }
+
+    private fun normalize(s: String): String =
+        java.text.Normalizer.normalize(s.lowercase().replace('ı', 'i'), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
 
     private suspend fun fetch(q: String, sort: String?, page: Int, limit: Int): List<JSONObject> =
         withContext(Dispatchers.IO) {
@@ -104,19 +141,22 @@ object OnlineCatalog {
                 append("&lang=tr")
                 if (sort != null) append("&sort=").append(sort)
             }
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 20_000
-                setRequestProperty("User-Agent", "KitapKaydir/1.0 (Android; https://github.com/iwillcodesomething/kitapkaydir)")
-                setRequestProperty("Accept", "application/json")
-            }
-            try {
-                if (conn.responseCode != 200) return@withContext emptyList()
-                parseDocs(conn.inputStream.bufferedReader().use { it.readText() })
-            } finally {
-                conn.disconnect()
-            }
+            get(url)?.let { parseDocs(it) } ?: emptyList()
         }
+
+    private fun get(url: String): String? {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            setRequestProperty("User-Agent", "KitapKaydir/1.0 (Android; https://github.com/iwillcodesomething/kitapkaydir)")
+            setRequestProperty("Accept", "application/json")
+        }
+        return try {
+            if (conn.responseCode != 200) null else conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     fun parseDocs(body: String): List<JSONObject> {
         val docs = JSONObject(body).optJSONArray("docs") ?: return emptyList()
@@ -146,7 +186,8 @@ object OnlineCatalog {
             .distinct()
             .take(5)
         val year = if (doc.has("first_publish_year")) doc.optInt("first_publish_year") else null
-        val finalCategory = classify(doc.optJSONArray("subject").strings(), year, category)
+        val subjects = doc.optJSONArray("subject").strings()
+        val finalCategory = classify(subjects, year, category)
         val editions = doc.optInt("edition_count", 0)
         val pages = if (doc.has("number_of_pages_median")) doc.optInt("number_of_pages_median") else null
 
@@ -167,6 +208,7 @@ object OnlineCatalog {
             popularity = (ln(1.0 + editions) * 8).toInt(),
             isbns = isbns.takeIf { it.isNotEmpty() }?.joinToString(","),
             source = SOURCE_ONLINE,
+            themes = com.kitapkaydir.app.domain.Themes.forSubjects(subjects).joinToString("|"),
         )
     }
 

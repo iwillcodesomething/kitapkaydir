@@ -40,6 +40,8 @@ data class DiscoverState(
     val mode: SwipeMode = SwipeMode.DISCOVER,
     val category: Category? = null,
     val deck: List<Book> = emptyList(),
+    /** Keşfet kartında gösterilen "neden bu kitap" gerekçesi. */
+    val reasons: Map<String, String> = emptyMap(),
     val seenToday: Int = 0,
     val breakAt: Int = Prefs.DAILY_CARD_BREAK,
     val loaded: Boolean = false,
@@ -54,6 +56,9 @@ data class OnlineState(
     val error: Boolean = false,
     val exhausted: Set<String> = emptySet(),
 )
+
+/** Kütüphanedeki kitapların tema analizi (Open Library konu etiketlerinden). */
+data class AnalysisState(val running: Boolean = false, val analyzedNow: Int = 0)
 
 data class OnlineSearchState(
     val query: String = "",
@@ -131,6 +136,52 @@ class AppViewModel(
     val habit: StateFlow<HabitSnapshot?> =
         repo.habit.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    // ---- Okur profili (Faz 5) ----
+
+    /** Okuduklarından çıkarılan okur profili: temalar, yazarlar, uzunluk ve dönem eğilimi. */
+    val taste: StateFlow<com.kitapkaydir.app.domain.TasteProfile> =
+        combine(repo.books, userBooks) { books, user -> Recommender.taste(books, user) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, com.kitapkaydir.app.domain.TasteProfile.EMPTY)
+
+    private val _analysis = MutableStateFlow(AnalysisState())
+    val analysis: StateFlow<AnalysisState> = _analysis.asStateFlow()
+    private var analysisJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Okunan/istenen/bırakılan kitapların temalarını Open Library'den çıkarır (saniyede en fazla bir istek).
+     * Katalogda teması olmayan kitaplar için çalışır; sonuç kalıcıdır, aynı kitap bir daha sorulmaz.
+     */
+    fun analyzeLibrary() {
+        if (!repo.prefs.settings.value.onlineDiscovery || analysisJob?.isActive == true) return
+        analysisJob = viewModelScope.launch {
+            _analysis.value = AnalysisState(running = true)
+            var done = 0
+            var failures = 0
+            outer@ while (done < 120) {
+                val batch = repo.needingAnalysis(10)
+                if (batch.isEmpty()) break
+                for (b in batch) {
+                    val r = runCatching { com.kitapkaydir.app.data.OnlineCatalog.analyze(b) }
+                    r.onSuccess {
+                        repo.setAnalysis(b.id, it.themes, it.pages, it.coverId)
+                        done++
+                        _analysis.value = AnalysisState(running = true, analyzedNow = done)
+                    }
+                    if (r.isFailure && ++failures >= 3) break@outer
+                    kotlinx.coroutines.delay(1_100)
+                }
+            }
+            _analysis.value = AnalysisState(running = false, analyzedNow = done)
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(2_000)
+            analyzeLibrary()
+        }
+    }
+
     val today: StateFlow<TodayState> =
         combine(library, sessions, habit, repo.prefs.goalChosen) { lib, ses, h, chosen ->
             val reading = lib.filter { it.status == ReadingStatus.READING }
@@ -170,8 +221,9 @@ class AppViewModel(
             habit,
         ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
+            val recs = if (m == SwipeMode.DISCOVER) Recommender.discoverDeck(books, user, c, early, seed) else emptyList()
             val deck = when (m) {
-                SwipeMode.DISCOVER -> Recommender.discoverDeck(books, user, c, early, seed)
+                SwipeMode.DISCOVER -> recs.map { it.book }
                 SwipeMode.ARCHIVE -> Recommender.archiveDeck(
                     if (c == null) books else books.filter { it.category == c.id },
                     user,
@@ -182,6 +234,7 @@ class AppViewModel(
                 mode = m,
                 category = c,
                 deck = deck,
+                reasons = recs.associate { it.book.id to it.reason },
                 seenToday = seen,
                 breakAt = cardBreak + extra,
                 loaded = books.isNotEmpty(),
@@ -286,41 +339,56 @@ class AppViewModel(
     val online: StateFlow<OnlineState> = _online.asStateFlow()
     private val onlinePages = HashMap<String, Int>()
 
-    /**
-     * Keşfet destesi azaldığında Open Library'den yeni eserler getirir.
-     * Kategori seçili değilse kullanıcının sevdiği kategorilerden sırayla biri seçilir.
-     */
+    /** Okur profilinden çıkarılan internet sorgu planı (sevilen temalar, yazarlar, kategoriler). */
+    private fun discoveryPlan(c: Category?): List<com.kitapkaydir.app.domain.DiscoveryPlan.Item> {
+        val preferred = repo.prefs.settings.value.categories.mapNotNull { id -> Category.entries.firstOrNull { it.id == id } }
+        val lib = library.value
+        val authorCategory = lib.filter { it.status == ReadingStatus.READ || it.status == ReadingStatus.READING }
+            .groupBy { it.book.author }
+            .mapValues { (_, list) ->
+                list.groupingBy { it.book.category }.eachCount().maxByOrNull { it.value }?.key
+                    ?.let { id -> Category.entries.firstOrNull { it.id == id } } ?: Category.ROMAN
+            }
+        return com.kitapkaydir.app.domain.DiscoveryPlan.build(
+            taste = taste.value,
+            preferred = preferred,
+            category = c,
+            authorCategory = authorCategory,
+            subjectQuery = com.kitapkaydir.app.data.OnlineCatalog::subjectQuery,
+            yearFilter = com.kitapkaydir.app.data.OnlineCatalog::yearFilter,
+        )
+    }
+
     /** Seçili raf için internette getirilecek kitap kalıp kalmadığı. */
     fun hasMoreOnline(c: Category?): Boolean {
         if (!repo.prefs.settings.value.onlineDiscovery) return false
         val ex = _online.value.exhausted
-        if (c != null) return c.id !in ex
-        val preferred = repo.prefs.settings.value.categories
-        return preferred.ifEmpty { Category.entries.map { it.id } }.any { it !in ex }
+        return discoveryPlan(c).any { it.key !in ex }
     }
 
+    /**
+     * Keşfet destesi azaldığında Open Library'den yeni eserler getirir. Ne aranacağını okur profili belirler
+     * (bkz. DiscoveryPlan); gelen eserler destede yine profile göre sıralanır.
+     */
     fun fetchMore() {
         if (!repo.prefs.settings.value.onlineDiscovery || _online.value.loading) return
-        val chosen = category.value ?: run {
-            val preferred = repo.prefs.settings.value.categories.mapNotNull { id -> Category.entries.firstOrNull { it.id == id } }
-            val pool = preferred.ifEmpty { Category.entries.toList() }.filter { it.id !in _online.value.exhausted }
-            pool.minByOrNull { onlinePages[it.id] ?: 1 }
-        } ?: return
-        if (chosen.id in _online.value.exhausted) return
-        val page = onlinePages[chosen.id] ?: 1
+        val ex = _online.value.exhausted
+        // En az sayfası çekilmiş sorgu; eşitlikte plandaki sıra (tema, yazar, tema, kategori…).
+        val item = discoveryPlan(category.value).filter { it.key !in ex }.minByOrNull { onlinePages[it.key] ?: 1 } ?: return
+        val page = onlinePages[item.key] ?: 1
         _online.value = _online.value.copy(loading = true, error = false)
         viewModelScope.launch {
-            val result = runCatching { com.kitapkaydir.app.data.OnlineCatalog.discover(chosen, page) }
+            val result = runCatching { com.kitapkaydir.app.data.OnlineCatalog.discoverQuery(item.query, item.fallback, page) }
             val books = result.getOrNull()
             val added = if (books != null) repo.addOnlineBooks(books) else 0
-            onlinePages[chosen.id] = page + 1
+            onlinePages[item.key] = page + 1
             _online.value = _online.value.copy(
                 loading = false,
                 lastAdded = added,
                 error = result.isFailure,
-                // Bir sayfada hiç sonuç yoksa bu kategori tükendi sayılır; 5 sayfa üst üste yenisi yoksa da.
-                exhausted = if (books != null && (books.isEmpty() || (added == 0 && page >= 5))) {
-                    _online.value.exhausted + chosen.id
+                // Bir sayfada hiç sonuç yoksa bu sorgu tükendi sayılır; 4 sayfa üst üste yenisi yoksa da.
+                exhausted = if (books != null && (books.isEmpty() || (added == 0 && page >= 4))) {
+                    _online.value.exhausted + item.key
                 } else {
                     _online.value.exhausted
                 },
@@ -419,7 +487,10 @@ class AppViewModel(
     }
 
     fun swipe(book: Book, status: ReadingStatus) {
-        viewModelScope.launch { repo.recordSwipe(book.id, status, mode.value) }
+        viewModelScope.launch {
+            repo.recordSwipe(book.id, status, mode.value)
+            analyzeLibrary()
+        }
         _undoAvailable.value = true
     }
 
@@ -441,7 +512,10 @@ class AppViewModel(
     fun setWeeklyGoal(days: Int) = repo.prefs.setWeeklyGoal(days)
 
     fun setStatus(bookId: String, status: ReadingStatus) {
-        viewModelScope.launch { repo.setStatus(bookId, status) }
+        viewModelScope.launch {
+            repo.setStatus(bookId, status)
+            analyzeLibrary()
+        }
     }
 
     fun clearStatus(bookId: String) {
