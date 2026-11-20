@@ -80,7 +80,11 @@ class PersonaReportTest {
     fun `persona raporu`() {
         L.override = "tr"
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val catalog = CatalogInstaller.readAsset(context)!!
+        // Robolectric birim testinde sıkıştırılmış asset her zaman görünmeyebilir; dosyadan okunur.
+        val catalog = CatalogInstaller.readAsset(context) ?: CatalogInstaller.parse(
+            java.util.zip.GZIPInputStream(File("src/main/assets/catalog.json.gz").inputStream())
+                .bufferedReader(Charsets.UTF_8).use { it.readText() },
+        )
         val books = catalog.books
         val byTitle = books.groupBy { norm(it.title) }
         val out = StringBuilder()
