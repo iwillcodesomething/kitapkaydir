@@ -111,6 +111,8 @@ fun SwipeDeck(
     onOpen: (Book) -> Unit,
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = false,
+    /** Kitap kimliği → "neden bu kitap" gerekçesi (Keşfet modunda). */
+    reasons: Map<String, String> = emptyMap(),
 ) {
     val top = books.getOrNull(0)
     val next = books.getOrNull(1)
@@ -159,6 +161,7 @@ fun SwipeDeck(
                 val scale = 0.93f + 0.07f * progress
                 BookCard(
                     book = next,
+                    reason = reasons[next.id],
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 20.dp, vertical = 8.dp)
@@ -173,6 +176,7 @@ fun SwipeDeck(
             if (top != null) {
                 BookCard(
                     book = top,
+                    reason = reasons[top.id],
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 20.dp, vertical = 8.dp)
@@ -221,6 +225,7 @@ fun SwipeDeck(
 @Composable
 private fun BookCard(
     book: Book,
+    reason: String? = null,
     modifier: Modifier = Modifier,
     stamp: SwipeDirection? = null,
     stampAlpha: Float = 0f,
@@ -273,6 +278,18 @@ private fun BookCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // Genel ("Keşfetmeye değer") gerekçe gösterilmez; yalnızca profile dayanan gerekçeler.
+                reason?.takeIf { it != L.t("Keşfetmeye değer", "Worth discovering") }?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "✦ $it",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

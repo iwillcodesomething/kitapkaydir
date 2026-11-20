@@ -50,6 +50,7 @@ object CatalogInstaller {
                 popularity = o.optInt("popularity", 0),
                 isbns = isbnList.takeIf { it.isNotEmpty() }?.joinToString(","),
                 source = SOURCE_CATALOG,
+                themes = o.optJSONArray("themes")?.let { a -> (0 until a.length()).joinToString("|") { a.getString(it) } },
             )
         }
         return Catalog(root.getLong("version"), books)

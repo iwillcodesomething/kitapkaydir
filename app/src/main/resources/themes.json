@@ -1,0 +1,743 @@
+{
+ "version": 1,
+ "themes": [
+  {
+   "id": "distopya",
+   "tr": "Distopya",
+   "en": "Dystopia",
+   "keywords": [
+    "dystopia",
+    "dystopias",
+    "dystopian",
+    "totalitarianism",
+    "totalitarian",
+    "distopya"
+   ],
+   "ol": "subject:\"dystopias\" OR subject:\"dystopian fiction\"",
+   "exclude": []
+  },
+  {
+   "id": "uzay",
+   "tr": "Uzay",
+   "en": "Space",
+   "keywords": [
+    "outer space",
+    "space opera",
+    "space flight",
+    "interplanetary voyages",
+    "life on other planets",
+    "extraterrestrial",
+    "extraterrestrial beings",
+    "space colonies",
+    "mars (planet)",
+    "uzay"
+   ],
+   "ol": "subject:\"space opera\" OR subject:\"interplanetary voyages\"",
+   "exclude": []
+  },
+  {
+   "id": "yapay-zeka",
+   "tr": "Yapay zekâ ve robotlar",
+   "en": "AI and robots",
+   "keywords": [
+    "artificial intelligence",
+    "robots",
+    "androids",
+    "cyberpunk",
+    "computers",
+    "yapay zeka",
+    "robot"
+   ],
+   "ol": "subject:\"artificial intelligence\" OR subject:\"robots\"",
+   "exclude": []
+  },
+  {
+   "id": "zaman",
+   "tr": "Zaman yolculuğu",
+   "en": "Time travel",
+   "keywords": [
+    "time travel",
+    "time-travel",
+    "zaman yolculuğu"
+   ],
+   "ol": "subject:\"time travel\"",
+   "exclude": []
+  },
+  {
+   "id": "buyu",
+   "tr": "Büyü",
+   "en": "Magic",
+   "keywords": [
+    "magic",
+    "wizards",
+    "witches",
+    "sorcerers",
+    "witchcraft",
+    "büyü"
+   ],
+   "ol": "subject:\"magic\" OR subject:\"wizards\"",
+   "exclude": [
+    "realism"
+   ]
+  },
+  {
+   "id": "buyulu-gercekcilik",
+   "tr": "Büyülü gerçekçilik",
+   "en": "Magical realism",
+   "keywords": [
+    "magic realism",
+    "magical realism",
+    "magic realism (literature)",
+    "büyülü gerçekçilik"
+   ],
+   "ol": "subject:\"magic realism (literature)\" OR subject:\"magical realism\"",
+   "exclude": []
+  },
+  {
+   "id": "mitoloji",
+   "tr": "Mitoloji ve efsane",
+   "en": "Myth and legend",
+   "keywords": [
+    "mythology",
+    "legends",
+    "dragons",
+    "mythical animals",
+    "gods",
+    "folklore",
+    "epic poetry",
+    "mitoloji",
+    "efsane"
+   ],
+   "ol": "subject:\"mythology\" OR subject:\"legends\"",
+   "exclude": []
+  },
+  {
+   "id": "epik",
+   "tr": "Epik serüven",
+   "en": "Epic quest",
+   "keywords": [
+    "epic fantasy",
+    "high fantasy",
+    "quests (expeditions)",
+    "quests",
+    "heroes",
+    "epic"
+   ],
+   "ol": "subject:\"epic fantasy\" OR subject:\"quests (expeditions)\"",
+   "exclude": []
+  },
+  {
+   "id": "cinayet",
+   "tr": "Cinayet",
+   "en": "Murder",
+   "keywords": [
+    "murder",
+    "homicide",
+    "serial murders",
+    "serial killers",
+    "cinayet"
+   ],
+   "ol": "subject:\"murder\"",
+   "exclude": []
+  },
+  {
+   "id": "dedektif",
+   "tr": "Dedektiflik",
+   "en": "Detectives",
+   "keywords": [
+    "detective and mystery stories",
+    "private investigators",
+    "detectives",
+    "police",
+    "police procedural",
+    "detective",
+    "dedektif"
+   ],
+   "ol": "subject:\"private investigators\" OR subject:\"detective and mystery stories\"",
+   "exclude": []
+  },
+  {
+   "id": "gerilim",
+   "tr": "Gerilim ve casusluk",
+   "en": "Thriller and espionage",
+   "keywords": [
+    "thriller",
+    "thrillers",
+    "suspense",
+    "suspense fiction",
+    "espionage",
+    "spies",
+    "spy stories",
+    "conspiracies",
+    "gerilim",
+    "casus"
+   ],
+   "ol": "subject:\"suspense\" OR subject:\"spy stories\"",
+   "exclude": []
+  },
+  {
+   "id": "korku",
+   "tr": "Korku",
+   "en": "Horror",
+   "keywords": [
+    "horror",
+    "horror tales",
+    "ghost stories",
+    "ghosts",
+    "vampires",
+    "supernatural",
+    "haunted houses",
+    "gothic fiction",
+    "korku"
+   ],
+   "ol": "subject:\"horror tales\" OR subject:\"ghost stories\"",
+   "exclude": []
+  },
+  {
+   "id": "ask",
+   "tr": "Aşk",
+   "en": "Love",
+   "keywords": [
+    "love",
+    "love stories",
+    "romance",
+    "romance fiction",
+    "man-woman relationships",
+    "aşk"
+   ],
+   "ol": "subject:\"love stories\"",
+   "exclude": []
+  },
+  {
+   "id": "aile",
+   "tr": "Aile",
+   "en": "Family",
+   "keywords": [
+    "family",
+    "families",
+    "family life",
+    "fathers and sons",
+    "mothers and daughters",
+    "brothers and sisters",
+    "domestic fiction",
+    "marriage",
+    "aile"
+   ],
+   "ol": "subject:\"family life\" OR subject:\"domestic fiction\"",
+   "exclude": []
+  },
+  {
+   "id": "buyume",
+   "tr": "Büyüme ve gençlik",
+   "en": "Coming of age",
+   "keywords": [
+    "coming of age",
+    "bildungsroman",
+    "teenagers",
+    "adolescence",
+    "young adult fiction",
+    "teenage",
+    "high school students",
+    "gençlik"
+   ],
+   "ol": "subject:\"coming of age\" OR subject:\"bildungsroman\"",
+   "exclude": []
+  },
+  {
+   "id": "dostluk",
+   "tr": "Dostluk",
+   "en": "Friendship",
+   "keywords": [
+    "friendship",
+    "friends",
+    "dostluk"
+   ],
+   "ol": "subject:\"friendship\"",
+   "exclude": []
+  },
+  {
+   "id": "savas",
+   "tr": "Savaş",
+   "en": "War",
+   "keywords": [
+    "war",
+    "war stories",
+    "war novel",
+    "world war, 1914-1918",
+    "world war, 1939-1945",
+    "soldiers",
+    "military",
+    "battles",
+    "savaş"
+   ],
+   "ol": "subject:\"war stories\" OR subject:\"world war, 1939-1945\"",
+   "exclude": []
+  },
+  {
+   "id": "tarihi-roman",
+   "tr": "Tarihî roman",
+   "en": "Historical fiction",
+   "keywords": [
+    "historical fiction",
+    "historical novel",
+    "history and criticism",
+    "tarihi roman"
+   ],
+   "ol": "subject:\"historical fiction\"",
+   "exclude": []
+  },
+  {
+   "id": "osmanli",
+   "tr": "Osmanlı ve İstanbul",
+   "en": "Ottoman and Istanbul",
+   "keywords": [
+    "ottoman empire",
+    "istanbul (turkey)",
+    "istanbul",
+    "turkey -- history",
+    "osmanlı",
+    "istanbul"
+   ],
+   "ol": "subject:\"ottoman empire\" OR subject:\"istanbul (turkey)\"",
+   "exclude": []
+  },
+  {
+   "id": "varolus",
+   "tr": "Varoluş ve yalnızlık",
+   "en": "Existence and solitude",
+   "keywords": [
+    "existentialism",
+    "existential",
+    "alienation (social psychology)",
+    "alienation",
+    "loneliness",
+    "absurd",
+    "absurdist fiction",
+    "identity",
+    "varoluş",
+    "yalnızlık"
+   ],
+   "ol": "subject:\"existentialism\" OR subject:\"loneliness\"",
+   "exclude": []
+  },
+  {
+   "id": "psikolojik",
+   "tr": "Psikolojik roman",
+   "en": "Psychological fiction",
+   "keywords": [
+    "psychological fiction",
+    "psychological novel",
+    "psychological thriller",
+    "obsession",
+    "madness",
+    "mental illness"
+   ],
+   "ol": "subject:\"psychological fiction\"",
+   "exclude": []
+  },
+  {
+   "id": "toplum",
+   "tr": "Toplum ve adalet",
+   "en": "Society and justice",
+   "keywords": [
+    "social conditions",
+    "social classes",
+    "poverty",
+    "social criticism",
+    "social justice",
+    "injustice",
+    "racism",
+    "class conflict",
+    "social problems"
+   ],
+   "ol": "subject:\"social conditions\" OR subject:\"social classes\"",
+   "exclude": []
+  },
+  {
+   "id": "siyaset",
+   "tr": "Siyaset ve devrim",
+   "en": "Politics and revolution",
+   "keywords": [
+    "politics",
+    "political fiction",
+    "political",
+    "revolutions",
+    "revolution",
+    "dictatorship",
+    "dictators",
+    "government",
+    "siyaset",
+    "devrim"
+   ],
+   "ol": "subject:\"political fiction\" OR subject:\"revolutions\"",
+   "exclude": []
+  },
+  {
+   "id": "mizah",
+   "tr": "Mizah ve hiciv",
+   "en": "Humour and satire",
+   "keywords": [
+    "humor",
+    "humorous stories",
+    "humorous fiction",
+    "satire",
+    "comedy",
+    "comic",
+    "wit and humor",
+    "mizah",
+    "hiciv"
+   ],
+   "ol": "subject:\"humorous stories\" OR subject:\"satire\"",
+   "exclude": []
+  },
+  {
+   "id": "macera",
+   "tr": "Macera",
+   "en": "Adventure",
+   "keywords": [
+    "adventure",
+    "adventure stories",
+    "adventure and adventurers",
+    "pirates",
+    "survival",
+    "treasure hunt",
+    "buried treasure",
+    "shipwrecks",
+    "sea stories",
+    "macera"
+   ],
+   "ol": "subject:\"adventure stories\" OR subject:\"sea stories\"",
+   "exclude": []
+  },
+  {
+   "id": "yolculuk",
+   "tr": "Yolculuk",
+   "en": "Journeys",
+   "keywords": [
+    "voyages and travels",
+    "journeys",
+    "road trips",
+    "yolculuk",
+    "seyahat",
+    "travel writing",
+    "description and travel"
+   ],
+   "ol": "subject:\"voyages and travels\"",
+   "exclude": []
+  },
+  {
+   "id": "kirsal",
+   "tr": "Köy ve kırsal hayat",
+   "en": "Rural life",
+   "keywords": [
+    "country life",
+    "village life",
+    "villages",
+    "peasants",
+    "farm life",
+    "rural",
+    "anatolia",
+    "anadolu",
+    "köy"
+   ],
+   "ol": "subject:\"country life\" OR subject:\"village life\"",
+   "exclude": []
+  },
+  {
+   "id": "sehir",
+   "tr": "Şehir hayatı",
+   "en": "City life",
+   "keywords": [
+    "city and town life",
+    "urban",
+    "cities and towns",
+    "şehir"
+   ],
+   "ol": "subject:\"city and town life\"",
+   "exclude": []
+  },
+  {
+   "id": "kadin",
+   "tr": "Kadın hikâyeleri",
+   "en": "Women's stories",
+   "keywords": [
+    "women",
+    "feminism",
+    "women's rights",
+    "mothers",
+    "kadın"
+   ],
+   "ol": "subject:\"women\"",
+   "exclude": []
+  },
+  {
+   "id": "cocukluk",
+   "tr": "Çocukluk",
+   "en": "Childhood",
+   "keywords": [
+    "childhood",
+    "boys",
+    "girls",
+    "orphans",
+    "children",
+    "çocukluk"
+   ],
+   "ol": "subject:\"orphans\" OR subject:\"childhood\"",
+   "exclude": []
+  },
+  {
+   "id": "hayvanlar",
+   "tr": "Hayvanlar",
+   "en": "Animals",
+   "keywords": [
+    "animals",
+    "dogs",
+    "cats",
+    "horses",
+    "animal",
+    "hayvan"
+   ],
+   "ol": "subject:\"animals\"",
+   "exclude": []
+  },
+  {
+   "id": "doga",
+   "tr": "Doğa",
+   "en": "Nature",
+   "keywords": [
+    "nature",
+    "environment",
+    "ecology",
+    "wilderness",
+    "climate change",
+    "doğa"
+   ],
+   "ol": "subject:\"nature\" OR subject:\"ecology\"",
+   "exclude": []
+  },
+  {
+   "id": "sanat",
+   "tr": "Sanat ve yazarlık",
+   "en": "Art and writing",
+   "keywords": [
+    "artists",
+    "authors",
+    "writers",
+    "music",
+    "musicians",
+    "painting",
+    "painters",
+    "books and reading",
+    "art",
+    "sanat"
+   ],
+   "ol": "subject:\"artists\" OR subject:\"books and reading\"",
+   "exclude": []
+  },
+  {
+   "id": "kendini-bulma",
+   "tr": "Kendini bulma",
+   "en": "Finding yourself",
+   "keywords": [
+    "self-realization",
+    "self-discovery",
+    "spiritual life",
+    "meaning (philosophy)",
+    "conduct of life",
+    "self-actualization",
+    "kendini"
+   ],
+   "ol": "subject:\"self-realization\" OR subject:\"conduct of life\"",
+   "exclude": []
+  },
+  {
+   "id": "bilim",
+   "tr": "Bilim",
+   "en": "Science",
+   "keywords": [
+    "science",
+    "physics",
+    "cosmology",
+    "astronomy",
+    "evolution",
+    "biology",
+    "genetics",
+    "mathematics",
+    "popular science",
+    "bilim"
+   ],
+   "ol": "subject:\"popular science\" OR subject:\"cosmology\"",
+   "exclude": [
+    "fiction",
+    "novel"
+   ]
+  },
+  {
+   "id": "zihin",
+   "tr": "Zihin ve beyin",
+   "en": "Mind and brain",
+   "keywords": [
+    "psychology",
+    "neuroscience",
+    "brain",
+    "cognition",
+    "cognitive psychology",
+    "thought and thinking",
+    "decision making",
+    "zihin",
+    "beyin"
+   ],
+   "ol": "subject:\"cognitive psychology\" OR subject:\"brain\"",
+   "exclude": [
+    "fiction",
+    "novel",
+    "social psychology"
+   ]
+  },
+  {
+   "id": "aliskanlik",
+   "tr": "Alışkanlık ve verimlilik",
+   "en": "Habits and productivity",
+   "keywords": [
+    "habit",
+    "habits",
+    "self-help techniques",
+    "self-help",
+    "productivity",
+    "time management",
+    "success",
+    "motivation (psychology)",
+    "alışkanlık"
+   ],
+   "ol": "subject:\"self-help techniques\" OR subject:\"habit\"",
+   "exclude": [
+    "fiction",
+    "novel"
+   ]
+  },
+  {
+   "id": "is-liderlik",
+   "tr": "İş ve liderlik",
+   "en": "Business and leadership",
+   "keywords": [
+    "leadership",
+    "management",
+    "business",
+    "entrepreneurship",
+    "success in business",
+    "liderlik"
+   ],
+   "ol": "subject:\"leadership\" OR subject:\"success in business\"",
+   "exclude": [
+    "fiction",
+    "novel"
+   ]
+  },
+  {
+   "id": "ekonomi",
+   "tr": "Ekonomi ve para",
+   "en": "Economics and money",
+   "keywords": [
+    "economics",
+    "money",
+    "finance",
+    "personal finance",
+    "capitalism",
+    "ekonomi"
+   ],
+   "ol": "subject:\"economics\" OR subject:\"personal finance\"",
+   "exclude": [
+    "fiction",
+    "novel"
+   ]
+  },
+  {
+   "id": "felsefe",
+   "tr": "Felsefe ve ahlak",
+   "en": "Philosophy and ethics",
+   "keywords": [
+    "philosophy",
+    "ethics",
+    "stoics",
+    "stoicism",
+    "metaphysics",
+    "existential philosophy",
+    "felsefe",
+    "ahlak"
+   ],
+   "ol": "subject:\"philosophy\" OR subject:\"ethics\"",
+   "exclude": [
+    "fiction",
+    "novel"
+   ]
+  },
+  {
+   "id": "tarih",
+   "tr": "Tarih",
+   "en": "History",
+   "keywords": [
+    "world history",
+    "civilization",
+    "ancient history",
+    "history, ancient",
+    "middle ages",
+    "history",
+    "tarih"
+   ],
+   "ol": "subject:\"world history\" OR subject:\"civilization\"",
+   "exclude": [
+    "fiction",
+    "novel"
+   ]
+  },
+  {
+   "id": "yasam-oykusu",
+   "tr": "Yaşam öyküsü",
+   "en": "Biography and memoir",
+   "keywords": [
+    "biography",
+    "autobiography",
+    "memoirs",
+    "memoir",
+    "biografi",
+    "anı"
+   ],
+   "ol": "subject:\"biography\" OR subject:\"autobiography\"",
+   "exclude": [
+    "fiction",
+    "novel"
+   ]
+  },
+  {
+   "id": "masal",
+   "tr": "Masal ve fabl",
+   "en": "Fairy tales and fables",
+   "keywords": [
+    "fairy tales",
+    "fables",
+    "folk tales",
+    "folktales",
+    "tales",
+    "masal"
+   ],
+   "ol": "subject:\"fairy tales\" OR subject:\"fables\"",
+   "exclude": []
+  },
+  {
+   "id": "okul",
+   "tr": "Okul",
+   "en": "School",
+   "keywords": [
+    "schools",
+    "school",
+    "students",
+    "boarding schools",
+    "teachers",
+    "okul"
+   ],
+   "ol": "subject:\"schools\"",
+   "exclude": []
+  }
+ ],
+ "note": "Tema sözlüğü: uygulama (Themes.kt) ve katalog hattı (tools/catalog/themes.py) bu dosyayı birlikte kullanır. Anahtar kelimeler Open Library konu ve Wikidata tür etiketleriyle (küçük harf) kelime sınırında eşleşir; 'exclude' içeren etiketler o temaya sayılmaz."
+}

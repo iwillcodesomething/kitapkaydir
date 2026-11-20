@@ -65,8 +65,8 @@ class RecommenderTest {
     fun `kesif destesi kategori filtresine uyar ve kaydirilmis kitaplari gostermez`() {
         val user = mapOf(status("dune", ReadingStatus.UNSURE))
         val deck = Recommender.discoverDeck(books, user, Category.BILIMKURGU, earlyHabit = true, seed = 2)
-        assertTrue(deck.all { it.category == Category.BILIMKURGU.id })
-        assertFalse(deck.any { it.id == "dune" })
+        assertTrue(deck.all { it.book.category == Category.BILIMKURGU.id })
+        assertFalse(deck.any { it.book.id == "dune" })
     }
 
     @Suppress("unused")

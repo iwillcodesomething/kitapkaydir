@@ -14,13 +14,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Faz 1 (v1) veritabanının Faz 2 (v2) şemasına veri kaybı olmadan taşındığını doğrular. */
+/** Faz 1 (v1) veritabanının güncel şemaya (v3) veri kaybı olmadan taşındığını doğrular. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class MigrationTest {
 
     @Test
-    fun `v1 veritabani v2ye kayipsiz tasinir`() {
+    fun `v1 veritabani guncel semaya kayipsiz tasinir`() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val name = "migration-test.db"
         context.deleteDatabase(name)
@@ -39,7 +39,7 @@ class MigrationTest {
         }
 
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         runBlocking {
@@ -47,6 +47,8 @@ class MigrationTest {
             assertEquals(1, books.size)
             assertEquals(0, books[0].popularity)
             assertEquals(SOURCE_SAMPLE, books[0].source)
+            // v3: temalar henüz analiz edilmedi.
+            assertEquals(null, books[0].themes)
             assertEquals(64, room.userBookDao().get("kurk-mantolu-madonna")?.currentPage)
             assertEquals(1, room.sessionDao().observeAll().first().size)
         }

@@ -32,7 +32,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-import mapping as m  # noqa: E402
+import mapping as m
+import themes as th  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -165,8 +166,10 @@ def fetch_wikidata() -> dict[str, m.WorkRow]:
 
 def ol_lookup(work: m.WorkRow, cache: dict) -> dict | None:
     """Open Library'de eseri arar; Türkçe baskısı olan sonucu tercih eder."""
-    if work.qid in cache:
-        return cache[work.qid]
+    cached = cache.get(work.qid, "yok")
+    # Tema çıkarımı için konu etiketleri gerekir; eski önbellek kayıtları (subjects alanı olmayan) yeniden sorgulanır.
+    if cached is None or (isinstance(cached, dict) and "subjects" in cached):
+        return cached
     author = work.authors[0] if work.authors else ""
     queries = [work.title_tr]
     if work.title_en and m.normalize(work.title_en) != m.normalize(work.title_tr):
@@ -176,7 +179,7 @@ def ol_lookup(work: m.WorkRow, cache: dict) -> dict | None:
         params = {
             "title": title,
             "author": author,
-            "fields": "key,title,cover_i,number_of_pages_median,isbn,language,first_publish_year,edition_count",
+            "fields": "key,title,cover_i,number_of_pages_median,isbn,language,first_publish_year,edition_count,subject",
             "limit": "5",
         }
         try:
@@ -199,6 +202,7 @@ def ol_lookup(work: m.WorkRow, cache: dict) -> dict | None:
             "coverId": best.get("cover_i"),
             "pages": best.get("number_of_pages_median"),
             "isbns": m.pick_isbns(best.get("isbn", [])),
+            "subjects": (best.get("subject") or [])[:60],
         }
     cache[work.qid] = result
     return result
@@ -278,6 +282,8 @@ def build(limit: int, use_ol: bool) -> None:
             "easy": (easy_override in ("1", "true", "evet")) if easy_override else m.easy_entry(category, pages),
             "popularity": w.sitelinks,
             "isbns": (ol or {}).get("isbns") or [],
+            # Wikidata tür etiketleri + Open Library konu etiketlerinden temalar (okur profili için).
+            "themes": th.themes_for(sorted(w.genre_labels) + list((ol or {}).get("subjects") or [])),
         }
         ok, reason = m.quality_gate(book)
         if not ok:
@@ -311,6 +317,7 @@ def write_report(books: list[dict], rejected: Counter, total: int, version: int)
         f"- Kataloğa giren: {len(books)}",
         f"- Kapağı olan: {sum(1 for b in books if b['coverId'])} (%{100 * sum(1 for b in books if b['coverId']) // n})",
         f"- Sayfa sayısı olan: {sum(1 for b in books if b['pages'])} (%{100 * sum(1 for b in books if b['pages']) // n})",
+        f"- Teması çıkarılan: {sum(1 for b in books if b.get('themes'))} (%{100 * sum(1 for b in books if b.get('themes')) // n})",
         f"- Tanıtım cümlesi olan: {sum(1 for b in books if b['description'])} (%{100 * sum(1 for b in books if b['description']) // n})",
         f"- ISBN'i olan: {sum(1 for b in books if b['isbns'])}",
         f"- Kolay başlangıç işaretli: {sum(1 for b in books if b['easy'])}",

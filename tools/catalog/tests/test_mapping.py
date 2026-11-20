@@ -119,3 +119,21 @@ class PublishTest(unittest.TestCase):
         import publish
         m = publish.manifest({"version": 202611200900, "books": [{}] * 600})
         self.assertEqual(m, {"version": 202611200900, "count": 600, "file": "catalog.json.gz"})
+
+
+class ThemesTest(unittest.TestCase):
+    def test_tema_cikarimi(self):
+        import themes as th
+        self.assertEqual(th.themes_for(["Dystopias", "Totalitarianism", "Political fiction"]), ["distopya", "siyaset"])
+        # Büyülü gerçekçilik "büyü" teması sayılmaz.
+        self.assertNotIn("buyu", th.themes_for(["Magic realism (Literature)"]))
+        # Romanın etiketindeki "history" kurgu dışı Tarih teması sayılmaz.
+        self.assertNotIn("tarih", th.themes_for(["Turkey -- History -- Fiction"]))
+        # "time travel" yolculuk teması değildir; kelime sınırı ("warrior" ≠ "war").
+        self.assertEqual(th.themes_for(["Time travel"]), ["zaman"])
+        self.assertEqual(th.themes_for(["Warriors"]), [])
+
+    def test_en_fazla_alti_tema(self):
+        import themes as th
+        labels = ["Dystopias", "Love stories", "Murder", "Magic", "Friendship", "War stories", "Humor", "Animals"]
+        self.assertEqual(len(th.themes_for(labels)), 6)

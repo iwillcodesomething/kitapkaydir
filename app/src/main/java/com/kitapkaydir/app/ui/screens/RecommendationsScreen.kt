@@ -36,6 +36,9 @@ fun RecommendationsScreen(
     onDiscover: () -> Unit,
 ) {
     val state by vm.recommendations.collectAsStateWithLifecycle()
+    val taste by vm.taste.collectAsStateWithLifecycle()
+    val analysis by vm.analysis.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -50,6 +53,15 @@ fun RecommendationsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+
+        item {
+            com.kitapkaydir.app.ui.components.TasteCard(
+                taste = taste,
+                analyzing = analysis.running,
+                onlineEnabled = settings.onlineDiscovery,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
         }
 
         if (state.wantList.isNotEmpty()) {

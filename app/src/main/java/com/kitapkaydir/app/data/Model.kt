@@ -62,7 +62,15 @@ data class Book(
     val isbns: String? = null,
     /** Veri kaynağı: sample, catalog veya user. */
     @ColumnInfo(defaultValue = "'sample'") val source: String = SOURCE_SAMPLE,
+    /**
+     * Okur profili için temalar (themes.json kimlikleri, "|" ile, güçlüden zayıfa).
+     * null: henüz analiz edilmedi; "": analiz edildi, tema bulunamadı.
+     */
+    val themes: String? = null,
 )
+
+/** Kitabın tema kimlikleri (güçlüden zayıfa). */
+val Book.themeIds: List<String> get() = themes?.split('|')?.filter { it.isNotBlank() }.orEmpty()
 
 const val SOURCE_SAMPLE = "sample"
 const val SOURCE_CATALOG = "catalog"
