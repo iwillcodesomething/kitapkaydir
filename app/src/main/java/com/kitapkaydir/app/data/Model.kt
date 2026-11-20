@@ -12,7 +12,10 @@ enum class ReadingStatus(private val trLabel: String, private val enLabel: Strin
     WANT("Okumak istiyorum", "Want to read"),
     UNSURE("Emin değilim", "Not sure"),
     NOT_READ("Okumadım", "Not read"),
-    DROPPED("Bıraktım", "Dropped");
+    DROPPED("Bıraktım", "Dropped"),
+
+    /** Keşfet'te sola kaydırılan: okunmadı ve ilgi çekmedi (okur profiline hafif olumsuz sinyal). */
+    NOT_INTERESTED("İlgimi çekmedi", "Not interested");
 
     val label: String get() = L.t(trLabel, enLabel)
 

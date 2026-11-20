@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import com.kitapkaydir.app.data.themeIds
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -75,7 +78,10 @@ fun BookDetailScreen(
     bookId: String,
     onBack: () -> Unit,
     onStartSession: (String) -> Unit,
+    onOpenBook: (String) -> Unit = {},
 ) {
+    val similarFlow = remember(bookId) { vm.similarTo(bookId) }
+    val similar by similarFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val itemFlow = remember(bookId) { vm.book(bookId) }
     val item by itemFlow.collectAsStateWithLifecycle()
     val sessionsFlow = remember(bookId) { vm.sessionsFor(bookId) }
@@ -128,6 +134,14 @@ fun BookDetailScreen(
                 book.pages?.let { MetaChip(L.t("$it sayfa", "$it pages")) }
                 if (book.easyEntry) MetaChip(L.t("Kolay başlangıç", "Easy start"), highlight = true)
                 if (book.isSample) MetaChip(L.t("Örnek katalog", "Sample catalog"))
+            }
+            // Okur profilinin kullandığı temalar: önerilerin neden geldiği görünür olsun.
+            val themes = book.themeIds
+            if (themes.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                    themes.forEach { MetaChip("# " + com.kitapkaydir.app.domain.Themes.label(it)) }
+                }
             }
             book.description?.let {
                 Spacer(Modifier.height(14.dp))
@@ -237,12 +251,29 @@ fun BookDetailScreen(
                 }
             }
 
+            if (similar.isNotEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                SectionLabel(L.t("Buna benzer kitaplar", "Books like this"))
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(similar.size) { i ->
+                        val r = similar[i]
+                        com.kitapkaydir.app.ui.components.BookTile(
+                            r.book,
+                            Modifier.width(120.dp).clickable { onOpenBook(r.book.id) },
+                            caption = r.reason,
+                        )
+                    }
+                }
+            }
+
             Spacer(Modifier.height(28.dp))
             Text(
                 when (book.source) {
                     SOURCE_CATALOG -> L.t("Kaynak: Wikidata (CC0) ve Open Library / Internet Archive", "Source: Wikidata (CC0) and Open Library / Internet Archive") +
                         (book.isbns?.let { "\nISBN: ${it.split(',').first()}" } ?: "")
                     SOURCE_USER -> L.t("Bu kitabı sen ekledin; yalnızca senin kütüphanende görünür.", "You added this book; it's visible only in your library.")
+                    com.kitapkaydir.app.data.SOURCE_ONLINE -> L.t("Kaynak: Open Library / Internet Archive", "Source: Open Library / Internet Archive") +
+                        (book.isbns?.let { "\nISBN: ${it.split(',').first()}" } ?: "")
                     else -> L.t("Örnek katalog kaydı.", "Sample catalog entry.")
                 },
                 style = MaterialTheme.typography.bodySmall,

@@ -32,7 +32,8 @@ TURKCE = {"Q256", "Q36730"}            # Türkçe, Osmanlı Türkçesi
 
 # Tür etiketlerinin (İngilizce) anahtar kelimelerine göre kategori eşlemesi. Sıra önemlidir.
 GENRE_KEYWORDS = [
-    ("bilimkurgu", ("science fiction", "dystopia", "cyberpunk", "space opera")),
+    # "dystopia" tek başına bilim kurgu sayılmaz (Dava, Sineklerin Tanrısı); distopya bir temadır.
+    ("bilimkurgu", ("science fiction", "cyberpunk", "space opera")),
     ("fantastik", ("fantasy",)),
     ("polisiye", ("detective", "crime", "mystery", "thriller", "spy fiction", "noir")),
     ("cocuk", ("children", "young adult", "fairy tale", "picture book")),
@@ -43,9 +44,11 @@ GENRE_KEYWORDS = [
 ]
 
 # Bu türlerdeki eserler kataloğa alınmaz (kutsal/dinî metinler, siyasi manifesto ve propaganda).
+# Kelime sınırında aranır. ÖNEMLİ: "political" tek başına YOK — "political fiction" (1984, Cesur Yeni Dünya,
+# Fahrenheit 451) gibi romanları kataloğun dışında bırakıyordu. Yalnızca manifesto/propaganda türü siyasi metinler elenir.
 EXCLUDE_GENRE_KEYWORDS = (
-    "religio", "scripture", "sacred", "holy book", "hindu text", "theolog", "sutra", "veda",
-    "manifesto", "propaganda", "political", "law", "legal", "constitution", "dictionary", "encyclopedia",
+    "religious text", "religious literature", "scripture", "sacred text", "holy book", "hindu text", "theology",
+    "sutra", "veda", "manifesto", "propaganda", "law", "legal text", "constitution", "dictionary", "encyclopedia",
 )
 
 # Kurmaca dışı eserler için yalnızca bu kategoriler kabul edilir.
@@ -76,6 +79,8 @@ class WorkRow:
     countries: set[str] = field(default_factory=set)
     languages: set[str] = field(default_factory=set)
     form_labels: set[str] = field(default_factory=set)
+    # Ana konu (P921) etiketleri: yalnızca kurmaca dışı eserin kategorisi ve temalar için kullanılır.
+    subject_labels: set[str] = field(default_factory=set)
     series_title: str | None = None
     series_index: int | None = None
     sitelinks: int = 0
@@ -133,6 +138,24 @@ def genre_category(row: WorkRow) -> str | None:
     return None
 
 
+# Kurmaca dışı eserlerin ana konusundan (P921) kategori.
+SUBJECT_KEYWORDS = [
+    ("gelisim", ("habit", "self-help", "productivity", "success", "motivation", "personal development", "happiness", "leadership")),
+    ("felsefe", ("philosophy", "philosophical", "ethics", "stoicism", "meaning of life")),
+    ("bilim", ("science", "physics", "cosmology", "universe", "evolution", "biology", "brain", "neuroscience",
+               "psychology", "mathematics", "genetics", "astronomy", "economics", "behavioral economics")),
+    ("tarih", ("history", "civilization", "war", "empire", "humankind", "biography")),
+]
+
+
+def subject_category(row: WorkRow) -> str | None:
+    labels = " | ".join(sorted(row.subject_labels)).lower()
+    for category, keywords in SUBJECT_KEYWORDS:
+        if any(_has_word(labels, k) for k in keywords):
+            return category
+    return None
+
+
 def is_fiction(row: WorkRow) -> bool:
     strict = {k for k in FICTION_CLASSES if k != "Q7725634"}
     if row.classes & strict:
@@ -147,9 +170,13 @@ def is_fiction(row: WorkRow) -> bool:
     return any(k in desc for k in ("roman", "öykü", "hikâye", "hikaye", "novella", "şiir kitabı", "masal"))
 
 
+def _has_word(text: str, keyword: str) -> bool:
+    return re.search(r"(?<![a-z])" + re.escape(keyword) + r"(?![a-z])", text) is not None
+
+
 def is_excluded(row: WorkRow) -> bool:
     labels = " | ".join(sorted(row.genre_labels | row.form_labels)).lower()
-    return any(k in labels for k in EXCLUDE_GENRE_KEYWORDS)
+    return any(_has_word(labels, k) for k in EXCLUDE_GENRE_KEYWORDS)
 
 
 def categorize(row: WorkRow) -> str | None:
@@ -161,7 +188,10 @@ def categorize(row: WorkRow) -> str | None:
 
     if not fiction:
         # Genel "kitap / yazılı eser" sınıfları çok heterojen (kanun, kutsal metin, ansiklopedi...).
-        # Yalnızca tanınan bir kurmaca dışı türe sahip olanları alırız.
+        # Yalnızca tanınan bir kurmaca dışı türe sahip olanları alırız. Tür etiketi genel ("non-fiction")
+        # ise ana konudan (P921) karar verilir: Sapiens → tarih, Atomik Alışkanlıklar → gelişim.
+        if genre not in NONFICTION_OK:
+            genre = subject_category(row)
         return genre if genre in NONFICTION_OK else None
 
     turkish = is_turkish(row)
@@ -175,6 +205,35 @@ def categorize(row: WorkRow) -> str | None:
     if row.year is None or row.year < CLASSIC_BEFORE_YEAR:
         return "klasik"
     return "roman"
+
+
+def clean_title(title: str) -> str:
+    """Wikidata ayrım eklerini atar: 'Sürgün (Salvatore romanı)' → 'Sürgün', 'Tahtakurusu (oyun)' → 'Tahtakurusu'."""
+    return re.sub(r"\s*\([^)]*\)\s*$", "", title.strip()) or title.strip()
+
+
+def plausible_pages(pages: int | None, category: str, sitelinks: int) -> int | None:
+    """Open Library'deki sayfa ortancası kısaltılmış baskılardan bozulabilir (Savaş ve Barış 146 s.).
+    Güvenilmez değerler bilinmiyor sayılır; böylece eser yanlışlıkla 'kolay başlangıç' olmaz."""
+    if pages is None:
+        return None
+    if pages < 50 and category != "cocuk":
+        return None
+    # Çok bilinen klasiklerin Türkçe pazarında kısaltılmış (çocuk/gençlik) baskıları çoktur.
+    if category == "klasik" and sitelinks >= 100 and pages < 200:
+        return None
+    return pages
+
+
+TURKISH_ISBN = ("978605", "978975", "978625", "975", "605")
+
+
+def has_turkish_edition(title_tr: str, title_en: str | None, isbns: list[str]) -> bool:
+    """Türkçe adı İngilizce adıyla aynı olan eser (ör. 'The Adventure of Black Peter') yalnızca Türk ISBN'i
+    varsa alınır; aksi hâlde Türkçe yayımlanmamış olma olasılığı yüksektir."""
+    if not title_en or normalize(title_tr) != normalize(title_en):
+        return True
+    return any(i.startswith(TURKISH_ISBN) for i in isbns)
 
 
 def easy_entry(category: str, pages: int | None) -> bool:

@@ -221,13 +221,19 @@ class AppViewModel(
             habit,
         ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
-            val recs = if (m == SwipeMode.DISCOVER) Recommender.discoverDeck(books, user, c, early, seed) else emptyList()
+            val st = repo.prefs.settings.value
+            val recs = if (m == SwipeMode.DISCOVER) {
+                Recommender.discoverDeck(books, user, c, early, seed, st.categories, st.ageRange)
+            } else {
+                emptyList()
+            }
             val deck = when (m) {
                 SwipeMode.DISCOVER -> recs.map { it.book }
                 SwipeMode.ARCHIVE -> Recommender.archiveDeck(
                     if (c == null) books else books.filter { it.category == c.id },
                     user,
                     seed,
+                    repo.prefs.settings.value.ageRange,
                 )
             }
             DiscoverState(
@@ -244,11 +250,16 @@ class AppViewModel(
     val recommendations: StateFlow<RecommendationsState> =
         combine(repo.books, userBooks, habit) { books, user, h ->
             val early = (h?.totalReadingDays ?: 0) < 30
-            val starters = Recommender.starters(books, user, seed)
+            val st = repo.prefs.settings.value
+            val starters = Recommender.starters(books, user, seed, preferred = st.categories, ageRange = st.ageRange)
             val starterIds = starters.map { it.book.id }.toSet()
             RecommendationsState(
                 starters = starters,
-                forYou = Recommender.recommend(books, user, early, seed).filter { it.book.id !in starterIds },
+                forYou = Recommender.recommend(
+                    books, user, early, seed,
+                    preferred = repo.prefs.settings.value.categories,
+                    ageRange = repo.prefs.settings.value.ageRange,
+                ).filter { it.book.id !in starterIds },
                 wantList = books.filter { user[it.id]?.statusEnum == ReadingStatus.WANT }
                     .sortedByDescending { user[it.id]?.updatedAt ?: 0 },
             )
@@ -486,7 +497,28 @@ class AppViewModel(
         if (_online.value.error) _online.value = _online.value.copy(error = false)
     }
 
+    /** Kitap detayındaki "Buna benzer kitaplar". */
+    fun similarTo(bookId: String): kotlinx.coroutines.flow.Flow<List<com.kitapkaydir.app.domain.Recommendation>> =
+        combine(repo.books, userBooks) { books, user ->
+            val target = books.firstOrNull { it.id == bookId } ?: return@combine emptyList()
+            Recommender.similar(target, books, user)
+        }
+
+    private val _rateCandidate = MutableStateFlow<Book?>(null)
+
+    /** "Okudum" denen son kitap: hızlı beğeni şeridinde sorulur (yanıt zorunlu değil). */
+    val rateCandidate: StateFlow<Book?> = _rateCandidate.asStateFlow()
+
+    fun quickRate(book: Book, rating: Int) {
+        _rateCandidate.value = null
+        setRating(book.id, rating)
+    }
+
+    fun dismissQuickRate() { _rateCandidate.value = null }
+
     fun swipe(book: Book, status: ReadingStatus) {
+        // Okundu işaretlenen kitap için tek dokunuşla beğeni sorulur; başka yöne kaydırmada önceki soru kalkar.
+        _rateCandidate.value = if (status == ReadingStatus.READ) book else null
         viewModelScope.launch {
             repo.recordSwipe(book.id, status, mode.value)
             analyzeLibrary()
@@ -501,6 +533,7 @@ class AppViewModel(
         viewModelScope.launch {
             repo.undoLastSwipe()
             _undoAvailable.value = false
+            _rateCandidate.value = null
         }
     }
 

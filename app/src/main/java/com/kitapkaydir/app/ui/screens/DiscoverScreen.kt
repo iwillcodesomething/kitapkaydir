@@ -114,7 +114,7 @@ fun DiscoverScreen(
 
         Text(
             text = if (state.mode == SwipeMode.DISCOVER) {
-                L.t("Sağa okudum · Sola okumadım · Yukarı okumak istiyorum · Aşağı emin değilim", "Right: read · Left: not read · Up: want to read · Down: not sure")
+                L.t("Sağa okudum · Sola ilgimi çekmedi · Yukarı okumak istiyorum · Aşağı emin değilim", "Right: read · Left: not for me · Up: want to read · Down: not sure")
             } else {
                 L.t("Daha önce okuduklarını hızlıca ekle: sağa okudum, sola okumadım.", "Quickly add books you've read: right if you read it, left if not.")
             },
@@ -165,10 +165,11 @@ fun DiscoverScreen(
                     books = state.deck,
                     allowVertical = state.mode == SwipeMode.DISCOVER,
                     onSwiped = { book, dir ->
-                        val status = if (state.mode == SwipeMode.ARCHIVE && dir.status != ReadingStatus.READ) {
-                            ReadingStatus.NOT_READ
-                        } else {
-                            dir.status
+                        val status = when {
+                            state.mode == SwipeMode.ARCHIVE && dir.status != ReadingStatus.READ -> ReadingStatus.NOT_READ
+                            // Keşfet'te sola: okunmadı ve ilgi çekmedi (profile hafif olumsuz sinyal).
+                            state.mode == SwipeMode.DISCOVER && dir == com.kitapkaydir.app.ui.components.SwipeDirection.LEFT -> ReadingStatus.NOT_INTERESTED
+                            else -> dir.status
                         }
                         vm.swipe(book, status)
                     },
@@ -180,7 +181,10 @@ fun DiscoverScreen(
             }
         }
 
-        if (state.mode == SwipeMode.DISCOVER && !state.onBreak && state.deck.isNotEmpty() && state.seenToday > 0) {
+        val rateCandidate by vm.rateCandidate.collectAsStateWithLifecycle()
+        com.kitapkaydir.app.ui.components.QuickRateBar(rateCandidate, onRate = vm::quickRate)
+
+        if (state.mode == SwipeMode.DISCOVER && !state.onBreak && state.deck.isNotEmpty() && state.seenToday > 0 && rateCandidate == null) {
             Text(
                 L.t("Bugün ${state.seenToday} kitaba baktın", "You looked at ${state.seenToday} books today"),
                 style = MaterialTheme.typography.labelSmall,

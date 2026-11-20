@@ -173,7 +173,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                         }
                     }
                 }
-                Step.ARCHIVE -> ArchiveStep(vm, draft.categories, onDone = ::next)
+                Step.ARCHIVE -> ArchiveStep(vm, draft.categories, draft.ageRange, onDone = ::next)
                 Step.REVEAL -> RevealStep(vm, onNext = ::next)
                 Step.GOAL -> Page(
                     title = L.t("Haftada kaç gün okumak istersin?", "How many days a week would you like to read?"),
@@ -296,14 +296,14 @@ private fun Page(
 }
 
 @Composable
-private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, onDone: () -> Unit) {
+private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: String?, onDone: () -> Unit) {
     val lib by vm.library.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.setMode(SwipeMode.ARCHIVE) }
     val user = remember(lib) { lib.mapNotNull { it.user }.associateBy { it.bookId } }
     val books = remember(lib, categories) {
         val all = lib.map { it.book }
         val pool = if (categories.isEmpty()) all else all.filter { it.category in categories }
-        Recommender.archiveDeck(pool, user, LocalDate.now().toEpochDay()).take(80)
+        Recommender.archiveDeck(pool, user, LocalDate.now().toEpochDay(), ageRange).take(80)
     }
     val readCount = lib.count { it.status == ReadingStatus.READ }
 
@@ -325,6 +325,8 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, onDone: () ->
             onOpen = {},
             modifier = Modifier.weight(1f).padding(top = 8.dp),
         )
+        val rateCandidate by vm.rateCandidate.collectAsStateWithLifecycle()
+        com.kitapkaydir.app.ui.components.QuickRateBar(rateCandidate, onRate = vm::quickRate)
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (readCount > 0) L.t("$readCount kitap okudun", if (readCount == 1) "1 book read" else "$readCount books read") else L.t("Henüz kitap seçmedin", "No books picked yet"),

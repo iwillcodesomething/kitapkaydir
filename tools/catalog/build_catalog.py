@@ -52,6 +52,7 @@ SELECT ?work (SAMPLE(?tTr) AS ?titleTr) (SAMPLE(?tEn) AS ?titleEn) (SAMPLE(?dTr)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?ac), "entity/"); separator="|") AS ?authorCountries)
   (GROUP_CONCAT(DISTINCT ?gEn; separator="|") AS ?genres)
   (GROUP_CONCAT(DISTINCT ?fEn; separator="|") AS ?forms)
+  (GROUP_CONCAT(DISTINCT ?mEn; separator="|") AS ?mainSubjects)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?c), "entity/"); separator="|") AS ?countries)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?l), "entity/"); separator="|") AS ?langs)
   (SAMPLE(?sName) AS ?seriesLabel) (SAMPLE(?ord) AS ?ordinal)
@@ -72,6 +73,7 @@ WHERE {
   OPTIONAL { ?work wdt:P577 ?p . }
   OPTIONAL { ?work wdt:P136 ?g . ?g rdfs:label ?gEn . FILTER(LANG(?gEn) = "en") }
   OPTIONAL { ?work wdt:P7937 ?f . ?f rdfs:label ?fEn . FILTER(LANG(?fEn) = "en") }
+  OPTIONAL { ?work wdt:P921 ?m . ?m rdfs:label ?mEn . FILTER(LANG(?mEn) = "en") }
   OPTIONAL { ?work wdt:P495 ?c . }
   OPTIONAL { ?work wdt:P407 ?l . }
   OPTIONAL {
@@ -155,6 +157,7 @@ def fetch_wikidata() -> dict[str, m.WorkRow]:
                 w.year = year
             w.genre_labels.update(split("genres"))
             w.form_labels.update(split("forms"))
+            w.subject_labels.update(split("mainSubjects"))
             w.countries.update(split("countries"))
             w.languages.update(split("langs"))
             if v.get("seriesLabel") and not w.series_title:
@@ -266,11 +269,14 @@ def build(limit: int, use_ol: bool) -> None:
         if use_ol and i % 100 == 0:
             cache_path.write_text(json.dumps(cache))
             print(f"  {i}/{len(selected)}", flush=True)
-        pages = (ol or {}).get("pages")
+        pages = m.plausible_pages((ol or {}).get("pages"), category, w.sitelinks)
+        if not m.has_turkish_edition(w.title_tr, w.title_en, (ol or {}).get("isbns") or []):
+            rejected["Türkçe baskısı yok (İngilizce ad)"] += 1
+            continue
         easy_override = (cur.get("easy") or "").strip()
         book = {
             "id": w.qid,
-            "title": w.title_tr.strip(),
+            "title": m.clean_title(w.title_tr),
             "author": ", ".join(w.authors[:2]),
             "year": w.year,
             "category": category,
@@ -283,7 +289,7 @@ def build(limit: int, use_ol: bool) -> None:
             "popularity": w.sitelinks,
             "isbns": (ol or {}).get("isbns") or [],
             # Wikidata tür etiketleri + Open Library konu etiketlerinden temalar (okur profili için).
-            "themes": th.themes_for(sorted(w.genre_labels) + list((ol or {}).get("subjects") or [])),
+            "themes": th.themes_for(sorted(w.genre_labels) + sorted(w.subject_labels) + list((ol or {}).get("subjects") or [])),
         }
         ok, reason = m.quality_gate(book)
         if not ok:

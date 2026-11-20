@@ -57,6 +57,10 @@ data class TasteProfile(
     val analyzedCount: Int,
     /** Teması henüz çıkarılmamış (internet analizi bekleyen) olanlar. */
     val pendingCount: Int,
+    /** "Çok uzun" diye bırakılan en kısa kitabın sayfa sayısı: bundan uzun kitaplar geri itilir. */
+    val tooLongFrom: Int? = null,
+    /** "Fazla zor" diye bırakılan kitap var: giriş kolay kitaplar öne alınır. */
+    val prefersEasy: Boolean = false,
 ) {
     /** Tema bilgisinin ne kadar güvenilir olduğu (0…1): 6 analiz edilmiş kitapta tam güven. */
     val confidence: Double get() = (analyzedCount / 6.0).coerceIn(0.0, 1.0)
@@ -94,6 +98,8 @@ object Taste {
         ReadingStatus.WANT -> 0.8
         ReadingStatus.DROPPED -> -1.0
         ReadingStatus.NOT_READ -> -0.1
+        // Keşfet'te "ilgimi çekmedi": tek başına zayıf, çok sayıda olunca temayı belirgin biçimde geri iter.
+        ReadingStatus.NOT_INTERESTED -> -0.35
         ReadingStatus.UNSURE, null -> 0.0
     }
 
@@ -107,8 +113,19 @@ object Taste {
         var analyzed = 0
         var pending = 0
         var eraTotal = 0.0
+        var tooLongFrom: Int? = null
+        var prefersEasy = false
         for (book in books) {
             val u = user[book.id] ?: continue
+            if (u.statusEnum == ReadingStatus.DROPPED) {
+                // Bırakma nedeni metin olarak saklanır (dil fark etmeksizin tanınır).
+                val reason = u.dropReason.orEmpty().lowercase()
+                val pages = book.pages
+                if (("uzun" in reason || "long" in reason) && pages != null) {
+                    tooLongFrom = minOf(tooLongFrom ?: Int.MAX_VALUE, pages)
+                }
+                if ("zor" in reason || "hard" in reason) prefersEasy = true
+            }
             val w = statusWeight(u)
             if (w == 0.0) continue
             val strong = abs(w) >= 0.5
@@ -159,6 +176,8 @@ object Taste {
             signalCount = signals,
             analyzedCount = analyzed,
             pendingCount = pending,
+            tooLongFrom = tooLongFrom,
+            prefersEasy = prefersEasy,
         )
     }
 
@@ -192,6 +211,19 @@ object Taste {
         val pages = book.pages ?: return 0.5
         val d = (ln(pages.toDouble()) - c) / p.pageSpread
         return exp(-d * d / 2)
+    }
+
+    /**
+     * Bırakma nedenlerinden düzeltme: "Çok uzun" denen kitaba yakın ya da daha uzun kitaplar geri itilir,
+     * "Fazla zor" dendiyse giriş kolay kitaplar öne alınır.
+     */
+    fun dropAdjust(book: Book, p: TasteProfile): Double {
+        var adj = 0.0
+        val limit = p.tooLongFrom
+        val pages = book.pages
+        if (limit != null && pages != null && pages >= limit * 0.85) adj -= 0.9
+        if (p.prefersEasy) adj += if (book.easyEntry) 0.5 else -0.2
+        return adj
     }
 
     /** Dönem uyumu (-0.2…0.8); dönem bilinmiyorsa 0. */
