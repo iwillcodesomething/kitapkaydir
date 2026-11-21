@@ -72,6 +72,14 @@ jobs:
             grep -l "<failure" "$f" >/dev/null 2>&1 && { echo "== $f"; grep -A 15 "<failure" "$f" | head -60; }
           done || true
 
+      - name: Canlı veri testi (uygulama kodu → gerçek Open Library)
+        continue-on-error: true
+        env:
+          LIVE_NETWORK: "1"
+        run: |
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests '*LiveOnlineTest*' --rerun-tasks -q || echo "Canlı veri testi başarısız" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cat app/build/outputs/screenshots/canli-veri-raporu.md >> "$GITHUB_STEP_SUMMARY"; fi
+
       - name: APK derle
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 

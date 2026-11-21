@@ -108,6 +108,19 @@ class Prefs(context: Context) {
     }
 
     /** Okuma gruplarında görünen takma ad (gerçek ad gerekmez). */
+    /** Son etkin internet taramasının zamanı (Keşfet açılışında en çok 6 saatte bir). */
+    var lastOnlineRefresh: Long
+        get() = sp.getLong("last_online_refresh", 0L)
+        set(value) = sp.edit().putLong("last_online_refresh", value).apply()
+
+    /** Çevrim içi sorguların kaldığı sayfa (uygulama kapanınca baştan başlamasın, aynı sonuçlar tekrar gelmesin). */
+    var onlinePages: Map<String, Int>
+        get() = sp.getString("online_pages", "").orEmpty().split('\n').mapNotNull { line ->
+            val i = line.lastIndexOf('=')
+            if (i <= 0) null else line.substring(0, i) to (line.substring(i + 1).toIntOrNull() ?: return@mapNotNull null)
+        }.toMap()
+        set(value) = sp.edit().putString("online_pages", value.entries.joinToString("\n") { "${it.key}=${it.value}" }).apply()
+
     var groupNickname: String
         get() = sp.getString("group_nickname", "").orEmpty()
         set(value) = sp.edit().putString("group_nickname", value).apply()

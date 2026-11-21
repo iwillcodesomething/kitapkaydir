@@ -58,6 +58,9 @@ fun DiscoverScreen(
     val online by vm.online.collectAsStateWithLifecycle()
 
     // Deste azaldığında internetten yeni kitap getir (yalnızca Yeni kitaplar modunda).
+    // Keşfet her açıldığında (en çok 6 saatte bir) internetten profile göre yeni kitaplar getirilir.
+    LaunchedEffect(state.loaded) { if (state.loaded) vm.refreshOnline() }
+
     LaunchedEffect(state.loaded, state.deck.size, state.category, state.mode, settings.onlineDiscovery, online.loading) {
         if (state.loaded && state.mode == SwipeMode.DISCOVER && settings.onlineDiscovery && state.deck.size < 8 &&
             !online.loading && !online.error && vm.hasMoreOnline(state.category)
@@ -125,6 +128,18 @@ fun DiscoverScreen(
 
         if (online.loading) {
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp))
+        }
+        if (state.mode == SwipeMode.DISCOVER && online.freshThisSession > 0) {
+            Text(
+                L.t(
+                    "İnternetten zevkine göre ${online.freshThisSession} yeni kitap eklendi",
+                    "${online.freshThisSession} new books added from the internet for your taste",
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
 
         Box(

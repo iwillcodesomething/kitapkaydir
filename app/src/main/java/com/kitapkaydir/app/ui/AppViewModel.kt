@@ -55,6 +55,8 @@ data class OnlineState(
     val lastAdded: Int? = null,
     val error: Boolean = false,
     val exhausted: Set<String> = emptySet(),
+    /** Bu oturumda internetten eklenen yeni kitap sayısı (Keşfet'te gösterilir). */
+    val freshThisSession: Int = 0,
 )
 
 /** Kütüphanedeki kitapların tema analizi (Open Library konu etiketlerinden). */
@@ -179,6 +181,8 @@ class AppViewModel(
         viewModelScope.launch {
             kotlinx.coroutines.delay(2_000)
             analyzeLibrary()
+            kotlinx.coroutines.delay(1_500)
+            refreshOnline()
         }
     }
 
@@ -348,7 +352,7 @@ class AppViewModel(
 
     private val _online = MutableStateFlow(OnlineState())
     val online: StateFlow<OnlineState> = _online.asStateFlow()
-    private val onlinePages = HashMap<String, Int>()
+    private val onlinePages = HashMap<String, Int>(repo.prefs.onlinePages)
 
     /** Okur profilinden çıkarılan internet sorgu planı (sevilen temalar, yazarlar, kategoriler). */
     private fun discoveryPlan(c: Category?): List<com.kitapkaydir.app.domain.DiscoveryPlan.Item> {
@@ -392,10 +396,11 @@ class AppViewModel(
             val result = runCatching { com.kitapkaydir.app.data.OnlineCatalog.discoverQuery(item.query, item.fallback, page) }
             val books = result.getOrNull()
             val added = if (books != null) repo.addOnlineBooks(books) else 0
-            onlinePages[item.key] = page + 1
+            setOnlinePage(item.key, page + 1)
             _online.value = _online.value.copy(
                 loading = false,
                 lastAdded = added,
+                freshThisSession = _online.value.freshThisSession + added,
                 error = result.isFailure,
                 // Bir sayfada hiç sonuç yoksa bu sorgu tükendi sayılır; 4 sayfa üst üste yenisi yoksa da.
                 exhausted = if (books != null && (books.isEmpty() || (added == 0 && page >= 4))) {
@@ -403,6 +408,53 @@ class AppViewModel(
                 } else {
                     _online.value.exhausted
                 },
+            )
+        }
+    }
+
+    private fun setOnlinePage(key: String, page: Int) {
+        onlinePages[key] = page
+        repo.prefs.onlinePages = onlinePages.toMap()
+    }
+
+    private var refreshJob: kotlinx.coroutines.Job? = null
+    private var discoverSwipes = 0
+
+    /**
+     * Etkin internet taraması: Keşfet açıldığında (en çok 6 saatte bir) okur profilinin ilk 4 sorgusundan
+     * (sevilen temalar, yazarlar, kategoriler) yeni sayfa çekilir. Deste dolu olsa bile çalışır; böylece
+     * yerel katalog bitmeden de her gün yeni kitaplar gelir.
+     */
+    fun refreshOnline(force: Boolean = false) {
+        if (!repo.prefs.settings.value.onlineDiscovery || refreshJob?.isActive == true || _online.value.loading) return
+        val now = System.currentTimeMillis()
+        if (!force && now - repo.prefs.lastOnlineRefresh < 6 * 60 * 60 * 1000L) return
+        val ex = _online.value.exhausted
+        val items = discoveryPlan(null).filter { it.key !in ex }.take(4)
+        if (items.isEmpty()) return
+        refreshJob = viewModelScope.launch {
+            _online.value = _online.value.copy(loading = true, error = false)
+            var total = 0
+            var ok = 0
+            var exhausted = _online.value.exhausted
+            for (item in items) {
+                val page = onlinePages[item.key] ?: 1
+                val books = runCatching { com.kitapkaydir.app.data.OnlineCatalog.discoverQuery(item.query, item.fallback, page) }.getOrNull()
+                if (books != null) {
+                    ok++
+                    total += repo.addOnlineBooks(books)
+                    setOnlinePage(item.key, page + 1)
+                    if (books.isEmpty()) exhausted = exhausted + item.key
+                }
+                kotlinx.coroutines.delay(1_100) // Open Library'ye saniyede en fazla bir istek
+            }
+            if (ok > 0) repo.prefs.lastOnlineRefresh = now
+            _online.value = _online.value.copy(
+                loading = false,
+                lastAdded = total,
+                freshThisSession = _online.value.freshThisSession + total,
+                error = ok == 0,
+                exhausted = exhausted,
             )
         }
     }
@@ -517,6 +569,8 @@ class AppViewModel(
     fun dismissQuickRate() { _rateCandidate.value = null }
 
     fun swipe(book: Book, status: ReadingStatus) {
+        // Keşfet'te her 15 kartta bir, profilin sıradaki sorgusundan yeni kitap getirilir (deste dolu olsa bile).
+        if (mode.value == SwipeMode.DISCOVER && ++discoverSwipes % 15 == 0) fetchMore()
         // Okundu işaretlenen kitap için tek dokunuşla beğeni sorulur; başka yöne kaydırmada önceki soru kalkar.
         _rateCandidate.value = if (status == ReadingStatus.READ) book else null
         viewModelScope.launch {
