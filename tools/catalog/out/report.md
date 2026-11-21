@@ -1,13 +1,13 @@
-# Katalog raporu — sürüm 202611202201
+# Katalog raporu — sürüm 202611211746
 
-- Wikidata'dan gelen benzersiz eser: 3904
-- Kataloğa giren: 1600
-- Kapağı olan: 1297 (%81)
-- Sayfa sayısı olan: 1290 (%80)
-- Teması çıkarılan: 1061 (%66)
-- Tanıtım cümlesi olan: 1069 (%66)
-- ISBN'i olan: 1347
-- Kolay başlangıç işaretli: 400
+- Wikidata'dan gelen benzersiz eser: 3654
+- Kataloğa giren: 1564
+- Kapağı olan: 1267 (%81)
+- Sayfa sayısı olan: 1261 (%80)
+- Teması çıkarılan: 1009 (%64)
+- Tanıtım cümlesi olan: 1051 (%67)
+- ISBN'i olan: 1318
+- Kolay başlangıç işaretli: 395
 
 ## Kategoriler
 
@@ -15,24 +15,24 @@
 | --- | ---: |
 | turk | 225 |
 | klasik | 380 |
-| cocuk | 58 |
-| roman | 302 |
-| bilimkurgu | 144 |
-| fantastik | 145 |
-| polisiye | 141 |
-| tarih | 85 |
+| cocuk | 55 |
+| roman | 288 |
+| bilimkurgu | 141 |
+| fantastik | 137 |
+| polisiye | 138 |
+| tarih | 81 |
 | felsefe | 61 |
 | bilim | 55 |
-| gelisim | 4 |
+| gelisim | 3 |
 
 ## Elenenler
 
 | Neden | Sayı |
 | --- | ---: |
-| kategori yok | 973 |
-| yazar yok | 490 |
-| ne tanıtım ne kapak var | 326 |
-| Türkçe baskısı yok (İngilizce ad) | 300 |
+| kategori yok | 902 |
+| yazar yok | 454 |
+| ne tanıtım ne kapak var | 299 |
+| Türkçe baskısı yok (İngilizce ad) | 276 |
 | yinelenen ad+yazar | 3 |
 
 ## En popüler 25 eser
