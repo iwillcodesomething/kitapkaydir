@@ -90,7 +90,11 @@ class LibraryRepository(
         val existing = db.bookDao().all()
         val ids = existing.map { it.id }.toHashSet()
         val keys = existing.map { dedupeKey(it) }.toHashSet()
-        val fresh = books.filter { it.id !in ids && dedupeKey(it) !in keys }.distinctBy { dedupeKey(it) }
+        // Aynı eser farklı adla gelebilir ("1984" ↔ "Bin Dokuz Yüz Seksen Dört"): ortak ISBN de eşleşme sayılır.
+        val isbns = existing.flatMap { isbnList(it) }.toHashSet()
+        val fresh = books
+            .filter { it.id !in ids && dedupeKey(it) !in keys && isbnList(it).none { i -> i in isbns } }
+            .distinctBy { dedupeKey(it) }
         db.bookDao().insertAll(fresh)
         return fresh.size
     }
@@ -102,6 +106,9 @@ class LibraryRepository(
         db.bookDao().upsert(book)
         return book.id
     }
+
+    private fun isbnList(b: Book): List<String> =
+        b.isbns.orEmpty().split(',', ' ', '|').map { it.trim() }.filter { it.length >= 10 }
 
     private fun dedupeKey(b: Book): String =
         normalizeKey(b.title) + "|" + normalizeKey(b.author.substringBefore(","))

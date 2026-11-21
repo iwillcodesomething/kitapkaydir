@@ -27,8 +27,13 @@ def themes_for(labels):
     """Etiketlerden en fazla 6 tema kimliği; en çok eşleşen önce."""
     counts = Counter()
     order = {}
+    lowered = [(x or "").lower() for x in labels]
+    fiction_work = any("fiction" in s or "novel" in s for s in lowered)
     for i, (tid, pats, excl) in enumerate(vocabulary()):
         order[tid] = i
+        # Kurmaca eserde kurgu dışı temalar gürültüdür (Themes.kt ile aynı kural).
+        if fiction_work and "fiction" in excl:
+            continue
         for raw in labels:
             s = (raw or "").lower().strip()
             if not s or any(e in s for e in excl):

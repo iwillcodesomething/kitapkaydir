@@ -72,14 +72,28 @@ class LiveOnlineTest {
 
         // 3) Okunan kitabın tema analizi.
         out.appendLine("\n## 3. Okunan kitabın tema analizi\n")
-        for (b in listOf(book("x1", "Kürk Mantolu Madonna", "Sabahattin Ali", null, Category.TURK), book("x2", "Simyacı", "Paulo Coelho", null, Category.ROMAN))) {
+        var analyzed = 0
+        for (b in listOf(
+            book("Q1349428", "Kürk Mantolu Madonna", "Sabahattin Ali", null, Category.TURK),
+            book("x2", "Simyacı", "Paulo Coelho", null, Category.ROMAN),
+            book("x3", "Atomik Alışkanlıklar", "James Clear", null, Category.GELISIM),
+            book("x4", "Tutunamayanlar", "Oğuz Atay", null, Category.TURK),
+        )) {
             val a = runCatching { OnlineCatalog.analyze(b) }
-            out.appendLine("- ${b.title} → ${a.getOrNull()?.themes?.joinToString(", ") ?: "hata: ${a.exceptionOrNull()?.message}"}")
+            val themes = a.getOrNull()?.themes
+            if (!themes.isNullOrEmpty()) analyzed++
+            out.appendLine("- ${b.title} → ${when {
+                a.isFailure -> "hata: ${a.exceptionOrNull()?.message}"
+                themes.isNullOrEmpty() -> "tema bulunamadı"
+                else -> themes.joinToString(", ")
+            }}")
             delay(1100)
         }
 
         File("build/outputs/screenshots/canli-veri-raporu.md").apply { parentFile?.mkdirs() }.writeText(out.toString())
         println(out)
+        out.appendLine("\nTema çıkarılan: $analyzed/4")
+        File("build/outputs/screenshots/canli-veri-raporu.md").writeText(out.toString())
         assertTrue("Open Library'den hiç eser gelmedi", totalBooks > 0)
     }
 }
