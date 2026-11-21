@@ -297,6 +297,7 @@ private fun BookCard(
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (book.source == com.kitapkaydir.app.data.SOURCE_ONLINE) MetaChip(L.t("✦ Yeni", "✦ New"))
                     MetaChip(book.categoryEnum.label)
                     book.year?.let { MetaChip(it.toString()) }
                     book.pages?.let { MetaChip(L.t("$it s.", "$it p.")) }

@@ -1,6 +1,7 @@
 package com.kitapkaydir.app.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,22 +55,27 @@ object OnlineCatalog {
      * Open Library konu etiketleri gürültülü olduğundan kategori sorgudan değil, eserin kendi etiketlerinden
      * belirlenir; gömülü kataloğun kuralları da uygulanır (1950 öncesi yabancı eser → Klasik).
      */
+    private val NONFICTION = setOf(Category.TARIH, Category.FELSEFE, Category.BILIM, Category.GELISIM)
+
+    /** Etiketlerden biri kurmaca diyorsa (Ulysses, Büyük Umutlar) eser kurgu dışı kategoriye konmaz. */
+    fun isFiction(subjects: List<String>): Boolean =
+        subjects.any { s -> val l = s.lowercase(); "fiction" in l || "novel" in l || "roman" == l || "romanlar" in l }
+
     fun classify(subjects: List<String>, year: Int?, fallback: Category): Category {
         val lower = subjects.map { it.lowercase() }
-        val historicalFiction = lower.any { "historical fiction" in it }
+        val fictionWork = isFiction(subjects)
         val scores = KEYWORDS.mapValues { (cat, keys) ->
-            lower.count { subj ->
-                keys.any { it in subj } && !(cat == Category.TARIH && (historicalFiction || "fiction" in subj))
-            }
+            if (fictionWork && cat in NONFICTION) 0 else lower.count { subj -> keys.any { it in subj } }
         }.filterValues { it > 0 }
         val top = scores.maxOfOrNull { it.value }
+        val safeFallback = if (fictionWork && fallback in NONFICTION) Category.ROMAN else fallback
         val best = when {
-            top == null -> fallback
+            top == null -> safeFallback
             scores[fallback] == top -> fallback
             else -> scores.filterValues { it == top }.keys.minByOrNull { it.ordinal } ?: fallback
         }
         if (best == Category.TURK) return best
-        val fiction = best !in setOf(Category.TARIH, Category.FELSEFE, Category.BILIM, Category.GELISIM)
+        val fiction = best !in NONFICTION
         return if (fiction && year != null && year < 1950 && best != Category.COCUK) Category.KLASIK else best
     }
 
@@ -112,20 +118,47 @@ object OnlineCatalog {
     suspend fun analyze(book: Book): Analysis = withContext(Dispatchers.IO) {
         val author = book.author.substringBefore(",").trim()
         val surname = normalize(author.substringAfterLast(' '))
-        val params = "title=" + URLEncoder.encode(book.title, "UTF-8") +
-            "&author=" + URLEncoder.encode(author, "UTF-8") +
-            "&fields=" + URLEncoder.encode("key,title,author_name,subject,number_of_pages_median,cover_i,edition_count", "UTF-8") +
-            "&limit=5"
-        val docs = get("$BASE?$params")?.let { parseDocs(it) } ?: throw java.io.IOException("Open Library yanıt vermedi")
-        val doc = docs
-            .filter { d -> d.optJSONArray("author_name").strings().any { surname.isNotEmpty() && surname in normalize(it) } }
-            .maxByOrNull { it.optJSONArray("subject")?.length() ?: 0 }
-            ?: return@withContext Analysis(emptyList(), null, null)
+        val fields = "&fields=" + URLEncoder.encode("key,title,author_name,subject,number_of_pages_median,cover_i,edition_count", "UTF-8") + "&limit=8"
+        // Sırayla denenir: 1) Wikidata kimliği (katalog eserleri), 2) ad + yazar alanları, 3) serbest arama
+        // (Türkçe baskı adları da aranır: "Kürk Mantolu Madonna" eserin İngilizce adıyla kayıtlı olabilir).
+        val attempts = buildList {
+            if (book.id.matches(Regex("Q\\d+"))) add("q=" + URLEncoder.encode("id_wikidata:${book.id}", "UTF-8"))
+            add("title=" + URLEncoder.encode(book.title, "UTF-8") + "&author=" + URLEncoder.encode(author, "UTF-8"))
+            add("q=" + URLEncoder.encode("${book.title} $author", "UTF-8"))
+        }
+        var reached = false
+        var doc: JSONObject? = null
+        for (a in attempts) {
+            val docs = get("$BASE?$a$fields")?.let { parseDocs(it) } ?: continue
+            reached = true
+            doc = docs
+                .filter { d -> d.optJSONArray("author_name").strings().any { surname.isNotEmpty() && surname in normalize(it) } }
+                .filter { (it.optJSONArray("subject")?.length() ?: 0) > 0 }
+                .maxByOrNull { (it.optJSONArray("subject")?.length() ?: 0) + it.optInt("edition_count") / 10 }
+            if (doc != null) break
+            delay(1_100)
+        }
+        if (!reached) throw java.io.IOException("Open Library yanıt vermedi")
+        if (doc == null) return@withContext Analysis(emptyList(), null, null)
         Analysis(
             themes = com.kitapkaydir.app.domain.Themes.forSubjects(doc.optJSONArray("subject").strings()),
             pages = if (doc.has("number_of_pages_median")) doc.optInt("number_of_pages_median") else null,
             coverId = if (doc.has("cover_i")) doc.optLong("cover_i") else null,
         )
+    }
+
+    /**
+     * Open Library baskı adlarındaki gürültüyü temizler: yayınevi ekleri ("Tom Amcanin Kulubesi-Bilgi Y."),
+     * tümü büyük harfle yazılmış adlar ("KATALONYAIYA SELAM").
+     */
+    fun cleanTitle(raw: String): String {
+        var t = raw.trim().replace(Regex("\\s*-\\s*[\\p{L}.]+\\s+Y(ay(ınları)?)?\\.?$"), "").trim()
+        val letters = t.filter { it.isLetter() }
+        if (letters.length >= 4 && letters.all { it.isUpperCase() }) {
+            val tr = java.util.Locale.forLanguageTag("tr")
+            t = t.lowercase(tr).split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(tr) } }
+        }
+        return t
     }
 
     private fun normalize(s: String): String =
@@ -193,7 +226,7 @@ object OnlineCatalog {
 
         return Book(
             id = "ol-" + key.removePrefix("/works/"),
-            title = title.trim(),
+            title = cleanTitle(title),
             author = authors.take(2).joinToString(", "),
             year = year,
             category = finalCategory.id,

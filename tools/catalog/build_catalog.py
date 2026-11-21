@@ -264,6 +264,7 @@ def build(limit: int, use_ol: bool) -> None:
     print(f"Open Library zenginleştirmesine giren: {len(selected)}", flush=True)
 
     books = []
+    seen_keys: set = set()
     for i, (w, category, cur) in enumerate(selected):
         ol = ol_lookup(w, cache) if use_ol else None
         if use_ol and i % 100 == 0:
@@ -295,6 +296,13 @@ def build(limit: int, use_ol: bool) -> None:
         if not ok:
             rejected[reason] += 1
             continue
+        # Aynı ad ve yazarla ikinci kez gelen eser (ör. romanın ayrı bir Wikidata kaydı) alınmaz;
+        # liste popülerliğe göre sıralı olduğundan ilk gelen en bilinenidir.
+        key = (m.normalize(book["title"]), m.normalize(book["author"]))
+        if key in seen_keys:
+            rejected["yinelenen ad+yazar"] += 1
+            continue
+        seen_keys.add(key)
         books.append(book)
     cache_path.write_text(json.dumps(cache))
 

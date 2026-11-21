@@ -271,6 +271,9 @@ object Recommender {
         val ids = candidates.map { it.id }.toHashSet()
         return recommend(signal + candidates, user, earlyHabit, seed, limit = Int.MAX_VALUE, preferred = preferred, ageRange = ageRange)
             .filter { it.book.id in ids }
+            // İnternetten yeni gelen eserler, profile uyuyorlarsa destede biraz öne alınır (taze içerik).
+            .map { if (it.book.source == com.kitapkaydir.app.data.SOURCE_ONLINE) it.copy(score = it.score + 0.5) else it }
+            .sortedByDescending { it.score }
             .let { diversifyDeck(it) }
     }
 

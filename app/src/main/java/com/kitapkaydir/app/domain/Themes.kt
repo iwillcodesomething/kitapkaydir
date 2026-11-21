@@ -34,8 +34,11 @@ object Themes {
     fun forSubjects(labels: List<String>): List<String> {
         if (labels.isEmpty()) return emptyList()
         val lower = labels.map { it.lowercase().trim() }.filter { it.isNotEmpty() }
+        // Kurmaca eserde kurgu dışı temalar (tarih, bilim, felsefe…) gürültüdür: "Cesur Yeni Dünya #bilim #tarih".
+        val fictionWork = lower.any { "fiction" in it || "novel" in it }
         val counts = LinkedHashMap<String, Int>()
         for (t in all) {
+            if (fictionWork && "fiction" in t.exclude) continue
             val n = lower.count { s -> t.exclude.none { it in s } && t.patterns.any { p -> p.containsMatchIn(s) } }
             if (n > 0) counts[t.id] = n
         }
