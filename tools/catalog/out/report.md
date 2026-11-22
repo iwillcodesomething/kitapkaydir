@@ -1,22 +1,22 @@
-# Katalog raporu — sürüm 202611222000
+# Katalog raporu — sürüm 202611222020
 
-- Wikidata'dan gelen benzersiz eser: 3900
-- Kataloğa giren: 1723
-- Kapağı olan: 1386 (%80)
-- Sayfa sayısı olan: 1373 (%79)
-- Teması çıkarılan: 1077 (%62)
-- Tanıtım cümlesi olan: 1128 (%65)
-- ISBN'i olan: 1436
-- Kolay başlangıç işaretli: 454
+- Wikidata'dan gelen benzersiz eser: 4120
+- Kataloğa giren: 1748
+- Kapağı olan: 1404 (%80)
+- Sayfa sayısı olan: 1382 (%79)
+- Teması çıkarılan: 1111 (%63)
+- Tanıtım cümlesi olan: 1163 (%66)
+- ISBN'i olan: 1455
+- Kolay başlangıç işaretli: 469
 
 ## Kategoriler
 
 | Kategori | Eser |
 | --- | ---: |
 | turk | 225 |
-| klasik | 492 |
+| klasik | 516 |
 | cocuk | 59 |
-| roman | 302 |
+| roman | 303 |
 | bilimkurgu | 144 |
 | fantastik | 149 |
 | polisiye | 148 |
@@ -29,10 +29,10 @@
 
 | Neden | Sayı |
 | --- | ---: |
-| kategori yok | 957 |
-| yazar yok | 490 |
-| ne tanıtım ne kapak var | 374 |
-| Türkçe baskısı yok (İngilizce ad) | 346 |
+| kategori yok | 956 |
+| yazar yok | 613 |
+| ne tanıtım ne kapak var | 353 |
+| Türkçe baskısı yok (İngilizce ad) | 345 |
 | yinelenen ad+yazar | 4 |
 
 ## En popüler 25 eser
@@ -43,6 +43,8 @@
 - Küçük Prens — Antoine de Saint-Exupéry (fantastik, 1943)
 - Yüzüklerin Efendisi — J. R. R. Tolkien (fantastik, 1954)
 - Don Kişot — Miguel de Cervantes (klasik, 1605)
+- Hamlet — William Shakespeare (klasik, 1602)
+- Romeo ve Juliet — William Shakespeare (klasik, ?)
 - Bin Dokuz Yüz Seksen Dört — George Orwell (bilimkurgu, 1949)
 - Bhagavat Gita — Vyasa (klasik, ?)
 - İlahi Komedya — Dante (klasik, ?)
@@ -51,6 +53,7 @@
 - Hayvan Çiftliği — George Orwell (klasik, 1945)
 - Hobbit — J. R. R. Tolkien (fantastik, 1937)
 - Suç ve Ceza — Fyodor Dostoyevski (klasik, 1866)
+- Macbeth — William Shakespeare (klasik, 1623)
 - Küçük Deniz Kızı — Hans Christian Andersen (cocuk, 1837)
 - Harry Potter ve Felsefe Taşı — J. K. Rowling (fantastik, 1997)
 - Yüzyıllık Yalnızlık — Gabriel García Márquez (roman, 1967)
@@ -59,9 +62,6 @@
 - Gurur ve Önyargı — Jane Austen (klasik, 1813)
 - Robinson Crusoe — Daniel Defoe (klasik, 1719)
 - Harry Potter ve Sırlar Odası — J. K. Rowling (fantastik, 1998)
-- Sefiller — Victor Hugo (klasik, 1862)
-- Savaş ve Barış — Lev Tolstoy (klasik, 1869)
-- Pamuk Prensesle Yedi Cüceler — Grimm Kardeşler (cocuk, 1812)
 
 ## Kategorisiz kalan en bilinen 40 eser (eşlemeyi geliştirmek için)
 
