@@ -115,6 +115,8 @@ object Recommender {
     }
 
     /** Popülerlik önseli (Vikipedi dil sayısı) logaritmik ölçekte; çok bilinen eserler baskın olmasın. */
+    private fun damp(w: Double): Double = kotlin.math.sign(w) * kotlin.math.ln(1.0 + kotlin.math.abs(w))
+
     private fun pop(book: Book): Double = kotlin.math.ln(1.0 + book.popularity)
 
     /** Sıralamayı günden güne hafifçe değiştiren, ama gün içinde sabit kalan küçük bir çeşitlilik değeri. */
@@ -141,8 +143,10 @@ object Recommender {
         val scored = books
             .filter { user[it.id]?.statusEnum !in excluded }
             .map { book ->
-                val cat = p.category[book.category] ?: 0.0
-                val author = p.author[book.author] ?: 0.0
+                // Logaritmik ölçek: tek bir seriden okunan 6 kitap (Harry Potter) bir kategoriyi ezici biçimde
+                // öne çıkarmasın; 1 → 0.69, 3 → 1.39, 6 → 1.95.
+                val cat = damp(p.category[book.category] ?: 0.0)
+                val author = damp(p.author[book.author] ?: 0.0)
                 val nextInSeries = book.series != null && book.seriesIndex != null &&
                     (p.readSeries[book.series] ?: -1) == book.seriesIndex - 1
                 val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
@@ -157,9 +161,9 @@ object Recommender {
                     nextInSeries -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
                     co >= 0.4 && coSource != null -> L.t("$coSource okuyanlar bunu da okudu", "Readers of $coSource also read this")
                     f.theme >= 0.45 && f.themes.isNotEmpty() -> themeReason(f.themes)
-                    author >= 1.0 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
+                    author >= 0.69 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
                     f.theme >= 0.25 && f.themes.isNotEmpty() -> themeReason(f.themes)
-                    cat >= 1.0 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
+                    cat >= 0.69 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
                     prefPrior > 0 && p.taste.signalCount < 3 ->
                         L.t("Seçtiğin ${book.categoryEnum.label} türünden", "From the ${book.categoryEnum.label} genre you picked")
                     f.length >= 0.85 && p.taste.pageRange != null && book.pages != null ->
