@@ -57,6 +57,9 @@ interface BookDao {
     @Query("SELECT id, themes FROM books WHERE themes IS NOT NULL")
     suspend fun analyzedThemes(): List<IdThemes>
 
+    @Query("DELETE FROM books WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("DELETE FROM books WHERE source = 'user'")
     suspend fun deleteUserAdded()
 }
@@ -78,6 +81,10 @@ interface UserBookDao {
     @Query("SELECT * FROM user_books")
     suspend fun all(): List<UserBook>
 
+    /** Durum kaydını başka bir kitap kimliğine taşır (örnek/çevrim içi kayıt → katalog eseri). */
+    @Query("UPDATE OR IGNORE user_books SET bookId = :to WHERE bookId = :from")
+    suspend fun moveTo(from: String, to: String)
+
     @Query("DELETE FROM user_books")
     suspend fun deleteAll()
 }
@@ -98,6 +105,9 @@ interface SwipeEventDao {
 
     @Query("DELETE FROM swipe_events")
     suspend fun deleteAll()
+
+    @Query("UPDATE swipe_events SET bookId = :to WHERE bookId = :from")
+    suspend fun moveTo(from: String, to: String)
 }
 
 @Dao
@@ -116,6 +126,9 @@ interface SessionDao {
 
     @Query("DELETE FROM sessions")
     suspend fun deleteAll()
+
+    @Query("UPDATE sessions SET bookId = :to WHERE bookId = :from")
+    suspend fun moveTo(from: String, to: String)
 }
 
 @Database(

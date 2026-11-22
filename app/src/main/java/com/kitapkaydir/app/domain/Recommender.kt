@@ -115,6 +115,8 @@ object Recommender {
     }
 
     /** Popülerlik önseli (Vikipedi dil sayısı) logaritmik ölçekte; çok bilinen eserler baskın olmasın. */
+    private fun damp(w: Double): Double = kotlin.math.sign(w) * kotlin.math.ln(1.0 + kotlin.math.abs(w))
+
     private fun pop(book: Book): Double = kotlin.math.ln(1.0 + book.popularity)
 
     /** Sıralamayı günden güne hafifçe değiştiren, ama gün içinde sabit kalan küçük bir çeşitlilik değeri. */
@@ -141,8 +143,10 @@ object Recommender {
         val scored = books
             .filter { user[it.id]?.statusEnum !in excluded }
             .map { book ->
-                val cat = p.category[book.category] ?: 0.0
-                val author = p.author[book.author] ?: 0.0
+                // Logaritmik ölçek: tek bir seriden okunan 6 kitap (Harry Potter) bir kategoriyi ezici biçimde
+                // öne çıkarmasın; 1 → 0.69, 3 → 1.39, 6 → 1.95.
+                val cat = damp(p.category[book.category] ?: 0.0)
+                val author = damp(p.author[book.author] ?: 0.0)
                 val nextInSeries = book.series != null && book.seriesIndex != null &&
                     (p.readSeries[book.series] ?: -1) == book.seriesIndex - 1
                 val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
@@ -157,9 +161,9 @@ object Recommender {
                     nextInSeries -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
                     co >= 0.4 && coSource != null -> L.t("$coSource okuyanlar bunu da okudu", "Readers of $coSource also read this")
                     f.theme >= 0.45 && f.themes.isNotEmpty() -> themeReason(f.themes)
-                    author >= 1.0 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
+                    author >= 0.69 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
                     f.theme >= 0.25 && f.themes.isNotEmpty() -> themeReason(f.themes)
-                    cat >= 1.0 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
+                    cat >= 0.69 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
                     prefPrior > 0 && p.taste.signalCount < 3 ->
                         L.t("Seçtiğin ${book.categoryEnum.label} türünden", "From the ${book.categoryEnum.label} genre you picked")
                     f.length >= 0.85 && p.taste.pageRange != null && book.pages != null ->
@@ -274,23 +278,38 @@ object Recommender {
             // İnternetten yeni gelen eserler, profile uyuyorlarsa destede biraz öne alınır (taze içerik).
             .map { if (it.book.source == com.kitapkaydir.app.data.SOURCE_ONLINE) it.copy(score = it.score + 0.5) else it }
             .sortedByDescending { it.score }
-            .let { diversifyDeck(it) }
+            .let { diversifyDeck(it, Taste.build(books, user).likedThemes.map { t -> t.first }) }
     }
 
-    /** Destede aynı yazarın kitapları art arda gelmesin (sıra korunarak hafifçe karıştırılır). */
-    private fun diversifyDeck(list: List<Recommendation>): List<Recommendation> {
+    /**
+     * Destede çeşitlilik: en yüksek puanlıları sırayla alırken son kartlarla aynı kategori, aynı ana tema ve aynı
+     * yazar için ceza uygulanır (gerçek kullanıcı testinde ilk 15 kartın tamamı "fantastik" çıkmıştı; sevilen
+     * distopya kitapları hiç görünmüyordu). Tüm deste değil, en iyi 300 aday yeniden sıralanır.
+     */
+    private fun diversifyDeck(list: List<Recommendation>, liked: List<String> = emptyList()): List<Recommendation> {
+        val window = list.take(300).toMutableList()
         val out = ArrayList<Recommendation>(list.size)
-        val pending = ArrayDeque(list)
-        val deferred = ArrayList<Recommendation>()
-        while (pending.isNotEmpty()) {
-            val r = pending.removeFirst()
-            val recent = out.takeLast(3).map { it.book.author }
-            if (r.book.author in recent && pending.isNotEmpty()) deferred += r else out += r
-            if (deferred.isNotEmpty() && out.takeLast(3).none { it.book.author == deferred.first().book.author }) {
-                out += deferred.removeAt(0)
+        // Sevilen ilk 3 temanın her biri ilk kartlarda en az bir kez temsil edilsin.
+        val uncovered = liked.take(3).toMutableSet()
+        while (window.isNotEmpty()) {
+            val recent = out.takeLast(5)
+            var best = 0
+            var bestScore = Double.NEGATIVE_INFINITY
+            for (k in 0 until minOf(40, window.size)) {
+                val r = window[k]
+                val sameCat = recent.count { it.book.category == r.book.category }
+                val theme = r.book.themeIds.firstOrNull()
+                val sameTheme = if (theme == null) 0 else recent.count { it.book.themeIds.firstOrNull() == theme }
+                val sameAuthor = out.takeLast(3).any { it.book.author == r.book.author }
+                val covers = r.book.themeIds.take(2).any { it in uncovered }
+                val adj = r.score - 0.8 * sameCat - 0.4 * sameTheme - (if (sameAuthor) 1.5 else 0.0) + (if (covers) 0.9 else 0.0)
+                if (adj > bestScore) { bestScore = adj; best = k }
             }
+            val picked = window.removeAt(best)
+            uncovered.removeAll(picked.book.themeIds.take(2).toSet())
+            out += picked
         }
-        return out + deferred
+        return out + list.drop(300)
     }
 
     /**
@@ -302,6 +321,7 @@ object Recommender {
         val young = ageRange == "13–17" || ageRange == "18–24"
         val schoolBoost = if (young) 2.2 else 1.6
         val p = profile(books, user)
+        val authorCounts = books.filter { user[it.id]?.statusEnum == ReadingStatus.READ }.groupingBy { it.author }.eachCount()
         return books
             .filter { user[it.id] == null }
             .filterNot { b ->
@@ -316,18 +336,22 @@ object Recommender {
                 if (s != null && i != null) {
                     val readUpTo = p.readSeries[s] ?: 0
                     score += when {
+                        // Serinin daha sonraki bir kitabı okunduysa öncekiler neredeyse kesin okunmuştur
+                        // (eskiden bu durumda -1 alıyordu: HP 6 okunmuşken HP 2 sona düşüyordu).
+                        readUpTo >= i -> 4.0
                         readUpTo == i - 1 && i > 1 -> 3.0
                         i == 1 -> 0.5
-                        else -> -1.0
+                        else -> -0.5
                     }
                 }
-                if (b.author in p.readAuthors) score += 1.0
+                val authorReads = authorCounts[b.author] ?: 0
+                if (authorReads > 0) score += 1.0 + 0.3 * minOf(authorReads, 3)
                 if (b.easyEntry) score += 0.3
                 // Okul yıllarında sık okunan eserler büyük olasılıkla okunmuştur.
                 if (SchoolClassics.contains(b)) score += schoolBoost
                 score += (p.category[b.category] ?: 0.0) * 0.3
                 // Okuduklarına tematik olarak yakın eserleri okumuş olma olasılığı da daha yüksektir.
-                score += Taste.themeMatch(b, p.taste).first * 0.8
+                score += Taste.themeMatch(b, p.taste).first * 2.0
                 // Okuduklarını okuyanların da okuduğu eserler büyük olasılıkla okunmuştur.
                 score += (p.coread[b.id] ?: 0.0) * 3.0
                 // Okumuş olma olasılığının önseli: çok okunan eserler daha olası.

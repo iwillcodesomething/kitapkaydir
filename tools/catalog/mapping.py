@@ -21,6 +21,8 @@ FICTION_CLASSES = {
     "Q149537": "novella",             # novella
     "Q1279564": "short_story_collection",
     "Q7725634": "literary_work",
+    # Oyunlar (Hamlet, Macbeth, Hırçın Kız…) eskiden hiç sorgulanmıyordu.
+    "Q25379": "play",
 }
 GENERAL_CLASSES = {
     "Q571": "book",
@@ -36,7 +38,7 @@ GENRE_KEYWORDS = [
     ("bilimkurgu", ("science fiction", "cyberpunk", "space opera")),
     ("fantastik", ("fantasy",)),
     ("polisiye", ("detective", "crime", "mystery", "thriller", "spy fiction", "noir")),
-    ("cocuk", ("children", "young adult", "fairy tale", "picture book")),
+    ("cocuk", ("children", "young adult", "fairy tale", "picture book", "juvenile", "literary nonsense")),
     ("gelisim", ("self-help", "self help", "personal development")),
     ("felsefe", ("philosoph",)),
     ("bilim", ("popular science", "science book", "natural history")),
@@ -159,6 +161,9 @@ def subject_category(row: WorkRow) -> str | None:
 def is_fiction(row: WorkRow) -> bool:
     strict = {k for k in FICTION_CLASSES if k != "Q7725634"}
     if row.classes & strict:
+        return True
+    # Kurmaca türü taşıyan eser kurmacadır (Alice: "edebi eser" + "fantasy"; eskiden kategorisiz kalıyordu).
+    if genre_category(row) in ("fantastik", "bilimkurgu", "polisiye", "cocuk"):
         return True
     labels = " | ".join(sorted(row.form_labels | row.genre_labels)).lower()
     # "non-fiction" içindeki "fiction" kurmaca sayılmamalı.

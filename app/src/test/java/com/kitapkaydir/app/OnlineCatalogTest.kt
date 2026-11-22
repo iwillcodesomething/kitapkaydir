@@ -24,7 +24,7 @@ class OnlineCatalogTest {
         {"numFound": 3, "docs": [
           {"key": "/works/OL27448W", "title": "The Lord of the Rings", "author_name": ["J.R.R. Tolkien"],
            "cover_i": 111, "first_publish_year": 1954, "number_of_pages_median": 1193, "edition_count": 250,
-           "isbn": ["0618640150"],
+           "isbn": ["0618640150"], "subject": ["Fantasy fiction", "Middle Earth (Imaginary place)"],
            "editions": {"docs": [{"title": "Yüzüklerin Efendisi", "language": ["tur"], "cover_i": 222, "isbn": ["9789753421652"]}]}},
           {"key": "/works/OL1W", "title": "Kapaksız Eser", "author_name": ["Biri"], "edition_count": 3},
           {"key": "/works/OL2W", "title": "Yazarsız Eser", "cover_i": 5}

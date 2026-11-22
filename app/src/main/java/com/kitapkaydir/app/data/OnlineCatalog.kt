@@ -67,17 +67,32 @@ object OnlineCatalog {
         val scores = KEYWORDS.mapValues { (cat, keys) ->
             if (fictionWork && cat in NONFICTION) 0 else lower.count { subj -> keys.any { it in subj } }
         }.filterValues { it > 0 }
+            // Çocuk kitabı için tek bir "juvenile" etiketi yetmez (Shakespeare'in uyarlamaları, Le Guin):
+            // en az iki etiket ya da çocuk rafının kendi sorgusu gerekir.
+            .let { m -> if ((m[Category.COCUK] ?: 0) == 1 && fallback != Category.COCUK) m - Category.COCUK else m }
         val top = scores.maxOfOrNull { it.value }
-        val safeFallback = if (fictionWork && fallback in NONFICTION) Category.ROMAN else fallback
+        // Etiketlerde kanıt yoksa sorgunun kategorisi körü körüne verilmez (eskiden "fantastik" sorgusundan gelen her
+        // eser fantastik sayılıyordu: Kent ve Köpekler, Kadere İsyan). Yalnızca genel raflar varsayılan olabilir.
+        val safeFallback = when {
+            fictionWork && fallback in NONFICTION -> Category.ROMAN
+            fallback in setOf(Category.ROMAN, Category.TURK, Category.KLASIK, Category.COCUK) -> fallback
+            else -> Category.ROMAN
+        }
         val best = when {
             top == null -> safeFallback
-            scores[fallback] == top -> fallback
+            scores[fallback] != null && scores[fallback] == top -> fallback
             else -> scores.filterValues { it == top }.keys.minByOrNull { it.ordinal } ?: fallback
         }
         if (best == Category.TURK) return best
         val fiction = best !in NONFICTION
         return if (fiction && year != null && year < 1950 && best != Category.COCUK) Category.KLASIK else best
     }
+
+    private val ENGLISH_WORDS = Regex("(?i)(^|\\s)(the|of|and|for|please|with|your|my|is|are)(\\s|$|[!?.,])")
+    private val TURKISH_LETTERS = Regex("[çğıöşüÇĞİÖŞÜ]")
+
+    /** Türkçe harf içermeyen ve İngilizce bağlaç/edat içeren ad (ör. "Do It for Me, Please!"). */
+    fun looksEnglish(title: String): Boolean = !TURKISH_LETTERS.containsMatchIn(title) && ENGLISH_WORDS.containsMatchIn(title)
 
     /** Kullanıcı araması; Türkçe baskılar önce gelir. */
     suspend fun search(query: String, fallbackCategory: Category = Category.ROMAN): List<Book> {
@@ -205,12 +220,15 @@ object OnlineCatalog {
         // Sorguyla eşleşen baskı (varsa) — Türkçe baskının adını ve kapağını tercih ederiz.
         val edition = doc.optJSONObject("editions")?.optJSONArray("docs")?.optJSONObject(0)
         val editionTurkish = edition?.optJSONArray("language").strings().contains("tur")
+        // Keşifte yalnızca Türkçe baskısı eşleşen eserler alınır (eskiden "The Giant Turnip" gibi İngilizce adlar geliyordu).
+        if (requireCover && !editionTurkish) return null
         val title = (if (editionTurkish) edition?.optString("title") else null)?.takeIf { it.isNotBlank() }
             ?: doc.optString("title").takeIf { it.isNotBlank() }
             ?: return null
         val coverId = (if (editionTurkish && edition != null && edition.has("cover_i")) edition.optLong("cover_i") else null)
             ?: if (doc.has("cover_i")) doc.optLong("cover_i") else null
         if (requireCover && coverId == null) return null
+        if (requireCover && looksEnglish(title)) return null
 
         val isbns = (edition?.optJSONArray("isbn").strings() + doc.optJSONArray("isbn").strings())
             .map { it.filter { c -> c.isDigit() || c == 'X' } }

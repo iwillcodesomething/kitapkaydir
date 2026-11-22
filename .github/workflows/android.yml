@@ -63,7 +63,21 @@ jobs:
           done
 
       - name: Birim ve ekran görüntüsü testleri
-        run: ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest
+        # Robolectric, Android çalışma ortamını ilk kullanımda Maven'dan indirir; ara sıra ağ hatası verir.
+        # Yalnızca bu indirme hatasında testler bir kez daha çalıştırılır (gerçek test hataları gizlenmez).
+        run: |
+          if ! ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest > test-log.txt 2>&1; then
+            cat test-log.txt
+            if grep -q "MavenArtifactFetcher" test-log.txt; then
+              echo "Robolectric indirme hatası; testler yeniden çalıştırılıyor"
+              sleep 20
+              ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest
+            else
+              exit 1
+            fi
+          else
+            tail -20 test-log.txt
+          fi
 
       - name: Başarısız testlerin özeti
         if: failure()

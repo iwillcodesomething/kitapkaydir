@@ -135,7 +135,8 @@ class TasteTest {
     @Test
     fun `cevrim ici eserin temalari konu etiketlerinden cikarilir`() {
         val json = """{"docs":[{"key":"/works/OL1W","title":"The Handmaid's Tale","author_name":["Margaret Atwood"],"cover_i":1,
-            "first_publish_year":1985,"subject":["Dystopias","Women","Totalitarianism","Fiction"]}]}"""
+            "first_publish_year":1985,"subject":["Dystopias","Women","Totalitarianism","Fiction"],
+            "editions":{"docs":[{"title":"Damızlık Kızın Öyküsü","language":["tur"],"cover_i":2}]}}]}"""
         val b = OnlineCatalog.toBook(OnlineCatalog.parseDocs(json).single(), Category.ROMAN, requireCover = true)!!
         assertEquals("distopya", b.themeIds.first())
         assertTrue("kadin" in b.themeIds)

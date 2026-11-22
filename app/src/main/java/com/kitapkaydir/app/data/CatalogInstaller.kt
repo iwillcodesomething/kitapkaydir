@@ -15,13 +15,35 @@ object CatalogInstaller {
 
     const val ASSET = "catalog.json.gz"
 
+    /**
+     * ÖNEMLİ: Android derleyicisi (AAPT) assets içindeki ".gz" dosyalarını açıp uzantısız saklar:
+     * APK'da "catalog.json.gz" değil "catalog.json" bulunur. Önceki sürümler yalnızca ".gz" adını aradığı için
+     * katalog telefonda hiç kurulmuyor, uygulama 61 kitaplık örnek listeyle çalışıyordu.
+     * Bu yüzden iki ad da denenir; içerik gzip ise açılır, değilse düz JSON okunur.
+     */
+    val ASSET_NAMES = listOf(ASSET, "catalog.json")
+
     data class Catalog(val version: Long, val books: List<Book>)
 
     fun readAsset(context: Context): Catalog? {
-        val text = try {
-            GZIPInputStream(context.assets.open(ASSET)).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } catch (e: FileNotFoundException) {
-            return null
+        for (name in ASSET_NAMES) {
+            val bytes = try {
+                context.assets.open(name).use { it.readBytes() }
+            } catch (e: FileNotFoundException) {
+                continue
+            }
+            return parseBytes(bytes)
+        }
+        return null
+    }
+
+    /** gzip ya da düz JSON kabul eder. */
+    fun parseBytes(bytes: ByteArray): Catalog {
+        val gz = bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
+        val text = if (gz) {
+            GZIPInputStream(bytes.inputStream()).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } else {
+            String(bytes, Charsets.UTF_8)
         }
         return parse(text)
     }
