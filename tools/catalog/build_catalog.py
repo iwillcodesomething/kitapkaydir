@@ -123,7 +123,17 @@ def fetch_wikidata() -> dict[str, m.WorkRow]:
         rows = None
         thresholds = (1, 2, 3, 5) if kind == "tr" else (3, 5, 8, 12)
         for minlinks in thresholds:
-            query = turkish_query(minlinks) if kind == "tr" else QUERY % {"cls": cls, "minlinks": minlinks}
+            if kind == "tr":
+                query = turkish_query(minlinks)
+            elif cls == "Q25379":
+                # Oyunlar Wikidata'da genellikle "oyun" sınıfıyla değil, biçim (P7937) ya da tür (P136) olarak
+                # "oyun / trajedi / komedi" ile işaretli (Hamlet, Macbeth P31=oyun sorgusunda çıkmıyordu).
+                query = QUERY.replace(
+                    "  ?work wdt:P31 wd:%(cls)s .\n",
+                    "  ?work wdt:P31|wdt:P7937|wdt:P136 ?pl . VALUES ?pl { wd:Q25379 wd:Q80930 wd:Q40831 }\n",
+                ) % {"minlinks": minlinks}
+            else:
+                query = QUERY % {"cls": cls, "minlinks": minlinks}
             cls = cls or "Türk eserleri"
             url = SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
             try:

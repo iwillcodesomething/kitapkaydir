@@ -41,7 +41,7 @@ class RealUserEvalTest {
         Pick("Fahrenheit 451", "Bradbury", ReadingStatus.READ), Pick("Hayvan Çiftliği", "Orwell", ReadingStatus.READ),
         Pick("Küçük Prens", "Exupéry", ReadingStatus.READ), Pick("Sefiller", "Hugo", ReadingStatus.READ),
         Pick("Fatih", "Safa", ReadingStatus.READ), Pick("Dev Şeftali", "Dahl", ReadingStatus.READ),
-        Pick("Çizgili Pijamalı", "Boyne", ReadingStatus.READ, 3), Pick("Alice", "Carroll", ReadingStatus.READ, 1),
+        Pick("Çizgili Pijamalı", "Boyne", ReadingStatus.READ, 3), Pick("Harikalar Diyarında", "Carroll", ReadingStatus.READ, 1),
         Pick("Tom Amca", "Stowe", ReadingStatus.READ, 3), Pick("Bin Dokuz Yüz Seksen Dört", "Orwell", ReadingStatus.READ, 5),
         Pick("Çikoata Fabrikası", "Dahl", ReadingStatus.READ, 3), Pick("Cesur Yeni Dünya", "Huxley", ReadingStatus.READ, 4),
         Pick("Cam Asansör", "Dahl", ReadingStatus.READ, 2),
