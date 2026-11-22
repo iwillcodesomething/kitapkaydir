@@ -269,7 +269,15 @@ def build(limit: int, use_ol: bool) -> None:
 
     books = []
     seen_keys: set = set()
+    # Zaman bütçesi: Open Library yavaşladığında iş 5 saatlik sınıra takılıp tüm emeği kaybetmesin. Bütçe
+    # dolunca önbellekte olmayan eserler bu çalışmada atlanır; önbellek her 100 eserde kaydedildiği için
+    # bir sonraki çalışma kaldığı yerden devam eder.
+    started = time.monotonic()
+    budget = float(os.environ.get("OL_BUDGET_MINUTES", "150")) * 60
     for i, (w, category, cur) in enumerate(selected):
+        if use_ol and w.qid not in cache and time.monotonic() - started > budget:
+            rejected["Open Library bekliyor (sonraki çalışmada)"] += 1
+            continue
         ol = ol_lookup(w, cache) if use_ol else None
         if use_ol and i % 100 == 0:
             cache_path.write_text(json.dumps(cache))
