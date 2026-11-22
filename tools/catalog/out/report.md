@@ -1,4 +1,4 @@
-# Katalog raporu — sürüm 202611221926
+# Katalog raporu — sürüm 202611222000
 
 - Wikidata'dan gelen benzersiz eser: 3900
 - Kataloğa giren: 1723
@@ -31,8 +31,8 @@
 | --- | ---: |
 | kategori yok | 957 |
 | yazar yok | 490 |
-| ne tanıtım ne kapak var | 375 |
-| Türkçe baskısı yok (İngilizce ad) | 345 |
+| ne tanıtım ne kapak var | 374 |
+| Türkçe baskısı yok (İngilizce ad) | 346 |
 | yinelenen ad+yazar | 4 |
 
 ## En popüler 25 eser
