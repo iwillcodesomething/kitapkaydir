@@ -277,20 +277,30 @@ object Recommender {
             .let { diversifyDeck(it) }
     }
 
-    /** Destede aynı yazarın kitapları art arda gelmesin (sıra korunarak hafifçe karıştırılır). */
+    /**
+     * Destede çeşitlilik: en yüksek puanlıları sırayla alırken son kartlarla aynı kategori, aynı ana tema ve aynı
+     * yazar için ceza uygulanır (gerçek kullanıcı testinde ilk 15 kartın tamamı "fantastik" çıkmıştı; sevilen
+     * distopya kitapları hiç görünmüyordu). Tüm deste değil, en iyi 300 aday yeniden sıralanır.
+     */
     private fun diversifyDeck(list: List<Recommendation>): List<Recommendation> {
+        val window = list.take(300).toMutableList()
         val out = ArrayList<Recommendation>(list.size)
-        val pending = ArrayDeque(list)
-        val deferred = ArrayList<Recommendation>()
-        while (pending.isNotEmpty()) {
-            val r = pending.removeFirst()
-            val recent = out.takeLast(3).map { it.book.author }
-            if (r.book.author in recent && pending.isNotEmpty()) deferred += r else out += r
-            if (deferred.isNotEmpty() && out.takeLast(3).none { it.book.author == deferred.first().book.author }) {
-                out += deferred.removeAt(0)
+        while (window.isNotEmpty()) {
+            val recent = out.takeLast(5)
+            var best = 0
+            var bestScore = Double.NEGATIVE_INFINITY
+            for (k in 0 until minOf(40, window.size)) {
+                val r = window[k]
+                val sameCat = recent.count { it.book.category == r.book.category }
+                val theme = r.book.themeIds.firstOrNull()
+                val sameTheme = if (theme == null) 0 else recent.count { it.book.themeIds.firstOrNull() == theme }
+                val sameAuthor = out.takeLast(3).any { it.book.author == r.book.author }
+                val adj = r.score - 0.45 * sameCat - 0.3 * sameTheme - (if (sameAuthor) 1.5 else 0.0)
+                if (adj > bestScore) { bestScore = adj; best = k }
             }
+            out += window.removeAt(best)
         }
-        return out + deferred
+        return out + list.drop(300)
     }
 
     /**
@@ -302,6 +312,7 @@ object Recommender {
         val young = ageRange == "13–17" || ageRange == "18–24"
         val schoolBoost = if (young) 2.2 else 1.6
         val p = profile(books, user)
+        val authorCounts = books.filter { user[it.id]?.statusEnum == ReadingStatus.READ }.groupingBy { it.author }.eachCount()
         return books
             .filter { user[it.id] == null }
             .filterNot { b ->
@@ -316,18 +327,22 @@ object Recommender {
                 if (s != null && i != null) {
                     val readUpTo = p.readSeries[s] ?: 0
                     score += when {
+                        // Serinin daha sonraki bir kitabı okunduysa öncekiler neredeyse kesin okunmuştur
+                        // (eskiden bu durumda -1 alıyordu: HP 6 okunmuşken HP 2 sona düşüyordu).
+                        readUpTo >= i -> 4.0
                         readUpTo == i - 1 && i > 1 -> 3.0
                         i == 1 -> 0.5
-                        else -> -1.0
+                        else -> -0.5
                     }
                 }
-                if (b.author in p.readAuthors) score += 1.0
+                val authorReads = authorCounts[b.author] ?: 0
+                if (authorReads > 0) score += 1.0 + 0.3 * minOf(authorReads, 3)
                 if (b.easyEntry) score += 0.3
                 // Okul yıllarında sık okunan eserler büyük olasılıkla okunmuştur.
                 if (SchoolClassics.contains(b)) score += schoolBoost
                 score += (p.category[b.category] ?: 0.0) * 0.3
                 // Okuduklarına tematik olarak yakın eserleri okumuş olma olasılığı da daha yüksektir.
-                score += Taste.themeMatch(b, p.taste).first * 0.8
+                score += Taste.themeMatch(b, p.taste).first * 2.0
                 // Okuduklarını okuyanların da okuduğu eserler büyük olasılıkla okunmuştur.
                 score += (p.coread[b.id] ?: 0.0) * 3.0
                 // Okumuş olma olasılığının önseli: çok okunan eserler daha olası.

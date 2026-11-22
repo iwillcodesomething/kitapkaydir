@@ -182,3 +182,14 @@ class Faz6DataQualityTest(unittest.TestCase):
     def test_distopya_tek_basina_bilimkurgu_degil(self):
         row = m.WorkRow(qid="Q1", title_tr="Dava", authors=["Kafka"], year=1925, classes={"Q8261"}, genre_labels={"dystopian novel"})
         self.assertNotEqual(m.categorize(row), "bilimkurgu")
+
+
+class Faz8MappingTest(unittest.TestCase):
+    def test_oyun_kurmacadir(self):
+        r = m.WorkRow(qid="Q1", title_tr="Hamlet", authors=["Shakespeare"], year=1603, classes={"Q25379"})
+        self.assertEqual(m.categorize(r), "klasik")
+
+    def test_fantastik_turlu_edebi_eser(self):
+        r = m.WorkRow(qid="Q2", title_tr="Alice Harikalar Diyarında", authors=["Carroll"], year=1865,
+                      classes={"Q7725634"}, genre_labels={"fantasy", "literary nonsense"})
+        self.assertIsNotNone(m.categorize(r))

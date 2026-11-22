@@ -236,6 +236,7 @@ def build(limit: int, use_ol: bool) -> None:
 
     rejected = Counter()
     candidates = []
+    no_category = []
     for w in works.values():
         cur = curation.get(w.qid, {})
         if (cur.get("exclude") or "").strip() in ("1", "true", "evet"):
@@ -247,6 +248,7 @@ def build(limit: int, use_ol: bool) -> None:
         category = (cur.get("category") or "").strip() or m.categorize(w)
         if category not in m.CATEGORIES:
             rejected["kategori yok"] += 1
+            no_category.append(w)
             continue
         candidates.append((w, category, cur))
 
@@ -254,11 +256,13 @@ def build(limit: int, use_ol: bool) -> None:
     by_cat: dict[str, list] = defaultdict(list)
     for item in candidates:
         by_cat[item[1]].append(item)
-    share = max(50, limit // len(m.CATEGORIES))
+    # Kategori başına üst sınır genişletildi (eskiden roman/klasik/türk 544, diğerleri 272 eserle kesiliyordu;
+    # Beni Asla Bırakma, Dev Şeftali gibi bilinen eserler dışarıda kalıyordu).
+    share = max(150, limit // 4)
     selected = []
     for cat, items in by_cat.items():
         items.sort(key=lambda x: -x[0].sitelinks)
-        selected.extend(items[: share * (2 if cat in ("turk", "roman", "klasik") else 1)])
+        selected.extend(items[:share])
     selected.sort(key=lambda x: -x[0].sitelinks)
     selected = selected[:limit]
     print(f"Open Library zenginleştirmesine giren: {len(selected)}", flush=True)
@@ -317,11 +321,11 @@ def build(limit: int, use_ol: bool) -> None:
     with gzip.open(ASSET, "wt", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
 
-    write_report(books, rejected, len(works), version)
+    write_report(books, rejected, len(works), version, no_category)
     print(f"Katalog yazıldı: {ASSET} ({len(books)} eser, sürüm {version})", flush=True)
 
 
-def write_report(books: list[dict], rejected: Counter, total: int, version: int) -> None:
+def write_report(books: list[dict], rejected: Counter, total: int, version: int, no_category: list | None = None) -> None:
     n = len(books) or 1
     per_cat = Counter(b["category"] for b in books)
     lines = [
@@ -351,6 +355,13 @@ def write_report(books: list[dict], rejected: Counter, total: int, version: int)
         "## En popüler 25 eser",
         "",
         *[f"- {b['title']} — {b['author']} ({b['category']}, {b['year'] or '?'})" for b in books[:25]],
+        "",
+        "## Kategorisiz kalan en bilinen 40 eser (eşlemeyi geliştirmek için)",
+        "",
+        *[
+            f"- {w.title_tr} — {', '.join(w.authors[:1])} · sınıf: {','.join(sorted(w.classes))} · tür: {'; '.join(sorted(w.genre_labels))[:80]} · biçim: {'; '.join(sorted(w.form_labels))[:40]}"
+            for w in sorted(no_category or [], key=lambda w: -w.sitelinks)[:40]
+        ],
     ]
     (OUT_DIR / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
