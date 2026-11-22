@@ -274,7 +274,7 @@ object Recommender {
             // İnternetten yeni gelen eserler, profile uyuyorlarsa destede biraz öne alınır (taze içerik).
             .map { if (it.book.source == com.kitapkaydir.app.data.SOURCE_ONLINE) it.copy(score = it.score + 0.5) else it }
             .sortedByDescending { it.score }
-            .let { diversifyDeck(it) }
+            .let { diversifyDeck(it, Taste.build(books, user).likedThemes.map { t -> t.first }) }
     }
 
     /**
@@ -282,9 +282,11 @@ object Recommender {
      * yazar için ceza uygulanır (gerçek kullanıcı testinde ilk 15 kartın tamamı "fantastik" çıkmıştı; sevilen
      * distopya kitapları hiç görünmüyordu). Tüm deste değil, en iyi 300 aday yeniden sıralanır.
      */
-    private fun diversifyDeck(list: List<Recommendation>): List<Recommendation> {
+    private fun diversifyDeck(list: List<Recommendation>, liked: List<String> = emptyList()): List<Recommendation> {
         val window = list.take(300).toMutableList()
         val out = ArrayList<Recommendation>(list.size)
+        // Sevilen ilk 3 temanın her biri ilk kartlarda en az bir kez temsil edilsin.
+        val uncovered = liked.take(3).toMutableSet()
         while (window.isNotEmpty()) {
             val recent = out.takeLast(5)
             var best = 0
@@ -295,10 +297,13 @@ object Recommender {
                 val theme = r.book.themeIds.firstOrNull()
                 val sameTheme = if (theme == null) 0 else recent.count { it.book.themeIds.firstOrNull() == theme }
                 val sameAuthor = out.takeLast(3).any { it.book.author == r.book.author }
-                val adj = r.score - 0.45 * sameCat - 0.3 * sameTheme - (if (sameAuthor) 1.5 else 0.0)
+                val covers = r.book.themeIds.take(2).any { it in uncovered }
+                val adj = r.score - 0.8 * sameCat - 0.4 * sameTheme - (if (sameAuthor) 1.5 else 0.0) + (if (covers) 0.9 else 0.0)
                 if (adj > bestScore) { bestScore = adj; best = k }
             }
-            out += window.removeAt(best)
+            val picked = window.removeAt(best)
+            uncovered.removeAll(picked.book.themeIds.take(2).toSet())
+            out += picked
         }
         return out + list.drop(300)
     }
