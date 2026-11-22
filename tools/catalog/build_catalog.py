@@ -224,6 +224,15 @@ def load_curation() -> dict[str, dict]:
     return out
 
 
+WATCH = {
+    "Q92640": "Alice Harikalar Diyarında",
+    "Q41567": "Hamlet",
+    "Q130283": "Macbeth",
+    "Q208460": "1984",
+    "Q180736": "Sefiller",
+}
+
+
 def build(limit: int, use_ol: bool) -> None:
     OUT_DIR.mkdir(exist_ok=True)
     CACHE_DIR.mkdir(exist_ok=True)
@@ -233,21 +242,34 @@ def build(limit: int, use_ol: bool) -> None:
 
     works = fetch_wikidata()
     print(f"Toplam benzersiz eser: {len(works)}", flush=True)
+    # Tanı: kullanıcı testinde katalogda bulunamayan bilinen eserlerin Wikidata'dan gelip gelmediği.
+    for qid, name in WATCH.items():
+        w = works.get(qid)
+        if w is None:
+            print(f"İZLENEN {name} ({qid}): Wikidata sonuçlarında YOK", flush=True)
+        else:
+            print(f"İZLENEN {name} ({qid}): sınıf={sorted(w.classes)} yazar={w.authors[:1]} tür={sorted(w.genre_labels)[:4]} "
+                  f"biçim={sorted(w.form_labels)[:3]} bağlantı={w.sitelinks} kategori={m.categorize(w)}", flush=True)
 
     rejected = Counter()
+
+    def reject(w, reason):
+        rejected[reason] += 1
+        if w.qid in WATCH:
+            print(f"İZLENEN {WATCH[w.qid]} elendi: {reason}", flush=True)
     candidates = []
     no_category = []
     for w in works.values():
         cur = curation.get(w.qid, {})
         if (cur.get("exclude") or "").strip() in ("1", "true", "evet"):
-            rejected["editoryal hariç"] += 1
+            reject(w, "editoryal hariç")
             continue
         if not w.authors:
-            rejected["yazar yok"] += 1
+            reject(w, "yazar yok")
             continue
         category = (cur.get("category") or "").strip() or m.categorize(w)
         if category not in m.CATEGORIES:
-            rejected["kategori yok"] += 1
+            reject(w, "kategori yok")
             no_category.append(w)
             continue
         candidates.append((w, category, cur))
@@ -266,6 +288,10 @@ def build(limit: int, use_ol: bool) -> None:
     selected.sort(key=lambda x: -x[0].sitelinks)
     selected = selected[:limit]
     print(f"Open Library zenginleştirmesine giren: {len(selected)}", flush=True)
+    chosen = {w.qid for w, _, _ in selected}
+    for w, cat, _ in candidates:
+        if w.qid in WATCH and w.qid not in chosen:
+            print(f"İZLENEN {WATCH[w.qid]} kategori sınırında elendi ({cat})", flush=True)
 
     books = []
     seen_keys: set = set()
@@ -276,7 +302,7 @@ def build(limit: int, use_ol: bool) -> None:
     budget = float(os.environ.get("OL_BUDGET_MINUTES", "150")) * 60
     for i, (w, category, cur) in enumerate(selected):
         if use_ol and w.qid not in cache and time.monotonic() - started > budget:
-            rejected["Open Library bekliyor (sonraki çalışmada)"] += 1
+            reject(w, "Open Library bekliyor (sonraki çalışmada)")
             continue
         ol = ol_lookup(w, cache) if use_ol else None
         if use_ol and i % 100 == 0:
@@ -284,7 +310,7 @@ def build(limit: int, use_ol: bool) -> None:
             print(f"  {i}/{len(selected)}", flush=True)
         pages = m.plausible_pages((ol or {}).get("pages"), category, w.sitelinks)
         if not m.has_turkish_edition(w.title_tr, w.title_en, (ol or {}).get("isbns") or []):
-            rejected["Türkçe baskısı yok (İngilizce ad)"] += 1
+            reject(w, "Türkçe baskısı yok (İngilizce ad)")
             continue
         easy_override = (cur.get("easy") or "").strip()
         book = {
@@ -312,7 +338,7 @@ def build(limit: int, use_ol: bool) -> None:
         # liste popülerliğe göre sıralı olduğundan ilk gelen en bilinenidir.
         key = (m.normalize(book["title"]), m.normalize(book["author"]))
         if key in seen_keys:
-            rejected["yinelenen ad+yazar"] += 1
+            reject(w, "yinelenen ad+yazar")
             continue
         seen_keys.add(key)
         books.append(book)
