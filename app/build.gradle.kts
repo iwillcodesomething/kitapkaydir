@@ -34,7 +34,7 @@ android {
         targetSdk = 35
         // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
         versionCode = cfg("versionCode", "5").toInt()
-        versionName = "0.7.0-faz7"
+        versionName = "0.8.0-faz8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.

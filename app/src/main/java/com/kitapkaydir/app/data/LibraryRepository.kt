@@ -69,9 +69,53 @@ class LibraryRepository(
             db.bookDao().upsertAll(
                 catalog.books.map { b -> if (b.themes == null && analyzed[b.id] != null) b.copy(themes = analyzed[b.id]) else b },
             )
+            mergeIntoCatalog(catalog.books)
             db.bookDao().deleteUnusedSamples()
         }
         prefs.catalogVersion = catalog.version
+    }
+
+    /**
+     * Katalogda karşılığı olan örnek ve çevrim içi kayıtları katalog eserine bağlar: okuma durumu, oturumlar ve
+     * kaydırma geçmişi katalog kimliğine taşınır, yinelenen kayıt silinir. (Ör. örnek listedeki "1984" ya da
+     * internetten gelen "Harry Potter büyülü taş" → katalogdaki eser.) Eşleşme: ad + yazar ya da ortak ISBN.
+     */
+    private suspend fun mergeIntoCatalog(catalog: List<Book>) {
+        val byKey = HashMap<String, String>()
+        val byIsbn = HashMap<String, String>()
+        for (b in catalog) {
+            byKey.putIfAbsent(dedupeKey(b), b.id)
+            isbnList(b).forEach { byIsbn.putIfAbsent(it, b.id) }
+        }
+        val catalogIds = catalog.map { it.id }.toHashSet()
+        val candidates = db.bookDao().all().filter { (it.isSample || it.source == SOURCE_ONLINE) && it.id !in catalogIds }
+        for (b in candidates) {
+            val target = SAMPLE_TO_CATALOG[b.id]?.takeIf { it in catalogIds }
+                ?: byKey[dedupeKey(b)]
+                ?: isbnList(b).firstNotNullOfOrNull { byIsbn[it] }
+                ?: continue
+            val existing = db.userBookDao().get(target)
+            if (existing == null) db.userBookDao().moveTo(b.id, target) else db.userBookDao().delete(b.id)
+            db.sessionDao().moveTo(b.id, target)
+            db.swipeEventDao().moveTo(b.id, target)
+            db.bookDao().deleteById(b.id)
+        }
+    }
+
+    private companion object {
+        /** Adı katalogdakinden farklı olan örnek kitaplar ("1984" ↔ "Bin Dokuz Yüz Seksen Dört"). */
+        val SAMPLE_TO_CATALOG = mapOf(
+            "bin-dokuz-yuz-seksen-dort" to "Q208460",
+            "ince-memed" to "Q1919989",
+            "ask-i-memnu" to "Q2876569",
+            "mai-ve-siyah" to "Q6104838",
+            "cikolata-fabrikasi" to "Q466605",
+            "dune" to "Q190192",
+            "ve-sonra-hic-kimse" to "Q214132",
+            "sapiens" to "Q12411055",
+            "zamanin-kisa-tarihi" to "Q471726",
+            "kozmos" to "Q1194705",
+        )
     }
 
     suspend fun needingAnalysis(limit: Int): List<Book> = db.bookDao().needingAnalysis(limit)
