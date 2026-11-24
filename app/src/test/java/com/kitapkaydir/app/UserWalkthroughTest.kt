@@ -136,17 +136,17 @@ class UserWalkthroughTest {
             }
             // Deste kaydedilen yanıtlarla yenilenene kadar bekle (kullanıcı da yeni ekranı görünce dokunur).
             try {
-                compose.waitUntil(30_000) { vm.discover.value.deck.take(6).none { it.id in answered } }
+                compose.waitUntil(30_000) { vm.archivePage(vm.discover.value.deck).let { p -> p.isNotEmpty() && p.none { it.id in answered } } }
             } catch (e: Throwable) {
                 val statuses = runBlocking { repo.snapshot().second }
-                val deck = vm.discover.value.deck.take(6)
+                val deck = vm.archivePage(vm.discover.value.deck)
                 throw AssertionError(
                     "Deste yenilenmedi. ekran=$screens mod=${vm.discover.value.mode} kayıtlı yanıt=${statuses.size} " +
                         "deste=${deck.map { it.id + ":" + (statuses[it.id]?.status ?: "-") }} cevaplanan=${answered.size}",
                     e,
                 )
             }
-            val page = vm.discover.value.deck.take(6)
+            val page = vm.archivePage(vm.discover.value.deck)
             if (page.isEmpty()) break
             answered += page.map { it.id }
             val mine = page.filter { it.id in read }

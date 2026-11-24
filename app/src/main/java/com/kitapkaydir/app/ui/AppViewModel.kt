@@ -582,10 +582,19 @@ class AppViewModel(
         _gridSelected.value = _gridSelected.value.let { if (book.id in it) it - book.id else it + book.id }
     }
 
+    private val _gridHidden = MutableStateFlow<Set<String>>(emptySet())
+    /** Yanıtlanan kitaplar, veritabanı yazımı bitmeden ekrandan hemen kalkar (hızlı dokunuşta aynı ekran tekrar gelmesin). */
+    val gridHidden: StateFlow<Set<String>> = _gridHidden.asStateFlow()
+
+    /** 6'lı ekranda gösterilecek kitaplar. */
+    fun archivePage(deck: List<Book>, hidden: Set<String> = _gridHidden.value): List<Book> =
+        deck.asSequence().filter { it.id !in hidden }.take(6).toList()
+
     /** Ekrandaki 6 kitabı kaydeder: seçilenler okudum, diğerleri okumadım. */
     fun submitArchivePage(page: List<Book>) {
         val selected = _gridSelected.value
         _gridSelected.value = emptySet()
+        _gridHidden.value = _gridHidden.value + page.map { it.id }
         viewModelScope.launch {
             for (b in page) {
                 repo.recordSwipe(b.id, if (b.id in selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
@@ -645,6 +654,7 @@ class AppViewModel(
     fun relatedDone() {
         val r = _related.value ?: return
         _related.value = relatedQueue.removeFirstOrNull()
+        _gridHidden.value = _gridHidden.value + r.selected
         viewModelScope.launch {
             val chosen = r.books.filter { it.id in r.selected }
             for (b in chosen) repo.recordSwipe(b.id, ReadingStatus.READ, SwipeMode.ARCHIVE)

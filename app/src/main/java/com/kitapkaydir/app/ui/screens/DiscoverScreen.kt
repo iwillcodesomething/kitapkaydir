@@ -117,6 +117,7 @@ fun DiscoverScreen(
 
         val archiveGrid by vm.archiveGrid.collectAsStateWithLifecycle()
         val gridSelected by vm.gridSelected.collectAsStateWithLifecycle()
+        val gridHidden by vm.gridHidden.collectAsStateWithLifecycle()
         val related by vm.related.collectAsStateWithLifecycle()
         related?.let { r ->
             com.kitapkaydir.app.ui.components.RelatedPrompt(
@@ -206,12 +207,15 @@ fun DiscoverScreen(
                     modifier = Modifier.align(Alignment.Center),
                     action = { OutlinedButton(onClick = { vm.setCategory(null) }) { Text(L.t("Tüm kategoriler", "All categories")) } },
                 )
-                state.mode == SwipeMode.ARCHIVE && archiveGrid -> com.kitapkaydir.app.ui.components.ArchiveGrid(
-                    page = state.deck.take(6),
-                    selected = gridSelected,
-                    onToggle = vm::toggleGrid,
-                    onNext = { vm.submitArchivePage(state.deck.take(6)) },
-                )
+                state.mode == SwipeMode.ARCHIVE && archiveGrid -> {
+                    val page = vm.archivePage(state.deck, gridHidden)
+                    com.kitapkaydir.app.ui.components.ArchiveGrid(
+                        page = page,
+                        selected = gridSelected,
+                        onToggle = vm::toggleGrid,
+                        onNext = { vm.submitArchivePage(page) },
+                    )
+                }
                 else -> SwipeDeck(
                     books = state.deck,
                     allowVertical = state.mode == SwipeMode.DISCOVER,
