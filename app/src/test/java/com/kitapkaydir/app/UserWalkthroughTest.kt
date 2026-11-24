@@ -92,7 +92,10 @@ class UserWalkthroughTest {
     fun `kullanici gibi hizli tarama`() {
         L.override = "tr"
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries()
+            .setQueryExecutor { it.run() }
+            .setTransactionExecutor(java.util.concurrent.Executors.newSingleThreadExecutor())
+            .build()
         val prefs = Prefs(context)
         prefs.updateSettings { it.copy(onlineDiscovery = false, onboarded = true) }
         val repo = LibraryRepository(db, prefs)
