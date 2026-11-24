@@ -120,7 +120,8 @@ class UserWalkthroughTest {
         while (screens < 50) {
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().isNotEmpty() || vm.related.value != null }
             // Seri/yazar sorusu açıksa: okuduklarını işaretle, kaydet.
-            vm.related.value?.let { r ->
+            val r = vm.related.value
+            if (r != null) {
                 prompts++
                 if (prompts == 1) save("21-seri-sorusu")
                 val mine = r.books.filter { it.id in read }
