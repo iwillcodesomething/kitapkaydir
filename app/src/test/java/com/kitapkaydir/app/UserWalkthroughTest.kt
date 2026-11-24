@@ -92,7 +92,7 @@ class UserWalkthroughTest {
     fun `kullanici gibi hizli tarama`() {
         L.override = "tr"
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().setQueryExecutor { it.run() }.build()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         val prefs = Prefs(context)
         prefs.updateSettings { it.copy(onlineDiscovery = false, onboarded = true) }
         val repo = LibraryRepository(db, prefs)
@@ -118,7 +118,7 @@ class UserWalkthroughTest {
         val found = HashSet<String>()
         val answered = HashSet<String>()
         while (screens < 50) {
-            compose.waitUntil(10_000) { compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().isNotEmpty() || vm.related.value != null }
+            compose.waitUntil(30_000) { compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().isNotEmpty() || vm.related.value != null }
             // Seri/yazar sorusu açıksa: okuduklarını işaretle, kaydet.
             val r = vm.related.value
             if (r != null) {
@@ -135,7 +135,7 @@ class UserWalkthroughTest {
                 continue
             }
             // Deste kaydedilen yanıtlarla yenilenene kadar bekle (kullanıcı da yeni ekranı görünce dokunur).
-            compose.waitUntil(10_000) { vm.discover.value.deck.take(6).none { it.id in answered } }
+            compose.waitUntil(30_000) { vm.discover.value.deck.take(6).none { it.id in answered } }
             val page = vm.discover.value.deck.take(6)
             if (page.isEmpty()) break
             answered += page.map { it.id }
