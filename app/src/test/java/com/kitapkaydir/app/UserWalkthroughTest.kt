@@ -126,9 +126,13 @@ class UserWalkthroughTest {
                 if (prompts == 1) save("21-seri-sorusu")
                 val mine = r.books.filter { it.id in read }
                 mine.forEach { compose.onNodeWithTag("rel-" + it.id).performClick() }
-                viaPrompt += mine.size
-                found += mine.map { it.id }
-                answered += mine.map { it.id }
+                compose.waitForIdle()
+                // Ekranda gerçekten işaretlenenler (dokunuş kaçtıysa sayılmaz).
+                val sel = vm.related.value?.selected.orEmpty()
+                if (sel.size != mine.size) log.appendLine("  ! soruda ${mine.size - sel.size} dokunuş kayboldu")
+                viaPrompt += sel.size
+                found += sel
+                answered += sel
                 log.appendLine("  · soru \"${r.title}\": ${mine.size}/${r.books.size} işaretlendi")
                 compose.onNodeWithTag("rel-done").performClick()
                 compose.waitForIdle()
