@@ -83,7 +83,7 @@ jobs:
         if: failure()
         run: |
           for f in $(find . -path "*/test-results/*" -name "*.xml"); do
-            grep -l "<failure" "$f" >/dev/null 2>&1 && { echo "== $f"; grep -A 15 "<failure" "$f" | head -60; }
+            grep -l "<failure" "$f" >/dev/null 2>&1 && { echo "== $f"; grep -A 15 "<failure" "$f" | head -60; grep -n "Suppressed\|Caused by\|Exception:" "$f" | head -30; }
           done || true
 
       - name: Canlı veri testi (uygulama kodu → gerçek Open Library)
