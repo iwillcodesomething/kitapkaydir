@@ -569,7 +569,94 @@ class AppViewModel(
 
     fun dismissQuickRate() { _rateCandidate.value = null }
 
+    // ---- Okuduklarını hızlı ekleme: 6'lı ekran ve seri/yazar sorusu (Faz 10) ----
+
+    private val _archiveGrid = MutableStateFlow(true)
+    /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
+    val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
+    fun setArchiveGrid(on: Boolean) { _archiveGrid.value = on }
+
+    private val _gridSelected = MutableStateFlow<Set<String>>(emptySet())
+    val gridSelected: StateFlow<Set<String>> = _gridSelected.asStateFlow()
+    fun toggleGrid(book: Book) {
+        _gridSelected.value = _gridSelected.value.let { if (book.id in it) it - book.id else it + book.id }
+    }
+
+    /** Ekrandaki 6 kitabı kaydeder: seçilenler okudum, diğerleri okumadım. */
+    fun submitArchivePage(page: List<Book>) {
+        val selected = _gridSelected.value
+        _gridSelected.value = emptySet()
+        viewModelScope.launch {
+            for (b in page) {
+                repo.recordSwipe(b.id, if (b.id in selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            }
+            _undoAvailable.value = true
+            queueRelated(page.filter { it.id in selected })
+            analyzeLibrary()
+        }
+    }
+
+    data class RelatedPromptState(val title: String, val books: List<Book>, val selected: Set<String> = emptySet())
+
+    private val _related = MutableStateFlow<RelatedPromptState?>(null)
+    /** "Bu seriden/yazardan başka hangilerini okudun?" sorusu. */
+    val related: StateFlow<RelatedPromptState?> = _related.asStateFlow()
+    private val relatedQueue = ArrayDeque<RelatedPromptState>()
+    private val askedGroups = HashSet<String>()
+
+    private suspend fun queueRelated(readBooks: List<Book>) {
+        if (readBooks.isEmpty()) return
+        val (all, status) = repo.snapshot()
+        for (b in readBooks) {
+            val series = b.series
+            val group: Pair<String, List<Book>>? = if (series != null) {
+                val others = all.filter { it.series == series && it.id != b.id && status[it.id] == null }
+                    .sortedBy { it.seriesIndex ?: Int.MAX_VALUE }
+                if (others.isNotEmpty()) ("s:$series" to others) else null
+            } else {
+                // Yazarın en bilinen, henüz yanıtlanmamış diğer kitapları (en az 2 tane varsa sor).
+                val others = all.filter { it.author == b.author && it.id != b.id && status[it.id] == null }
+                    .sortedByDescending { it.popularity }.take(8)
+                if (others.size >= 2) ("a:${b.author}" to others) else null
+            }
+            if (group == null || !askedGroups.add(group.first)) continue
+            val title = if (series != null) {
+                L.t("$series serisinden başka hangilerini okudun?", "Which other books of $series have you read?")
+            } else {
+                L.t("${b.author.substringBefore(",")} kitaplarından başka hangilerini okudun?", "Which other books by ${b.author.substringBefore(",")} have you read?")
+            }
+            relatedQueue.addLast(RelatedPromptState(title, group.second))
+        }
+        if (_related.value == null) _related.value = relatedQueue.removeFirstOrNull()
+    }
+
+    fun toggleRelated(book: Book) {
+        val r = _related.value ?: return
+        _related.value = r.copy(selected = if (book.id in r.selected) r.selected - book.id else r.selected + book.id)
+    }
+
+    fun relatedAll() {
+        val r = _related.value ?: return
+        _related.value = r.copy(selected = r.books.map { it.id }.toSet())
+        relatedDone()
+    }
+
+    /** Seçilenler okudum olarak kaydedilir; seçilmeyenler sorulmaz (deste ileride gösterebilir). */
+    fun relatedDone() {
+        val r = _related.value ?: return
+        _related.value = relatedQueue.removeFirstOrNull()
+        viewModelScope.launch {
+            val chosen = r.books.filter { it.id in r.selected }
+            for (b in chosen) repo.recordSwipe(b.id, ReadingStatus.READ, SwipeMode.ARCHIVE)
+            // Seri içinde işaretlenen kitapların yazarı için ayrıca sorulmaz.
+            chosen.forEach { askedGroups += "a:${it.author}" }
+        }
+    }
+
     fun swipe(book: Book, status: ReadingStatus) {
+        if (mode.value == SwipeMode.ARCHIVE && status == ReadingStatus.READ) {
+            viewModelScope.launch { kotlinx.coroutines.delay(300); queueRelated(listOf(book)) }
+        }
         // Keşfet'te her 15 kartta bir, profilin sıradaki sorgusundan yeni kitap getirilir (deste dolu olsa bile).
         if (mode.value == SwipeMode.DISCOVER && ++discoverSwipes % 15 == 0) fetchMore()
         // Okundu işaretlenen kitap için tek dokunuşla beğeni sorulur; başka yöne kaydırmada önceki soru kalkar.
