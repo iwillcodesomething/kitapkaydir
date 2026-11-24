@@ -620,7 +620,7 @@ class AppViewModel(
             val series = b.series
             val group: Pair<String, List<Book>>? = if (series != null) {
                 val others = all.filter { it.series == series && it.id != b.id && status[it.id] == null }
-                    .sortedBy { it.seriesIndex ?: Int.MAX_VALUE }
+                    .sortedBy { it.seriesIndex ?: Int.MAX_VALUE }.take(12)
                 if (others.isNotEmpty()) ("s:$series" to others) else null
             } else {
                 // Yazarın en bilinen, henüz yanıtlanmamış diğer kitapları (en az 2 tane varsa sor).
@@ -630,7 +630,8 @@ class AppViewModel(
             }
             if (group == null || !askedGroups.add(group.first)) continue
             val title = if (series != null) {
-                L.t("$series serisinden başka hangilerini okudun?", "Which other books of $series have you read?")
+                val name = series.removeSuffix(" serisi").removeSuffix(" Serisi")
+                L.t("$name serisinden başka hangilerini okudun?", "Which other books of $name have you read?")
             } else {
                 L.t("${b.author.substringBefore(",")} kitaplarından başka hangilerini okudun?", "Which other books by ${b.author.substringBefore(",")} have you read?")
             }
@@ -650,14 +651,20 @@ class AppViewModel(
         relatedDone()
     }
 
-    /** Seçilenler okudum olarak kaydedilir; seçilmeyenler sorulmaz (deste ileride gösterebilir). */
+    /**
+     * Seçilenler okudum, listede gösterilip seçilmeyenler okumadım olarak kaydedilir. (Kullanıcı denemesinde
+     * Shakespeare sorusundan sonra 3 ekran boyunca Shakespeare oyunları gelmişti; listeyi gören kişi
+     * işaretlemediklerini okumamıştır.)
+     */
     fun relatedDone() {
         val r = _related.value ?: return
         _related.value = relatedQueue.removeFirstOrNull()
-        _gridHidden.value = _gridHidden.value + r.selected
+        _gridHidden.value = _gridHidden.value + r.books.map { it.id }
         viewModelScope.launch {
             val chosen = r.books.filter { it.id in r.selected }
-            for (b in chosen) repo.recordSwipe(b.id, ReadingStatus.READ, SwipeMode.ARCHIVE)
+            for (b in r.books) {
+                repo.recordSwipe(b.id, if (b.id in r.selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            }
             // Seri içinde işaretlenen kitapların yazarı için ayrıca sorulmaz.
             chosen.forEach { askedGroups += "a:${it.author}" }
         }

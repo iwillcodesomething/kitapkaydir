@@ -130,7 +130,10 @@ object ReadPredictor {
                 }
                 val ah = authorHit[b.author] ?: 0
                 val asn = authorSeen[b.author] ?: 0
-                if (ah > 0) s += 1.5 + 3.0 * (ah + 1.0) / (asn + 2.0) else if (asn >= 2) s -= 0.8
+                // Yazarın az bilinen eserleri (Kafka'nın kısa öyküleri, Shakespeare'in az okunan oyunları) aynı
+                // yazardan bir kitap okundu diye öne fırlamasın: etki eserin bilinirliğiyle ölçeklenir.
+                val known = 0.4 + 0.6 * minOf(1.0, ln(1.0 + b.popularity) / 3.5)
+                if (ah > 0) s += (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * known else if (asn >= 2) s -= 0.8
                 val ser = b.series
                 if (ser != null && (seriesHit[ser] ?: 0) > 0) {
                     s += 4.0

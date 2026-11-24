@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -118,7 +120,15 @@ fun RelatedPrompt(
         onDismissRequest = onDone,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    L.t("İşaretlemediklerin \"okumadım\" sayılır.", "Unchecked ones count as \"not read\"."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 books.forEach { b ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onToggle(b) }.padding(vertical = 6.dp).testTag("rel-" + b.id),
@@ -132,7 +142,7 @@ fun RelatedPrompt(
         },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = onDone, modifier = Modifier.testTag("rel-done")) {
-                Text(if (selected.isEmpty()) L.t("Hiçbirini", "None") else L.t("Kaydet (${selected.size})", "Save (${selected.size})"))
+                Text(if (selected.isEmpty()) L.t("Hiçbirini okumadım", "Read none") else L.t("Kaydet (${selected.size})", "Save (${selected.size})"))
             }
         },
         dismissButton = {

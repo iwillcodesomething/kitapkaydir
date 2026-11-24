@@ -132,7 +132,8 @@ class UserWalkthroughTest {
                 if (sel.size != mine.size) log.appendLine("  ! soruda ${mine.size - sel.size} dokunuş kayboldu")
                 viaPrompt += sel.size
                 found += sel
-                answered += sel
+                // İşaretlenmeyenler "okumadım" kaydedilir.
+                answered += r.books.map { it.id }
                 log.appendLine("  · soru \"${r.title}\": ${mine.size}/${r.books.size} işaretlendi")
                 compose.onNodeWithTag("rel-done").performClick()
                 compose.waitForIdle()
