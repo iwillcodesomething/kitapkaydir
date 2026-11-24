@@ -30,7 +30,11 @@ object SchoolClassics {
             .replace(Regex("\\s+"), " ")
             .trim()
 
-    fun contains(book: Book): Boolean {
+    private val memo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    fun contains(book: Book): Boolean = memo.getOrPut(book.id + "|" + book.title) { compute(book) }
+
+    private fun compute(book: Book): Boolean {
         val t = norm(book.title)
         val a = norm(book.author)
         return entries.any { e -> (t == e.title || t.startsWith(e.title + " ")) && e.author in a }

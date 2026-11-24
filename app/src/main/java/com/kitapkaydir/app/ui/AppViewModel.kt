@@ -238,6 +238,7 @@ class AppViewModel(
                     user,
                     seed,
                     repo.prefs.settings.value.ageRange,
+                    repo.prefs.settings.value.categories,
                 )
             }
             DiscoverState(
