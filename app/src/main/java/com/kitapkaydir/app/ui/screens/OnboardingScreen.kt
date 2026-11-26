@@ -302,8 +302,9 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
     val user = remember(lib) { lib.mapNotNull { it.user }.associateBy { it.bookId } }
     val books = remember(lib, categories) {
         val all = lib.map { it.book }
-        val pool = if (categories.isEmpty()) all else all.filter { it.category in categories }
-        Recommender.archiveDeck(pool, user, LocalDate.now().toEpochDay(), ageRange).take(80)
+        // Tüm katalog kullanılır: seçilen kategoriler önsel olarak öne alınır, okul klasikleri gibi diğer
+        // raflardan okunanlar da yakalanır (motor her kaydırmada okurun kategorilerini kendisi öğrenir).
+        Recommender.archiveDeck(all, user, LocalDate.now().toEpochDay(), ageRange, categories).take(80)
     }
     val readCount = lib.count { it.status == ReadingStatus.READ }
 

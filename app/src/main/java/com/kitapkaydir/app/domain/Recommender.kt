@@ -316,49 +316,11 @@ object Recommender {
      * "Okumuş olabileceklerin" sıralaması (arşiv modu). Yönerge v2, Bölüm 7.2.
      * Okunan serinin devamı ve okunan yazarlar öne alınır; reddedilen serinin devamı gösterilmez.
      */
-    fun archiveDeck(books: List<Book>, user: Map<String, UserBook>, seed: Long, ageRange: String? = null): List<Book> {
-        // Genç okurlar okul kitaplarını daha yakın zamanda okumuştur.
-        val young = ageRange == "13–17" || ageRange == "18–24"
-        val schoolBoost = if (young) 2.2 else 1.6
-        val p = profile(books, user)
-        val authorCounts = books.filter { user[it.id]?.statusEnum == ReadingStatus.READ }.groupingBy { it.author }.eachCount()
-        return books
-            .filter { user[it.id] == null }
-            .filterNot { b ->
-                val s = b.series
-                val i = b.seriesIndex
-                s != null && i != null && (p.rejectedSeries[s] ?: Int.MAX_VALUE) < i
-            }
-            .map { b ->
-                val s = b.series
-                val i = b.seriesIndex
-                var score = 0.0
-                if (s != null && i != null) {
-                    val readUpTo = p.readSeries[s] ?: 0
-                    score += when {
-                        // Serinin daha sonraki bir kitabı okunduysa öncekiler neredeyse kesin okunmuştur
-                        // (eskiden bu durumda -1 alıyordu: HP 6 okunmuşken HP 2 sona düşüyordu).
-                        readUpTo >= i -> 4.0
-                        readUpTo == i - 1 && i > 1 -> 3.0
-                        i == 1 -> 0.5
-                        else -> -0.5
-                    }
-                }
-                val authorReads = authorCounts[b.author] ?: 0
-                if (authorReads > 0) score += 1.0 + 0.3 * minOf(authorReads, 3)
-                if (b.easyEntry) score += 0.3
-                // Okul yıllarında sık okunan eserler büyük olasılıkla okunmuştur.
-                if (SchoolClassics.contains(b)) score += schoolBoost
-                score += (p.category[b.category] ?: 0.0) * 0.3
-                // Okuduklarına tematik olarak yakın eserleri okumuş olma olasılığı da daha yüksektir.
-                score += Taste.themeMatch(b, p.taste).first * 2.0
-                // Okuduklarını okuyanların da okuduğu eserler büyük olasılıkla okunmuştur.
-                score += (p.coread[b.id] ?: 0.0) * 3.0
-                // Okumuş olma olasılığının önseli: çok okunan eserler daha olası.
-                score += pop(b) * 0.6
-                b to score + jitter(b.id, seed)
-            }
-            .sortedByDescending { it.second }
-            .map { it.first }
-    }
+    fun archiveDeck(
+        books: List<Book>,
+        user: Map<String, UserBook>,
+        seed: Long,
+        ageRange: String? = null,
+        preferred: Set<String> = emptySet(),
+    ): List<Book> = ReadPredictor.rank(books, user, seed, ageRange, preferred)
 }

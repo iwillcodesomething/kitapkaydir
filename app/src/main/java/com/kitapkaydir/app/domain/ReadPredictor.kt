@@ -1,0 +1,153 @@
+package com.kitapkaydir.app.domain
+
+import com.kitapkaydir.app.data.Book
+import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.data.UserBook
+import com.kitapkaydir.app.data.statusEnum
+import com.kitapkaydir.app.data.themeIds
+import kotlin.math.ln
+import kotlin.math.sqrt
+
+/**
+ * "Okumuş olabileceklerin" motoru (Faz 9).
+ *
+ * Kullanıcının her kaydırması bir gözlemdir: gösterilen kitap okunmuş mu, okunmamış mı. Motor bu gözlemlerden
+ * okurun kendine özgü okuma olasılıklarını öğrenir ve her kaydırmadan sonra desteyi yeniden sıralar:
+ *
+ *  - Özellik başına gözlenen isabet oranı (beta düzeltmeli): kategori, popülerlik dilimi, dönem, okul klasiği,
+ *    ilk üç tema. Örn. "bu okur bilim kurgu gösterildiğinde %40 okumuş, polisiye gösterildiğinde %2".
+ *    Etki = log-odds(özelliğin oranı) − log-odds(okurun genel oranı); az gözlenen kategoriye küçük bir keşif payı.
+ *  - Yapısal sinyaller: aynı yazardan okunan kitap (yazarın gösterilen kitaplarındaki isabetiyle), aynı seriden
+ *    okunan kitap, anonim eş-okuma komşuları.
+ *  - Önsel (hiç gözlem yokken): popülerlik, okul klasiği (yaşa göre), ilk açılışta seçilen kategoriler;
+ *    gözlem arttıkça etkisi azalır.
+ *
+ * Ölçüm (tools/sim, gerçek katalog, 16'şar sentetik okur, okunan 100 kitap): okunanların ilk 300 kartta
+ * bulunma oranı eski motorda %52–53, bu motorda %61–64; ilk 500 kartta %69–70 → %75–79.
+ */
+object ReadPredictor {
+
+    private const val ALPHA = 4.0
+    private const val UCB = 1.0
+
+    private fun logit(p: Double): Double {
+        val q = p.coerceIn(1e-3, 0.999)
+        return ln(q / (1 - q))
+    }
+
+    private fun popBucket(b: Book): Int = minOf(9, (ln(1.0 + b.popularity) / 0.5).toInt())
+
+    private fun era(b: Book): String {
+        val y = b.year ?: return "na"
+        return when {
+            y < 1800 -> "a"
+            y < 1900 -> "b"
+            y < 1950 -> "c"
+            y < 2000 -> "d"
+            else -> "e"
+        }
+    }
+
+    /** Okundu sayılan yanıtlar: okudum, okuyorum, bıraktım (başlamış). */
+    fun isHit(u: UserBook): Boolean = when (u.statusEnum) {
+        ReadingStatus.READ, ReadingStatus.READING, ReadingStatus.DROPPED -> true
+        else -> false
+    }
+
+    private data class Feat(val key: String, val weight: Double)
+
+    private fun features(b: Book, school: Boolean): List<Feat> = buildList {
+        add(Feat("c:" + b.category, 1.0))
+        add(Feat("p:" + popBucket(b), 1.5))
+        add(Feat("e:" + era(b), 0.6))
+        if (school) add(Feat("school", 1.0))
+        b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
+    }
+
+    fun rank(
+        books: List<Book>,
+        user: Map<String, UserBook>,
+        seed: Long,
+        ageRange: String? = null,
+        preferred: Set<String> = emptySet(),
+    ): List<Book> {
+        val young = ageRange == "13–17" || ageRange == "18–24"
+        val schoolPrior = if (young) 1.8 else 1.2
+        val school = HashMap<String, Boolean>(books.size)
+        books.forEach { school[it.id] = SchoolClassics.contains(it) }
+
+        // Gözlemler
+        val byId = books.associateBy { it.id }
+        val shown = user.keys.mapNotNull { byId[it] }
+        val hits = shown.filter { isHit(user.getValue(it.id)) }
+        val n = shown.size
+        val base = (hits.size + 1.0) / (n + 12.0)
+        val lb = logit(base)
+
+        val hit = HashMap<String, Int>()
+        val seen = HashMap<String, Int>()
+        for (b in shown) {
+            val h = isHit(user.getValue(b.id))
+            for (f in features(b, school[b.id] == true)) {
+                seen[f.key] = (seen[f.key] ?: 0) + 1
+                if (h) hit[f.key] = (hit[f.key] ?: 0) + 1
+            }
+        }
+        val authorHit = hits.groupingBy { it.author }.eachCount()
+        val authorSeen = shown.groupingBy { it.author }.eachCount()
+        val seriesHit = hits.mapNotNull { it.series }.groupingBy { it }.eachCount()
+        // Okunmadığı söylenen serinin sonraki kitapları gösterilmez.
+        val rejectedSeries = HashMap<String, Int>()
+        for (b in shown) {
+            val s = b.series ?: continue
+            val i = b.seriesIndex ?: continue
+            val st = user.getValue(b.id).statusEnum
+            if (st == ReadingStatus.NOT_READ || st == ReadingStatus.NOT_INTERESTED) {
+                rejectedSeries[s] = minOf(rejectedSeries[s] ?: Int.MAX_VALUE, i)
+            }
+        }
+        val coread = HashMap<String, Double>()
+        for (h in hits) CoReadingModel.neighbors[h.id]?.forEach { (t, sc) -> coread[t] = (coread[t] ?: 0.0) + sc }
+        val priorScale = maxOf(0.3, 1.0 - n / 120.0)
+
+        return books.asSequence()
+            .filter { user[it.id] == null }
+            .filterNot { b ->
+                val s = b.series
+                val i = b.seriesIndex
+                s != null && i != null && (rejectedSeries[s] ?: Int.MAX_VALUE) < i && (seriesHit[s] ?: 0) == 0
+            }
+            .map { b ->
+                val isSchool = school[b.id] == true
+                var s = 0.9 * (ln(1.0 + b.popularity) - 2.5) + (if (isSchool) schoolPrior else 0.0) +
+                    (if (b.category in preferred) 1.0 else 0.0)
+                s *= priorScale
+                for (f in features(b, isSchool)) {
+                    val sh = seen[f.key] ?: continue
+                    var rate = ((hit[f.key] ?: 0) + ALPHA * base) / (sh + ALPHA)
+                    if (f.key.startsWith("c:")) rate += UCB * sqrt(rate * (1 - rate) / (sh + ALPHA))
+                    s += f.weight * (logit(rate) - lb)
+                }
+                val ah = authorHit[b.author] ?: 0
+                val asn = authorSeen[b.author] ?: 0
+                // Yazarın az bilinen eserleri (Kafka'nın kısa öyküleri, Shakespeare'in az okunan oyunları) aynı
+                // yazardan bir kitap okundu diye öne fırlamasın: etki eserin bilinirliğiyle ölçeklenir.
+                val known = 0.4 + 0.6 * minOf(1.0, ln(1.0 + b.popularity) / 3.5)
+                if (ah > 0) s += (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * known else if (asn >= 2) s -= 0.8
+                val ser = b.series
+                if (ser != null && (seriesHit[ser] ?: 0) > 0) {
+                    s += 4.0
+                    // Okunan kitabın hemen devamı ya da öncesi en olası olandır.
+                    val idx = b.seriesIndex
+                    if (idx != null && hits.any { it.series == ser && it.seriesIndex != null && kotlin.math.abs(it.seriesIndex - idx) == 1 }) s += 1.0
+                }
+                s += (coread[b.id] ?: 0.0) * 6.0
+                // Gün içinde sabit, çok küçük bir çeşitlilik.
+                s += ((b.id.hashCode().toLong() * 31 + seed).mod(1000L)) / 1000.0 * 0.05
+                b to s
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .toList()
+    }
+}

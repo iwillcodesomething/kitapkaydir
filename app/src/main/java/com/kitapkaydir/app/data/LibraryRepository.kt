@@ -289,6 +289,10 @@ class LibraryRepository(
     }
 
     /** Durum verilmiş eserler ve durumları (anonim katkı ve grup ilerlemesi için). */
+    /** Tüm kitaplar ve durum haritası (tek seferlik okuma). */
+    suspend fun snapshot(): Pair<List<Book>, Map<String, UserBook>> =
+        db.bookDao().all() to db.userBookDao().all().associateBy { it.bookId }
+
     suspend fun allBooksWithStatus(): List<Pair<Book, UserBook>> {
         val books = db.bookDao().all().associateBy { it.id }
         return db.userBookDao().all().mapNotNull { ub -> books[ub.bookId]?.let { it to ub } }

@@ -115,9 +115,40 @@ fun DiscoverScreen(
             }
         }
 
+        val archiveGrid by vm.archiveGrid.collectAsStateWithLifecycle()
+        val gridSelected by vm.gridSelected.collectAsStateWithLifecycle()
+        val gridHidden by vm.gridHidden.collectAsStateWithLifecycle()
+        val related by vm.related.collectAsStateWithLifecycle()
+        related?.let { r ->
+            com.kitapkaydir.app.ui.components.RelatedPrompt(
+                title = r.title,
+                books = r.books,
+                selected = r.selected,
+                onToggle = vm::toggleRelated,
+                onAll = vm::relatedAll,
+                onDone = vm::relatedDone,
+            )
+        }
+        if (state.mode == SwipeMode.ARCHIVE) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+                SegmentedButton(
+                    selected = archiveGrid,
+                    onClick = { vm.setArchiveGrid(true) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                ) { Text(L.t("6'lı hızlı tarama", "Quick scan (6)")) }
+                SegmentedButton(
+                    selected = !archiveGrid,
+                    onClick = { vm.setArchiveGrid(false) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                ) { Text(L.t("Kart kart", "One by one")) }
+            }
+        }
+
         Text(
             text = if (state.mode == SwipeMode.DISCOVER) {
                 L.t("Sağa okudum · Sola ilgimi çekmedi · Yukarı okumak istiyorum · Aşağı emin değilim", "Right: read · Left: not for me · Up: want to read · Down: not sure")
+            } else if (archiveGrid) {
+                L.t("Okuduklarına dokun, sonra \"sonraki 6\". Her ekrandan sonra sıradakiler sana göre seçilir.", "Tap the ones you've read, then \"next 6\". Each screen picks the next ones for you.")
             } else {
                 L.t("Daha önce okuduklarını hızlıca ekle: sağa okudum, sola okumadım.", "Quickly add books you've read: right if you read it, left if not.")
             },
@@ -176,6 +207,15 @@ fun DiscoverScreen(
                     modifier = Modifier.align(Alignment.Center),
                     action = { OutlinedButton(onClick = { vm.setCategory(null) }) { Text(L.t("Tüm kategoriler", "All categories")) } },
                 )
+                state.mode == SwipeMode.ARCHIVE && archiveGrid -> {
+                    val page = vm.archivePage(state.deck, gridHidden)
+                    com.kitapkaydir.app.ui.components.ArchiveGrid(
+                        page = page,
+                        selected = gridSelected,
+                        onToggle = vm::toggleGrid,
+                        onNext = { vm.submitArchivePage(page) },
+                    )
+                }
                 else -> SwipeDeck(
                     books = state.deck,
                     allowVertical = state.mode == SwipeMode.DISCOVER,
