@@ -1,0 +1,16 @@
+# Kararlar günlüğü
+
+Yalnızca eklenir; eski satır silinmez. Bir kararı değiştirmek için yeni satır yazılır ve eskisine atıf yapılır.
+
+| # | Tarih | Karar | Kim | Gerekçe |
+|---|---|---|---|---|
+| 1 | 2026-11 | Google Play'de herkese açık yayın; geliştirici hesabı Ekrem adına. | Ekrem | — |
+| 2 | 2026-11 | Bulut: Firebase (Supabase değil); isteğe bağlı, uygulama onsuz tam çalışır. | Ekrem | Dış API bağımlılığına karşı. |
+| 3 | 2026-11 | Reklam destekli gelir modeli. | Ekrem | — |
+| 4 | 2026-11 | Kaydırma: yukarı = "okumak istiyorum"; tarafsız "satın al" bağlantısı. | Ekrem | — |
+| 5 | 2026-11 | Küçük özel okuma grupları (aile) v1'de; anonim eş-okuma verisi yalnızca açık izinle; yaş aralığı sorusu isteğe bağlı. | Ekrem | — |
+| 6 | 2026-11 | Katalog derleme zamanında Wikidata + Open Library'den üretilir, cihaza gömülür; düşük kaliteli veri yok. | Ekrem | — |
+| 7 | 2026-11 | "Okumuş olabileceklerin" hedefi: en az %60, tercihen %70 isabet. | Ekrem | Faz 9–10'da 50 ekranda 70/100 ölçüldü. |
+| 8 | 2026-12-03 | Sürüm sayımı yeniden başladı: bugünkü durum V0; V1…V10; **V10 = 1.0.0 Play Store çıkışı**. | Ekrem | — |
+| 9 | 2026-12-03 | Çalışma modeli: sohbet "moderatör", geliştirmeyi Claude Code ajanı yapar; hafıza depodaki `CLAUDE.md` + `docs/` dosyalarıdır. | Ekrem | Uzun sohbette unutmayı önlemek. |
+| 10 | 2026-12-03 | Kapalı test (12 kişi / 14 gün) V7 derlemesiyle başlar, V9–V10 paralel ilerler. | Moderatör | 14 günlük saat çıkışı geciktirmesin. |
