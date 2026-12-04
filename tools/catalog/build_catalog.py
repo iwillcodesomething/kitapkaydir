@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""KitapKaydır katalog veri hattı (Yönerge v2, Bölüm 6.1).
+"""KitapKaydır katalog veri hattı (Yönerge v2, Bölüm 6.1; V1 genişletmesi).
 
 Geliştirme zamanında çalışır; kullanıcı telefonları bu kaynaklara bağlanmaz.
 
-1. Wikidata (CC0): Türkçe Vikipedi maddesi olan edebi eserler, yazarları, türleri, yılları.
-2. Open Library: eşleşen baskıların kapak kimliği, sayfa sayısı ve ISBN'leri.
-   (Not: Open Library toplu veri dosyaları onlarca GB olduğundan, sınırlı sayıda eser için
-   saniyede en fazla bir istekle, tanımlanmış User-Agent ile arama uç noktası kullanılır.
-   Yanıtlar önbelleğe alınır; aynı eser için tekrar istek atılmaz.)
-3. curation.csv: editoryal katman (kategori düzeltme, giriş kolaylığı, hariç tutma).
-4. Kalite kapısı + rapor.
+1. Wikidata (CC0), ayrı sorgular hâlinde (sonuçlar birleşir, aynı eser bir kez sayılır):
+   a) Türkçe Vikipedi maddesi olan yazılı eserler (sınıf başına; "Türkiye'de bilinir" sinyali),
+   b) Türk yazarların / Türkçe eserlerin tümü (Türkçe Vikipedi maddesi şartı olmadan),
+   c) çocuk/genç ve edebiyat ödülleri (Newbery, Carnegie, Andersen, Astrid Lindgren, Hugo, Nebula, Booker, Nobel),
+   d) kişisel gelişim / popüler psikoloji eserleri,
+   e) kıyas listelerinde olup yukarıdakilerin kaçırdığı eserler (Wikidata arama ile kimlik çözümü; bulunamazsa
+      Open Library) — editoryal tohum. Raporda ayrı sayılır.
+2. Open Library: kapak, sayfa, ISBN, konu etiketleri ve popülerlik (okuma listesi / puan sayısı).
+3. curation.csv: editoryal katman (kategori, kolay başlangıç, hariç tutma, Türkçe ad, yetişkin işareti).
+4. Kalite kapısı + rapor (kıyas listesi kapsamı dahil).
 
 Çıktı: app/src/main/assets/catalog.json.gz ve tools/catalog/out/report.md
 
-Kullanım: python3 tools/catalog/build_catalog.py [--limit 3000] [--no-openlibrary]
+Kullanım: python3 tools/catalog/build_catalog.py [--limit 4500] [--no-openlibrary]
 """
 from __future__ import annotations
 
@@ -32,7 +35,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-import mapping as m
+import benchmark as bm  # noqa: E402
+import mapping as m  # noqa: E402
 import themes as th  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,13 +45,16 @@ OUT_DIR = HERE / "out"
 CACHE_DIR = HERE / ".cache"
 ASSET = ROOT / "app" / "src" / "main" / "assets" / "catalog.json.gz"
 
-USER_AGENT = "KitapKaydir-catalog/1.0 (https://github.com/iwillcodesomething/kitapkaydir)"
+USER_AGENT = "KitapKaydir-catalog/1.1 (https://github.com/iwillcodesomething/kitapkaydir)"
 SPARQL = "https://query.wikidata.org/sparql"
 OL_SEARCH = "https://openlibrary.org/search.json"
 
+MIN_CATALOG = 3000
+MAX_CATALOG = 5000
+
 QUERY = """
 SELECT ?work (SAMPLE(?tTr) AS ?titleTr) (SAMPLE(?tEn) AS ?titleEn) (SAMPLE(?dTr) AS ?descTr)
-  (SAMPLE(?sl) AS ?sitelinks) (MIN(?p) AS ?pub)
+  (SAMPLE(?sl) AS ?sitelinks) (MIN(?p) AS ?pub) (SAMPLE(?trArt) AS ?trwiki)
   (GROUP_CONCAT(DISTINCT ?aName; separator="|") AS ?authors)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?ac), "entity/"); separator="|") AS ?authorCountries)
   (GROUP_CONCAT(DISTINCT ?gEn; separator="|") AS ?genres)
@@ -56,15 +63,15 @@ SELECT ?work (SAMPLE(?tTr) AS ?titleTr) (SAMPLE(?tEn) AS ?titleEn) (SAMPLE(?dTr)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?c), "entity/"); separator="|") AS ?countries)
   (GROUP_CONCAT(DISTINCT STRAFTER(STR(?l), "entity/"); separator="|") AS ?langs)
   (SAMPLE(?sName) AS ?seriesLabel) (SAMPLE(?ord) AS ?ordinal)
+  %(extra_select)s
 WHERE {
-  ?work wdt:P31 wd:%(cls)s .
-  ?article schema:about ?work ; schema:isPartOf <https://tr.wikipedia.org/> .
+  %(select)s
   ?work wikibase:sitelinks ?sl . FILTER(?sl >= %(minlinks)d)
-  ?work rdfs:label ?tTr . FILTER(LANG(?tTr) = "tr")
+  %(title)s
   OPTIONAL { ?work rdfs:label ?tEn . FILTER(LANG(?tEn) = "en") }
   OPTIONAL { ?work schema:description ?dTr . FILTER(LANG(?dTr) = "tr") }
   OPTIONAL {
-    ?work wdt:P50 ?a .
+    ?work wdt:P50|wdt:P170 ?a .
     OPTIONAL { ?a rdfs:label ?aTr . FILTER(LANG(?aTr) = "tr") }
     OPTIONAL { ?a rdfs:label ?aEn . FILTER(LANG(?aEn) = "en") }
     BIND(COALESCE(?aTr, ?aEn) AS ?aName)
@@ -87,6 +94,83 @@ WHERE {
 GROUP BY ?work
 """
 
+TR_ARTICLE = "?trArt schema:about ?work ; schema:isPartOf <https://tr.wikipedia.org/> ."
+TITLE_REQUIRED = '?work rdfs:label ?tTr . FILTER(LANG(?tTr) = "tr")\n  OPTIONAL { ' + TR_ARTICLE + " }"
+TITLE_OPTIONAL = 'OPTIONAL { ?work rdfs:label ?tTr . FILTER(LANG(?tTr) = "tr") }\n  OPTIONAL { ' + TR_ARTICLE + " }"
+TITLE_TRWIKI = TR_ARTICLE + '\n  ?work rdfs:label ?tTr . FILTER(LANG(?tTr) = "tr")'
+
+WORK_CLASSES = "wd:Q7725634 wd:Q8261 wd:Q47461344 wd:Q571 wd:Q149537 wd:Q1279564 wd:Q25379"
+
+TURKISH_SELECT = """
+  VALUES ?cls { %s }
+  ?work wdt:P31 ?cls .
+  { ?work wdt:P407 wd:Q256 } UNION { ?work wdt:P407 wd:Q36730 } UNION
+  { ?work wdt:P50/wdt:P27 wd:Q43 } UNION { ?work wdt:P50/wdt:P27 wd:Q12560 }
+""" % WORK_CLASSES
+
+# Ödül grupları: (ad, kitle, Wikidata İngilizce etiketleri). Etiketle eşleşir; QID ezberlenmez.
+AWARDS = [
+    ("cocuk-odulleri", "cocuk", ["Newbery Medal", "Newbery Honor", "Carnegie Medal", "Carnegie Medal in Literature",
+                                 "Yoto Carnegie Medal", "Hans Christian Andersen Award", "Astrid Lindgren Memorial Award",
+                                 "Guardian Children's Fiction Prize", "Deutscher Jugendliteraturpreis"]),
+    ("bilimkurgu-odulleri", None, ["Hugo Award for Best Novel", "Nebula Award for Best Novel",
+                                   "Locus Award for Best Fantasy Novel", "World Fantasy Award—Novel"]),
+    ("booker", None, ["Booker Prize", "International Booker Prize"]),
+    ("nobel", None, ["Nobel Prize in Literature"]),
+]
+
+AWARD_SELECT = """
+  VALUES ?awl { %(labels)s }
+  ?award rdfs:label ?awl .
+  { ?work wdt:P166 ?award . } UNION { ?work wdt:P50 ?awAuthor . ?awAuthor wdt:P166 ?award . }
+  VALUES ?cls { %(classes)s }
+  ?work wdt:P31 ?cls .
+"""
+
+SELFHELP_LABELS = ["self-help", "self-help book", "personal development", "popular psychology", "positive psychology",
+                   "personal finance", "happiness", "habit", "productivity", "mindfulness", "leadership",
+                   "emotional intelligence", "motivation", "success", "interpersonal relationship", "self-esteem"]
+SELFHELP_SELECT = """
+  VALUES ?gl { %s }
+  ?g rdfs:label ?gl .
+  { ?work wdt:P136 ?g } UNION { ?work wdt:P921 ?g }
+  VALUES ?cls { wd:Q571 wd:Q47461344 wd:Q7725634 }
+  ?work wdt:P31 ?cls .
+""" % " ".join(f'"{x}"@en' for x in SELFHELP_LABELS)
+
+DETAILS_QUERY = """
+SELECT ?work
+  (GROUP_CONCAT(DISTINCT ?alt; separator="|") AS ?altTr)
+  (GROUP_CONCAT(DISTINCT ?ot; separator="|") AS ?origTitles)
+  (GROUP_CONCAT(DISTINCT ?audEn; separator="|") AS ?audiences)
+  (MIN(?ma) AS ?minAge)
+WHERE {
+  VALUES ?work { %s }
+  OPTIONAL { ?work skos:altLabel ?alt . FILTER(LANG(?alt) = "tr") }
+  OPTIONAL { ?work wdt:P1476 ?ot . }
+  OPTIONAL { ?work wdt:P2360 ?au . ?au rdfs:label ?audEn . FILTER(LANG(?audEn) = "en") }
+  OPTIONAL { ?work wdt:P2899 ?ma . }
+}
+GROUP BY ?work
+"""
+
+ENTITY_SEARCH = """
+SELECT ?item ?aLabel ?sl WHERE {
+  SERVICE wikibase:mwapi {
+    bd:serviceParam wikibase:api "EntitySearch" ; wikibase:endpoint "www.wikidata.org" ;
+                    mwapi:search %(search)s ; mwapi:language "%(lang)s" .
+    ?item wikibase:apiOutputItem mwapi:item .
+  }
+  ?item wdt:P50|wdt:P170 ?a .
+  ?a rdfs:label ?aLabel . FILTER(LANG(?aLabel) IN ("en", "tr"))
+  ?item wikibase:sitelinks ?sl .
+}
+"""
+
+
+def sparql_literal(text: str) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
 
 def http_get_json(url: str, retries: int = 4, timeout: int = 120) -> dict:
     last: Exception | None = None
@@ -95,130 +179,336 @@ def http_get_json(url: str, retries: int = 4, timeout: int = 120) -> dict:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ConnectionError) as e:
             last = e
             time.sleep(5 * (attempt + 1))
     raise RuntimeError(f"İstek başarısız: {url[:120]} ({last})")
 
 
-TURKISH_FILTER = """
-  VALUES ?cls { wd:Q7725634 wd:Q8261 wd:Q47461344 wd:Q571 wd:Q149537 wd:Q1279564 }
-  ?work wdt:P31 ?cls .
-  { ?work wdt:P407 wd:Q256 } UNION { ?work wdt:P407 wd:Q36730 } UNION
-  { ?work wdt:P50/wdt:P27 wd:Q43 } UNION { ?work wdt:P50/wdt:P27 wd:Q12560 }
-"""
+def sparql(query: str, retries: int = 2, timeout: int = 90) -> list[dict]:
+    url = SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
+    rows = http_get_json(url, retries=retries, timeout=timeout)["results"]["bindings"]
+    return [{k: r[k]["value"] for k in r} for r in rows]
 
 
-def turkish_query(minlinks: int) -> str:
-    """Türk eserleri için ayrı, daha düşük eşikli sorgu (genel sorguda az site bağlantısı nedeniyle eleniyorlar)."""
-    q = QUERY.replace("  ?work wdt:P31 wd:%(cls)s .\n", TURKISH_FILTER)
-    return q % {"minlinks": minlinks}
+def build_query(select: str, minlinks: int, title: str = TITLE_REQUIRED, extra_select: str = "") -> str:
+    return QUERY % {"select": select, "minlinks": minlinks, "title": title, "extra_select": extra_select}
+
+
+def merge_row(works: dict[str, m.WorkRow], v: dict, source: str, cls: str | None = None) -> m.WorkRow | None:
+    qid = m.qid_of(v.get("work"))
+    if not qid:
+        return None
+    split = lambda key: [x for x in (v.get(key) or "").split("|") if x]  # noqa: E731
+    w = works.get(qid)
+    if w is None:
+        w = m.WorkRow(qid=qid, title_tr=v.get("titleTr") or "")
+        works[qid] = w
+    if not w.title_tr and v.get("titleTr"):
+        w.title_tr = v["titleTr"]
+    w.sources.add(source)
+    if cls:
+        w.classes.add(cls if (cls in m.FICTION_CLASSES or cls in m.GENERAL_CLASSES) else "Q7725634")
+    elif not w.classes:
+        w.classes.add("Q7725634")
+    w.sitelinks = max(w.sitelinks, int(float(v.get("sitelinks", "0"))))
+    w.has_trwiki = w.has_trwiki or bool(v.get("trwiki"))
+    w.title_en = w.title_en or v.get("titleEn")
+    w.description_tr = w.description_tr or v.get("descTr")
+    for a in split("authors"):
+        if a not in w.authors and not (a.startswith("Q") and a[1:].isdigit()):
+            w.authors.append(a)
+    w.author_countries.update(split("authorCountries"))
+    year = m.parse_year(v.get("pub"))
+    if year is not None and (w.year is None or year < w.year):
+        w.year = year
+    w.genre_labels.update(split("genres"))
+    w.form_labels.update(split("forms"))
+    w.subject_labels.update(split("mainSubjects"))
+    w.countries.update(split("countries"))
+    w.languages.update(split("langs"))
+    w.awards.update(split("awardNames"))
+    if v.get("seriesLabel") and not w.series_title:
+        w.series_title = v["seriesLabel"]
+        w.series_index = m.parse_ordinal(v.get("ordinal"))
+    return w
+
+
+def run_job(works: dict, name: str, make_query, thresholds, source: str, cls: str | None = None) -> int:
+    """Eşik yükselterek dener (zaman aşımında daha az eser)."""
+    for minlinks in thresholds:
+        try:
+            rows = sparql(make_query(minlinks))
+        except RuntimeError as e:
+            print(f"Wikidata {name} eşik {minlinks} başarısız: {e}", flush=True)
+            time.sleep(10)
+            continue
+        for v in rows:
+            merge_row(works, v, source, cls)
+        print(f"Wikidata {name} (en az {minlinks} site bağlantısı): {len(rows)} eser", flush=True)
+        time.sleep(3)
+        return len(rows)
+    return 0
 
 
 def fetch_wikidata() -> dict[str, m.WorkRow]:
-    """Sınıf başına gruplanmış sorgu. Zaman aşımında site bağlantısı eşiği yükseltilerek yeniden denenir."""
     works: dict[str, m.WorkRow] = {}
-    jobs = [("tr", None)] + [("cls", c) for c in list(m.FICTION_CLASSES) + list(m.GENERAL_CLASSES)]
-    for kind, cls in jobs:
-        rows = None
-        thresholds = (1, 2, 3, 5) if kind == "tr" else (3, 5, 8, 12)
-        for minlinks in thresholds:
-            if kind == "tr":
-                query = turkish_query(minlinks)
-            elif cls == "Q25379":
-                # Oyunlar Wikidata'da genellikle "oyun" sınıfıyla değil, biçim (P7937) ya da tür (P136) olarak
-                # "oyun / trajedi / komedi" ile işaretli (Hamlet, Macbeth P31=oyun sorgusunda çıkmıyordu).
-                query = QUERY.replace(
-                    "  ?work wdt:P31 wd:%(cls)s .\n",
-                    "  ?work wdt:P31|wdt:P7937|wdt:P136 ?pl . VALUES ?pl { wd:Q25379 wd:Q80930 wd:Q40831 }\n",
-                ) % {"minlinks": minlinks}
-            else:
-                query = QUERY % {"cls": cls, "minlinks": minlinks}
-            cls = cls or "Türk eserleri"
-            url = SPARQL + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
-            try:
-                rows = http_get_json(url, retries=2, timeout=90)["results"]["bindings"]
-                print(f"Wikidata {cls} (en az {minlinks} site bağlantısı): {len(rows)} eser", flush=True)
-                break
-            except RuntimeError as e:
-                print(f"Wikidata {cls} eşik {minlinks} başarısız: {e}", flush=True)
-                time.sleep(10)
-        for r in rows or []:
-            v = {k: r[k]["value"] for k in r}
-            qid = m.qid_of(v.get("work"))
-            if not qid or not v.get("titleTr"):
-                continue
-            split = lambda key: [x for x in (v.get(key) or "").split("|") if x]  # noqa: E731
-            w = works.get(qid) or m.WorkRow(qid=qid, title_tr=v["titleTr"])
-            works[qid] = w
-            if cls in m.FICTION_CLASSES or cls in m.GENERAL_CLASSES:
-                w.classes.add(cls)
-            else:
-                w.classes.add("Q7725634")
-            w.sitelinks = max(w.sitelinks, int(float(v.get("sitelinks", "0"))))
-            w.title_en = w.title_en or v.get("titleEn")
-            w.description_tr = w.description_tr or v.get("descTr")
-            for a in split("authors"):
-                if a not in w.authors and not a.startswith("Q"):
-                    w.authors.append(a)
-            w.author_countries.update(split("authorCountries"))
-            year = m.parse_year(v.get("pub"))
-            if year is not None and (w.year is None or year < w.year):
-                w.year = year
-            w.genre_labels.update(split("genres"))
-            w.form_labels.update(split("forms"))
-            w.subject_labels.update(split("mainSubjects"))
-            w.countries.update(split("countries"))
-            w.languages.update(split("langs"))
-            if v.get("seriesLabel") and not w.series_title:
-                w.series_title = v["seriesLabel"]
-                w.series_index = m.parse_ordinal(v.get("ordinal"))
-        time.sleep(3)
+    # a) Türkçe Vikipedi maddesi olan eserler, sınıf başına.
+    for cls in list(m.FICTION_CLASSES) + list(m.GENERAL_CLASSES):
+        if cls == "Q25379":
+            # Oyunlar Wikidata'da çoğunlukla biçim (P7937) ya da tür (P136) olarak işaretli (Hamlet, Macbeth).
+            select = "?work wdt:P31|wdt:P7937|wdt:P136 ?pl . VALUES ?pl { wd:Q25379 wd:Q80930 wd:Q40831 }"
+        else:
+            select = f"?work wdt:P31 wd:{cls} ."
+        run_job(works, f"trwiki {cls}", lambda n, s=select: build_query(s, n, TITLE_TRWIKI), (1, 2, 3, 5, 8, 12),
+                "trwiki", cls)
+    # b) Türk yazarlar / Türkçe eserler (Türkçe Vikipedi maddesi şartı yok; Türkçe ad şart).
+    run_job(works, "Türk eserleri", lambda n: build_query(TURKISH_SELECT, n, TITLE_REQUIRED), (1, 2, 3, 5), "turk")
+    # c) Ödüller (eserin ya da yazarının). Türkçe ad şart.
+    for name, _kitle, labels in AWARDS:
+        sel = AWARD_SELECT % {"labels": " ".join(f'"{x}"@en' for x in labels), "classes": WORK_CLASSES}
+        extra = '(GROUP_CONCAT(DISTINCT ?awl; separator="|") AS ?awardNames)'
+        run_job(works, f"ödül {name}", lambda n, s=sel, e=extra: build_query(s, n, TITLE_REQUIRED, e), (2, 3, 5, 8),
+                "odul:" + name)
+    # d) Kişisel gelişim / popüler psikoloji. Türkçe ad yoksa Open Library'deki Türkçe baskıdan aranır.
+    run_job(works, "kişisel gelişim", lambda n: build_query(SELFHELP_SELECT, n, TITLE_OPTIONAL), (1, 2, 3, 5),
+            "gelisim")
     return works
 
 
-def ol_lookup(work: m.WorkRow, cache: dict) -> dict | None:
-    """Open Library'de eseri arar; Türkçe baskısı olan sonucu tercih eder."""
+def fetch_details(works: dict[str, m.WorkRow], qids: list[str]) -> None:
+    """Seçilen eserler için takma adlar, özgün ad, hedef kitle, en düşük yaş (hafif ayrı sorgu)."""
+    qids = [q for q in qids if q.startswith("Q")]
+    for i in range(0, len(qids), 150):
+        batch = qids[i:i + 150]
+        try:
+            rows = sparql(DETAILS_QUERY % " ".join("wd:" + q for q in batch), retries=3)
+        except RuntimeError as e:
+            print(f"Ayrıntı sorgusu atlandı ({i}): {e}", flush=True)
+            continue
+        for v in rows:
+            w = works.get(m.qid_of(v.get("work")) or "")
+            if not w:
+                continue
+            split = lambda key: [x for x in (v.get(key) or "").split("|") if x]  # noqa: E731
+            w.tr_aliases.update(split("altTr"))
+            w.original_titles.update(split("origTitles"))
+            w.audience_labels.update(split("audiences"))
+            try:
+                w.min_age = int(float(v["minAge"])) if v.get("minAge") else w.min_age
+            except ValueError:
+                pass
+        time.sleep(1)
+    print(f"Ayrıntılar alındı: {len(qids)} eser", flush=True)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Open Library
+# ---------------------------------------------------------------------------------------------------------------
+
+OL_FIELDS = ("key,title,author_name,cover_i,number_of_pages_median,isbn,language,first_publish_year,edition_count,"
+             "subject,ratings_count,readinglog_count,want_to_read_count")
+_last_ol = [0.0]
+
+
+def ol_get(params: dict) -> dict:
+    """Open Library'ye saniyede en fazla bir istek (önceki isteğin süresi de sayılır)."""
+    wait = 1.0 - (time.monotonic() - _last_ol[0])
+    if wait > 0:
+        time.sleep(wait)
+    try:
+        return http_get_json(OL_SEARCH + "?" + urllib.parse.urlencode(params), timeout=60)
+    except RuntimeError as e:
+        print(f"  OL atlandı: {e}", flush=True)
+        return {"docs": []}
+    finally:
+        _last_ol[0] = time.monotonic()
+
+
+def ol_result(doc: dict) -> dict:
+    return {
+        "olKey": doc.get("key"),
+        "coverId": doc.get("cover_i"),
+        "pages": doc.get("number_of_pages_median"),
+        "isbns": m.pick_isbns(doc.get("isbn", [])),
+        "subjects": (doc.get("subject") or [])[:60],
+        "readinglog": doc.get("readinglog_count") or 0,
+        "ratings": doc.get("ratings_count") or 0,
+        "year": doc.get("first_publish_year"),
+        "authors": (doc.get("author_name") or [])[:2],
+        "title": doc.get("title"),
+    }
+
+
+def ol_fresh(entry) -> bool:
+    return entry is None or (isinstance(entry, dict) and "readinglog" in entry)
+
+
+def ol_lookup(work: m.WorkRow, cache: dict, allow_network: bool) -> dict | None:
+    """Open Library'de eseri arar; Türkçe baskısı olan sonucu tercih eder. Önbellekteki eski kayıt (popülerlik
+    alanı olmayan) anahtarıyla tek istekte yenilenir; ağ bütçesi dolmuşsa eski kayıt olduğu gibi kullanılır."""
     cached = cache.get(work.qid, "yok")
-    # Tema çıkarımı için konu etiketleri gerekir; eski önbellek kayıtları (subjects alanı olmayan) yeniden sorgulanır.
-    if cached is None or (isinstance(cached, dict) and "subjects" in cached):
+    if cached != "yok" and (ol_fresh(cached) or not allow_network):
         return cached
+    if cached == "yok" and not allow_network:
+        return None
+    if isinstance(cached, dict) and cached.get("olKey"):
+        data = ol_get({"q": f'key:"{cached["olKey"]}"', "fields": OL_FIELDS, "limit": "1"})
+        docs = data.get("docs", [])
+        if docs:
+            cache[work.qid] = {**cached, **ol_result(docs[0])}
+        else:
+            cache[work.qid] = {**cached, "readinglog": 0, "ratings": 0}
+        return cache[work.qid]
     author = work.authors[0] if work.authors else ""
     queries = [work.title_tr]
-    if work.title_en and m.normalize(work.title_en) != m.normalize(work.title_tr):
-        queries.append(work.title_en)
+    for t in [work.title_en, *sorted(work.original_titles)]:
+        if t and all(m.normalize(t) != m.normalize(q) for q in queries):
+            queries.append(t)
     best = None
-    for title in queries:
-        params = {
-            "title": title,
-            "author": author,
-            "fields": "key,title,cover_i,number_of_pages_median,isbn,language,first_publish_year,edition_count,subject",
-            "limit": "5",
-        }
-        try:
-            data = http_get_json(OL_SEARCH + "?" + urllib.parse.urlencode(params), timeout=60)
-        except RuntimeError as e:
-            print(f"  OL atlandı {work.qid}: {e}", flush=True)
-            data = {"docs": []}
-        time.sleep(1.0)  # Open Library'ye saniyede en fazla bir istek
-        docs = data.get("docs", [])
+    for title in queries[:3]:
+        data = ol_get({"title": title, "author": author, "fields": OL_FIELDS, "limit": "5"})
         target = m.normalize(title)
-        docs = [d for d in docs if m.normalize(d.get("title", "")) == target]
+        docs = [d for d in data.get("docs", []) if m.normalize(d.get("title", "")) == target]
         docs.sort(key=lambda d: ("tur" not in d.get("language", []), -(d.get("edition_count") or 0)))
         if docs:
             best = docs[0]
             break
-    result = None
-    if best:
-        result = {
-            "olKey": best.get("key"),
-            "coverId": best.get("cover_i"),
-            "pages": best.get("number_of_pages_median"),
-            "isbns": m.pick_isbns(best.get("isbn", [])),
-            "subjects": (best.get("subject") or [])[:60],
-        }
+    result = ol_result(best) if best else None
     cache[work.qid] = result
     return result
+
+
+def ol_turkish_title(title: str, author: str, cache: dict) -> str | None:
+    """Open Library'de eserin Türkçe baskısının adı (varsa). Sonuç önbelleğe alınır."""
+    key = "trtitle:" + m.normalize(title) + "|" + m.normalize(author)
+    if key in cache:
+        return cache[key]
+    data = ol_get({"q": f"{title} language:tur", "author": author, "limit": "3",
+                   "fields": "key,title,language,editions,editions.title,editions.language"})
+    found = None
+    for d in data.get("docs", []):
+        eds = (d.get("editions") or {}).get("docs") or []
+        for e in eds:
+            if "tur" in (e.get("language") or []) and e.get("title"):
+                found = e["title"].strip()
+                break
+        if found:
+            break
+    cache[key] = found
+    return found
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Kıyas listesi tohumu
+# ---------------------------------------------------------------------------------------------------------------
+
+def find_in_pool(entry: bm.Entry, works: dict[str, m.WorkRow], by_author: dict) -> m.WorkRow | None:
+    parts = m.normalize(entry.author).split()
+    pool = by_author.get(parts[-1], []) if parts else []
+    orig = m.normalize(entry.original) if entry.original else None
+    for w in sorted(pool, key=lambda w: -w.sitelinks):
+        if w.title_tr and m.title_matches(entry.title, w.title_tr, w.tr_aliases):
+            return w
+        if orig and any(m.normalize(x or "") == orig for x in [w.title_en, *sorted(w.original_titles)]):
+            return w
+    return None
+
+
+def resolve_wikidata(entry: bm.Entry) -> str | None:
+    """Wikidata varlık aramasıyla eserin kimliği: yazarı (P50/P170) eşleşen en bilinen sonuç."""
+    tries = []
+    if entry.original:
+        tries.append((entry.original, "en"))
+    tries.append((entry.title, "tr"))
+    for text, lang in tries:
+        try:
+            rows = sparql(ENTITY_SEARCH % {"search": sparql_literal(text), "lang": lang}, retries=2, timeout=60)
+        except RuntimeError as e:
+            print(f"  Varlık araması başarısız ({text}): {e}", flush=True)
+            continue
+        time.sleep(1)
+        cands = [(int(float(r.get("sl", "0"))), m.qid_of(r.get("item"))) for r in rows
+                 if m.author_matches(entry.author, r.get("aLabel", ""))]
+        if cands:
+            return max(cands)[1]
+    return None
+
+
+def resolve_openlibrary(entry: bm.Entry, cache: dict) -> dict | None:
+    key = "seed:" + m.normalize(entry.title) + "|" + m.normalize(entry.author)
+    if key in cache and ol_fresh(cache[key]):
+        return cache[key]
+    found = None
+    for title in [t for t in (entry.original, entry.title) if t]:
+        data = ol_get({"title": title, "author": entry.author, "fields": OL_FIELDS, "limit": "5"})
+        target = m.normalize(title)
+        docs = [d for d in data.get("docs", []) if m.normalize(d.get("title", "")) == target
+                and any(m.author_matches(entry.author, a) for a in d.get("author_name") or [])]
+        docs.sort(key=lambda d: -(d.get("readinglog_count") or 0))
+        if docs:
+            found = ol_result(docs[0])
+            break
+    cache[key] = found
+    return found
+
+
+def seed_benchmarks(works: dict[str, m.WorkRow], cache: dict) -> dict[str, list[bm.Entry]]:
+    """Kıyas listelerindeki eserleri havuzda bulur; yoksa Wikidata'da kimliğini çözer, o da yoksa Open Library.
+    Dönen sözlük: eser kimliği → o esere karşılık gelen kıyas satırları (zorunlu alınır)."""
+    entries = bm.turk_okur() + bm.ekrem()
+    by_author: dict[str, list[m.WorkRow]] = defaultdict(list)
+    for w in works.values():
+        for a in w.authors:
+            for tok in set(m.normalize(a).split()):
+                by_author[tok].append(w)
+    seeded: dict[str, list[bm.Entry]] = defaultdict(list)
+    to_fetch: dict[str, list[bm.Entry]] = defaultdict(list)
+    stats = Counter()
+    for e in entries:
+        w = find_in_pool(e, works, by_author)
+        if w is not None:
+            seeded[w.qid].append(e)
+            stats["havuzda"] += 1
+            continue
+        qid = resolve_wikidata(e)
+        if qid and qid in works:
+            seeded[qid].append(e)
+            works[qid].sources.add("tohum")
+            stats["havuzda (kimlikle)"] += 1
+        elif qid:
+            to_fetch[qid].append(e)
+        else:
+            ol = resolve_openlibrary(e, cache)
+            if ol and ol.get("olKey"):
+                qid = "ol:" + ol["olKey"].rsplit("/", 1)[-1]
+                w = works.get(qid) or m.WorkRow(qid=qid, title_tr="")
+                works[qid] = w
+                w.sources.add("tohum-openlibrary")
+                w.authors = w.authors or list(ol.get("authors") or [e.author])[:1]
+                if ol.get("year") and not w.year:
+                    w.year = m.parse_year(f"{ol['year']}-01-01")
+                cache[qid] = ol
+                seeded[qid].append(e)
+                stats["Open Library"] += 1
+            else:
+                stats["bulunamadı"] += 1
+                print(f"  Kıyas eseri bulunamadı: {e.title} — {e.author}", flush=True)
+    qids = list(to_fetch)
+    for i in range(0, len(qids), 60):
+        sel = "VALUES ?work { %s }" % " ".join("wd:" + q for q in qids[i:i + 60])
+        try:
+            rows = sparql(build_query(sel, 0, TITLE_OPTIONAL), retries=3)
+        except RuntimeError as e:
+            print(f"Tohum sorgusu başarısız: {e}", flush=True)
+            continue
+        for v in rows:
+            w = merge_row(works, v, "tohum")
+            if w:
+                seeded[w.qid].extend(to_fetch.get(w.qid, []))
+                stats["Wikidata tohumu"] += len(to_fetch.get(w.qid, []))
+    print(f"Kıyas tohumu: {dict(stats)}", flush=True)
+    return seeded
 
 
 def load_curation() -> dict[str, dict]:
@@ -243,116 +533,181 @@ WATCH = {
 }
 
 
+def award_kind(w: m.WorkRow) -> str | None:
+    for name, kitle, labels in AWARDS:
+        if kitle and ("odul:" + name in w.sources or set(labels) & w.awards):
+            return kitle
+    return None
+
+
+def pre_score(w: m.WorkRow) -> int:
+    return w.sitelinks + (15 if w.has_trwiki else 0) + (10 if any(s.startswith("odul:") for s in w.sources) else 0)
+
+
 def build(limit: int, use_ol: bool) -> None:
     OUT_DIR.mkdir(exist_ok=True)
     CACHE_DIR.mkdir(exist_ok=True)
     cache_path = CACHE_DIR / "openlibrary.json"
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
     curation = load_curation()
+    started = time.monotonic()
+    budget = float(os.environ.get("OL_BUDGET_MINUTES", "150")) * 60
 
     works = fetch_wikidata()
-    print(f"Toplam benzersiz eser: {len(works)}", flush=True)
-    # Tanı: kullanıcı testinde katalogda bulunamayan bilinen eserlerin Wikidata'dan gelip gelmediği.
+    print(f"Toplam benzersiz eser (Wikidata): {len(works)}", flush=True)
+    seeded = seed_benchmarks(works, cache) if use_ol else {}
+    cache_path.write_text(json.dumps(cache))
+    print(f"Toplam benzersiz eser (tohum dahil): {len(works)}", flush=True)
     for qid, name in WATCH.items():
         w = works.get(qid)
-        if w is None:
-            print(f"İZLENEN {name} ({qid}): Wikidata sonuçlarında YOK", flush=True)
-        else:
-            print(f"İZLENEN {name} ({qid}): sınıf={sorted(w.classes)} yazar={w.authors[:1]} tür={sorted(w.genre_labels)[:4]} "
-                  f"biçim={sorted(w.form_labels)[:3]} bağlantı={w.sitelinks} kategori={m.categorize(w)}", flush=True)
+        print(f"İZLENEN {name} ({qid}): " + ("YOK" if w is None else
+              f"kaynak={sorted(w.sources)} yazar={w.authors[:1]} bağlantı={w.sitelinks} kategori={m.categorize(w)}"),
+              flush=True)
 
     rejected = Counter()
+    no_category = []
 
     def reject(w, reason):
         rejected[reason] += 1
         if w.qid in WATCH:
             print(f"İZLENEN {WATCH[w.qid]} elendi: {reason}", flush=True)
+
+    # Yetişkin sınıfı yazar başına sınır: yalnızca ödül sorgusundan gelen eserlerden yazar başına en bilinen 5'i.
+    award_only = defaultdict(list)
+    for w in works.values():
+        if w.sources and all(s.startswith("odul:") for s in w.sources) and w.authors:
+            award_only[w.authors[0]].append(w)
+    award_drop = set()
+    for ws in award_only.values():
+        ws.sort(key=lambda w: -w.sitelinks)
+        award_drop.update(w.qid for w in ws[5:])
+
     candidates = []
-    no_category = []
     for w in works.values():
         cur = curation.get(w.qid, {})
+        bench = seeded.get(w.qid, [])
         if (cur.get("exclude") or "").strip() in ("1", "true", "evet"):
             reject(w, "editoryal hariç")
+            continue
+        if w.qid in award_drop and not bench:
+            reject(w, "ödül kaynağı: yazar başına 5 eser sınırı")
             continue
         if not w.authors:
             reject(w, "yazar yok")
             continue
         category = (cur.get("category") or "").strip() or m.categorize(w)
+        if category not in m.CATEGORIES and bench:
+            # Kıyas listesindeki eser editoryal kategoriyle alınır (curation.csv ile aynı statü).
+            category = next((e.category for e in bench if e.category in m.CATEGORIES), None) or "roman"
         if category not in m.CATEGORIES:
             reject(w, "kategori yok")
             no_category.append(w)
             continue
-        candidates.append((w, category, cur))
+        candidates.append((w, category, cur, bench))
 
-    # Kategori başına dengeli seçim: her kategoriden popülerliğe göre en fazla pay kadar.
+    # Ön seçim: kategori başına pay, Open Library'ye girecekler (zorunlu kıyas eserleri önce).
     by_cat: dict[str, list] = defaultdict(list)
+    forced = []
     for item in candidates:
-        by_cat[item[1]].append(item)
-    # Kategori başına üst sınır genişletildi (eskiden roman/klasik/türk 544, diğerleri 272 eserle kesiliyordu;
-    # Beni Asla Bırakma, Dev Şeftali gibi bilinen eserler dışarıda kalıyordu).
-    share = max(150, limit // 4)
-    selected = []
+        (forced if item[3] else by_cat[item[1]]).append(item)
+    share = max(200, limit // 3)
+    pre = []
     for cat, items in by_cat.items():
-        items.sort(key=lambda x: -x[0].sitelinks)
-        selected.extend(items[:share])
-    selected.sort(key=lambda x: -x[0].sitelinks)
-    selected = selected[:limit]
-    print(f"Open Library zenginleştirmesine giren: {len(selected)}", flush=True)
-    chosen = {w.qid for w, _, _ in selected}
-    for w, cat, _ in candidates:
-        if w.qid in WATCH and w.qid not in chosen:
-            print(f"İZLENEN {WATCH[w.qid]} kategori sınırında elendi ({cat})", flush=True)
+        items.sort(key=lambda x: -pre_score(x[0]))
+        pre.extend(items[:share])
+    pre.sort(key=lambda x: -pre_score(x[0]))
+    pre = forced + pre[: int(limit * 1.2)]
+    print(f"Open Library zenginleştirmesine giren: {len(pre)} (zorunlu kıyas: {len(forced)})", flush=True)
 
-    books = []
-    seen_keys: set = set()
-    # Zaman bütçesi: Open Library yavaşladığında iş 5 saatlik sınıra takılıp tüm emeği kaybetmesin. Bütçe
-    # dolunca önbellekte olmayan eserler bu çalışmada atlanır; önbellek her 100 eserde kaydedildiği için
-    # bir sonraki çalışma kaldığı yerden devam eder.
-    started = time.monotonic()
-    budget = float(os.environ.get("OL_BUDGET_MINUTES", "150")) * 60
-    for i, (w, category, cur) in enumerate(selected):
-        if use_ol and w.qid not in cache and time.monotonic() - started > budget:
+    fetch_details(works, [w.qid for w, _, _, _ in pre])
+
+    built = []
+    for i, (w, category, cur, bench) in enumerate(pre):
+        allow = use_ol and time.monotonic() - started <= budget
+        if use_ol and w.qid not in cache and not allow:
             reject(w, "Open Library bekliyor (sonraki çalışmada)")
             continue
-        ol = ol_lookup(w, cache) if use_ol else None
+        ol = ol_lookup(w, cache, allow) if use_ol else None
         if use_ol and i % 100 == 0:
             cache_path.write_text(json.dumps(cache))
-            print(f"  {i}/{len(selected)}", flush=True)
-        pages = m.plausible_pages((ol or {}).get("pages"), category, w.sitelinks)
-        if not m.has_turkish_edition(w.title_tr, w.title_en, (ol or {}).get("isbns") or []):
+            print(f"  {i}/{len(pre)} ({int((time.monotonic() - started) / 60)} dk)", flush=True)
+        ol = ol or {}
+        # Türkçe ad önceliği: curation → Wikidata tr etiketi → Open Library Türkçe baskı → kıyas listesi.
+        title = (cur.get("title_tr") or "").strip()
+        title_source = "curation" if title else None
+        if not title and w.title_tr:
+            title, title_source = w.title_tr, "wikidata"
+        if not title and use_ol and allow and ("gelisim" in w.sources):
+            t = ol_turkish_title(w.title_en or next(iter(w.original_titles), ""), w.authors[0], cache)
+            if t:
+                title, title_source = t, "openlibrary"
+        if not title and bench:
+            title, title_source = bench[0].title, "kiyas"
+        if not title:
+            reject(w, "Türkçe adı yok")
+            continue
+        if title_source == "wikidata" and not bench and \
+                not m.has_turkish_edition(title, w.title_en, ol.get("isbns") or []):
             reject(w, "Türkçe baskısı yok (İngilizce ad)")
             continue
+        if not w.year and ol.get("year"):
+            w.year = m.parse_year(f"{ol['year']}-01-01")
+        pages = m.plausible_pages(ol.get("pages"), category, w.sitelinks)
         easy_override = (cur.get("easy") or "").strip()
+        subjects = list(ol.get("subjects") or [])
+        bench_kitle = next((e.kitle for e in bench if e.kitle), None)
+        clean = m.clean_title(title)
         book = {
             "id": w.qid,
-            "title": m.clean_title(w.title_tr),
+            "title": clean,
             "author": ", ".join(w.authors[:2]),
             "year": w.year,
             "category": category,
             "pages": pages,
-            "description": m.clean_description(w.description_tr, w.title_tr),
-            "coverId": (ol or {}).get("coverId"),
+            "description": m.clean_description(w.description_tr, title),
+            "coverId": ol.get("coverId"),
             "series": w.series_title,
             "seriesIndex": w.series_index if w.series_title else None,
             "easy": (easy_override in ("1", "true", "evet")) if easy_override else m.easy_entry(category, pages),
-            "popularity": w.sitelinks,
-            "isbns": (ol or {}).get("isbns") or [],
+            "popularity": m.popularity(w.sitelinks, ol.get("readinglog"), ol.get("ratings")),
+            "isbns": ol.get("isbns") or [],
             # Wikidata tür etiketleri + Open Library konu etiketlerinden temalar (okur profili için).
-            "themes": th.themes_for(sorted(w.genre_labels) + sorted(w.subject_labels) + list((ol or {}).get("subjects") or [])),
+            "themes": th.themes_for(sorted(w.genre_labels) + sorted(w.subject_labels) + subjects),
+            "audience": m.audience(w.audience_labels, w.genre_labels, subjects, award_kind(w), category, bench_kitle),
+            "minAge": w.min_age if w.min_age and 0 < w.min_age < 21 else None,
+            "adult": m.is_adult(w.genre_labels, subjects, cur.get("adult")),
+            "aliases": m.aliases(clean, w.title_en, w.original_titles, w.tr_aliases,
+                                 extra=[e.title for e in bench] + [w.title_tr if title_source != "wikidata" else None],
+                                 series=w.series_title, series_index=w.series_index),
         }
         ok, reason = m.quality_gate(book)
         if not ok:
-            rejected[reason] += 1
+            reject(w, reason)
             continue
-        # Aynı ad ve yazarla ikinci kez gelen eser (ör. romanın ayrı bir Wikidata kaydı) alınmaz;
-        # liste popülerliğe göre sıralı olduğundan ilk gelen en bilinenidir.
+        score = book["popularity"] + (15 if w.has_trwiki else 0) + \
+            (10 if any(s.startswith("odul:") for s in w.sources) else 0)
+        built.append((book, score, bool(bench), w, title_source))
+    cache_path.write_text(json.dumps(cache))
+
+    # Son kesim: 3000–5000 bandı; popülerlik + trwiki + ödül puanı. Kıyas eserleri her zaman kalır.
+    built.sort(key=lambda x: (not x[2], -x[1]))
+    books, seen_keys, seen_ids, per_cat = [], set(), set(), Counter()
+    cap = max(300, limit // 4)
+    sources_of = {}
+    for book, score, is_bench, w, title_source in built:
         key = (m.normalize(book["title"]), m.normalize(book["author"]))
-        if key in seen_keys:
+        if key in seen_keys or book["id"] in seen_ids:
             reject(w, "yinelenen ad+yazar")
             continue
+        if not is_bench and (len(books) >= limit or per_cat[book["category"]] >= cap):
+            reject(w, "katalog sınırı (popülerlik kesimi)")
+            continue
         seen_keys.add(key)
+        seen_ids.add(book["id"])
+        per_cat[book["category"]] += 1
         books.append(book)
-    cache_path.write_text(json.dumps(cache))
+        sources_of[book["id"]] = (sorted(w.sources), title_source)
+    books.sort(key=lambda b: -b["popularity"])
 
     version = int(dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M"))
     payload = {
@@ -365,24 +720,59 @@ def build(limit: int, use_ol: bool) -> None:
     with gzip.open(ASSET, "wt", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
 
-    write_report(books, rejected, len(works), version, no_category)
+    write_report(books, rejected, len(works), version, no_category, sources_of)
     print(f"Katalog yazıldı: {ASSET} ({len(books)} eser, sürüm {version})", flush=True)
 
 
-def write_report(books: list[dict], rejected: Counter, total: int, version: int, no_category: list | None = None) -> None:
+def benchmark_section(books: list[dict], sources_of: dict) -> list[str]:
+    lines = []
+    for name, entries, target in (("Türk okur kıyas listesi", bm.turk_okur(), 180), ("Ekrem'in 39 seçimi", bm.ekrem(), 35)):
+        found, missing = bm.coverage(entries, books)
+        auto = [b for _, b in found if not any(s.startswith("tohum") for s in sources_of.get(b["id"], ([], None))[0])]
+        lines += [
+            f"## {name}: {len(found)}/{len(entries)} (hedef ≥ {target})",
+            "",
+            f"- Genel sorgularla gelen: {len(auto)}; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): "
+            f"{len(found) - len(auto)}",
+            f"- Türkçe adı kıyas listesinden alınan: "
+            f"{sum(1 for _, b in found if sources_of.get(b['id'], ([], None))[1] == 'kiyas')}",
+            "",
+            "Eksikler:" if missing else "Eksik yok.",
+            *[f"- {e.title} — {e.author}" for e in missing],
+            "",
+        ]
+    return lines
+
+
+def write_report(books: list[dict], rejected: Counter, total: int, version: int, no_category: list | None = None,
+                 sources_of: dict | None = None) -> None:
     n = len(books) or 1
+    sources_of = sources_of or {}
     per_cat = Counter(b["category"] for b in books)
+    per_src = Counter(s for b in books for s in sources_of.get(b["id"], ([], None))[0])
+    per_aud = Counter(b.get("audience") or "bilinmiyor" for b in books)
     lines = [
         f"# Katalog raporu — sürüm {version}",
         "",
-        f"- Wikidata'dan gelen benzersiz eser: {total}",
-        f"- Kataloğa giren: {len(books)}",
+        f"- Aday benzersiz eser (Wikidata + tohum): {total}",
+        f"- Kataloğa giren: {len(books)} (hedef {MIN_CATALOG}–{MAX_CATALOG})",
         f"- Kapağı olan: {sum(1 for b in books if b['coverId'])} (%{100 * sum(1 for b in books if b['coverId']) // n})",
         f"- Sayfa sayısı olan: {sum(1 for b in books if b['pages'])} (%{100 * sum(1 for b in books if b['pages']) // n})",
         f"- Teması çıkarılan: {sum(1 for b in books if b.get('themes'))} (%{100 * sum(1 for b in books if b.get('themes')) // n})",
         f"- Tanıtım cümlesi olan: {sum(1 for b in books if b['description'])} (%{100 * sum(1 for b in books if b['description']) // n})",
         f"- ISBN'i olan: {sum(1 for b in books if b['isbns'])}",
+        f"- Takma adı olan: {sum(1 for b in books if b.get('aliases'))}",
         f"- Kolay başlangıç işaretli: {sum(1 for b in books if b['easy'])}",
+        f"- Yetişkin içerik işaretli: {sum(1 for b in books if b.get('adult'))}",
+        f"- En düşük yaşı bilinen: {sum(1 for b in books if b.get('minAge'))}",
+        f"- Kitle: {', '.join(f'{k} {v}' for k, v in per_aud.most_common())}",
+        "",
+        *benchmark_section(books, sources_of),
+        "## Kaynaklar (bir eser birden çok kaynaktan gelebilir)",
+        "",
+        "| Kaynak | Eser |",
+        "| --- | ---: |",
+        *[f"| {k} | {v} |" for k, v in per_src.most_common()],
         "",
         "## Kategoriler",
         "",
@@ -398,7 +788,7 @@ def write_report(books: list[dict], rejected: Counter, total: int, version: int,
         "",
         "## En popüler 25 eser",
         "",
-        *[f"- {b['title']} — {b['author']} ({b['category']}, {b['year'] or '?'})" for b in books[:25]],
+        *[f"- {b['title']} — {b['author']} ({b['category']}, {b['year'] or '?'}, {b['popularity']})" for b in books[:25]],
         "",
         "## Kategorisiz kalan en bilinen 40 eser (eşlemeyi geliştirmek için)",
         "",
@@ -412,7 +802,7 @@ def write_report(books: list[dict], rejected: Counter, total: int, version: int,
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--limit", type=int, default=3000)
+    ap.add_argument("--limit", type=int, default=4500)
     ap.add_argument("--no-openlibrary", action="store_true")
     args = ap.parse_args()
-    build(args.limit, not args.no_openlibrary)
+    build(min(args.limit, MAX_CATALOG), not args.no_openlibrary)

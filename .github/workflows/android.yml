@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main", "faz-*" ]
+    branches: [ "main", "faz-*", "v*" ]
   pull_request:
   workflow_dispatch:
 
@@ -85,6 +85,21 @@ jobs:
           for f in $(find . -path "*/test-results/*" -name "*.xml"); do
             grep -l "<failure" "$f" >/dev/null 2>&1 && { echo "== $f"; grep -A 15 "<failure" "$f" | head -60; grep -n "Suppressed\|Caused by\|Exception:\|at com.kitapkaydir\|RoomDatabase" "$f" | head -80; }
           done || true
+
+      - name: Ölçüm raporlarını yayınla (testler başarısız olsa da)
+        # Test kırmızıyken de raporlar (kapsam, simülasyon, kullanıcı denemesi) incelenebilsin.
+        if: failure() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="onizleme-${GITHUB_REF_NAME}"
+          mkdir -p dist
+          cp app/build/outputs/screenshots/*.md dist/ 2>/dev/null || true
+          ls dist/*.md >/dev/null 2>&1 || exit 0
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" dist/* --prerelease --target "$GITHUB_SHA" \
+            --title "Önizleme (testler başarısız): ${GITHUB_REF_NAME} (${GITHUB_SHA::7})" \
+            --notes "Testler başarısız; yalnızca ölçüm raporları."
 
       - name: Canlı veri testi (uygulama kodu → gerçek Open Library)
         continue-on-error: true
