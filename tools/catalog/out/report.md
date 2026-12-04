@@ -1,67 +1,110 @@
-# Katalog raporu — sürüm 202611222020
+# Katalog raporu — sürüm 202612040712
 
-- Wikidata'dan gelen benzersiz eser: 4120
-- Kataloğa giren: 1748
-- Kapağı olan: 1404 (%80)
-- Sayfa sayısı olan: 1382 (%79)
-- Teması çıkarılan: 1111 (%63)
-- Tanıtım cümlesi olan: 1163 (%66)
-- ISBN'i olan: 1455
-- Kolay başlangıç işaretli: 469
+- Aday benzersiz eser (Wikidata + tohum): 5486
+- Kataloğa giren: 2080 (hedef 3000–5000)
+- Kapağı olan: 1666 (%80)
+- Sayfa sayısı olan: 1638 (%78)
+- Teması çıkarılan: 1280 (%61)
+- Tanıtım cümlesi olan: 1401 (%67)
+- ISBN'i olan: 1729
+- Takma adı olan: 1830
+- Kolay başlangıç işaretli: 605
+- Yetişkin içerik işaretli: 15
+- En düşük yaşı bilinen: 0
+- Kitle: bilinmiyor 1640, cocuk 218, genc 126, yetiskin 96
+
+## Türk okur kıyas listesi: 191/200 (hedef ≥ 180)
+
+- Genel sorgularla gelen: 155; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 36
+- Türkçe adı kıyas listesinden alınan: 28
+
+Eksikler:
+- Emil ve Dedektifler — Erich Kästner
+- Şimdiki Çocuklar Harika — Aziz Nesin
+- Gulliver'in Gezileri — Jonathan Swift
+- Uçurtma Avcısı — Khaled Hosseini
+- Bin Muhteşem Güneş — Khaled Hosseini
+- Homo Deus — Yuval Noah Harari
+- Umursamamanın İnce Sanatı — Mark Manson
+- Akış — Mihaly Csikszentmihalyi
+- Sahip Olmak ya da Olmak — Erich Fromm
+
+## Ekrem'in 39 seçimi: 39/39 (hedef ≥ 35)
+
+- Genel sorgularla gelen: 26; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 13
+- Türkçe adı kıyas listesinden alınan: 11
+
+Eksik yok.
+
+## Kaynaklar (bir eser birden çok kaynaktan gelebilir)
+
+| Kaynak | Eser |
+| --- | ---: |
+| trwiki | 1648 |
+| turk | 256 |
+| odul:nobel | 232 |
+| odul:bilimkurgu-odulleri | 145 |
+| odul:cocuk-odulleri | 63 |
+| odul:booker | 50 |
+| tohum | 38 |
+| gelisim | 17 |
+| tohum-openlibrary | 7 |
 
 ## Kategoriler
 
 | Kategori | Eser |
 | --- | ---: |
-| turk | 225 |
-| klasik | 516 |
-| cocuk | 59 |
-| roman | 303 |
-| bilimkurgu | 144 |
-| fantastik | 149 |
-| polisiye | 148 |
-| tarih | 85 |
-| felsefe | 61 |
-| bilim | 54 |
-| gelisim | 4 |
+| turk | 241 |
+| klasik | 625 |
+| cocuk | 79 |
+| roman | 375 |
+| bilimkurgu | 192 |
+| fantastik | 182 |
+| polisiye | 157 |
+| tarih | 90 |
+| felsefe | 66 |
+| bilim | 47 |
+| gelisim | 26 |
 
 ## Elenenler
 
 | Neden | Sayı |
 | --- | ---: |
-| kategori yok | 956 |
-| yazar yok | 613 |
-| ne tanıtım ne kapak var | 353 |
-| Türkçe baskısı yok (İngilizce ad) | 345 |
-| yinelenen ad+yazar | 4 |
+| kategori yok | 1009 |
+| ödül kaynağı: yazar başına 5 eser sınırı | 737 |
+| yazar yok | 677 |
+| Türkçe baskısı yok (İngilizce ad) | 449 |
+| ne tanıtım ne kapak var | 414 |
+| Türkçe adı yok | 115 |
+| yinelenen ad+yazar | 5 |
 
 ## En popüler 25 eser
 
-- İlyada — Homeros (klasik, ?)
-- Binbir Gece Masalları — çeşitli yazarlar (klasik, ?)
-- Odysseia — Homeros (klasik, ?)
-- Küçük Prens — Antoine de Saint-Exupéry (fantastik, 1943)
-- Yüzüklerin Efendisi — J. R. R. Tolkien (fantastik, 1954)
-- Don Kişot — Miguel de Cervantes (klasik, 1605)
-- Hamlet — William Shakespeare (klasik, 1602)
-- Romeo ve Juliet — William Shakespeare (klasik, ?)
-- Bin Dokuz Yüz Seksen Dört — George Orwell (bilimkurgu, 1949)
-- Bhagavat Gita — Vyasa (klasik, ?)
-- İlahi Komedya — Dante (klasik, ?)
-- Şehnâme — Dakiki, Firdevsi (klasik, ?)
-- Alis Harikalar Diyarında — Lewis Carroll (cocuk, 1865)
-- Hayvan Çiftliği — George Orwell (klasik, 1945)
-- Hobbit — J. R. R. Tolkien (fantastik, 1937)
-- Suç ve Ceza — Fyodor Dostoyevski (klasik, 1866)
-- Macbeth — William Shakespeare (klasik, 1623)
-- Küçük Deniz Kızı — Hans Christian Andersen (cocuk, 1837)
-- Harry Potter ve Felsefe Taşı — J. K. Rowling (fantastik, 1997)
-- Yüzyıllık Yalnızlık — Gabriel García Márquez (roman, 1967)
-- Devlet — Platon (felsefe, 1963)
-- Prens — Niccolò Machiavelli (felsefe, 1532)
-- Gurur ve Önyargı — Jane Austen (klasik, 1813)
-- Robinson Crusoe — Daniel Defoe (klasik, 1719)
-- Harry Potter ve Sırlar Odası — J. K. Rowling (fantastik, 1998)
+- İlyada — Homeros (klasik, 1998, 182)
+- Yüzüklerin Efendisi — J. R. R. Tolkien (fantastik, 1954, 165)
+- Binbir Gece Masalları — çeşitli yazarlar (klasik, ?, 161)
+- Odysseia — Homeros (klasik, 2000, 160)
+- Hamlet — William Shakespeare (klasik, 1602, 157)
+- Romeo ve Juliet — William Shakespeare (klasik, 1597, 157)
+- Küçük Prens — Antoine de Saint-Exupéry (fantastik, 1943, 151)
+- Don Kişot — Miguel de Cervantes (klasik, 1605, 147)
+- Bhagavat Gita — Vyasa (klasik, 1944, 141)
+- Bin Dokuz Yüz Seksen Dört — George Orwell (bilimkurgu, 1949, 138)
+- Hobbit — J. R. R. Tolkien (fantastik, 1937, 136)
+- İlahi Komedya — Dante (klasik, 2014, 132)
+- Harry Potter ve Felsefe Taşı — J. K. Rowling (fantastik, 1997, 130)
+- Şehnâme — Dakiki, Firdevsi (klasik, ?, 130)
+- Savaş Sanatı — Sun Tzu (felsefe, 2000, 129)
+- Alis Harikalar Diyarında — Lewis Carroll (cocuk, 1865, 124)
+- Hayvan Çiftliği — George Orwell (klasik, 1945, 123)
+- Macbeth — William Shakespeare (klasik, 1623, 120)
+- Harry Potter ve Sırlar Odası — J. K. Rowling (fantastik, 1998, 117)
+- Harry Potter ve Azkaban Tutsağı — J. K. Rowling (fantastik, 1999, 112)
+- Harry Potter ve Zümrüdüanka Yoldaşlığı — J. K. Rowling (fantastik, 2003, 111)
+- Harry Potter ve Ateş Kadehi — J. K. Rowling (fantastik, 2000, 109)
+- Suç ve Ceza — Fyodor Dostoyevski (klasik, 1866, 109)
+- Anna Karenina — Lev Tolstoy (klasik, 1877, 109)
+- Robinson Crusoe — Daniel Defoe (klasik, 1719, 109)
 
 ## Kategorisiz kalan en bilinen 40 eser (eşlemeyi geliştirmek için)
 
@@ -73,11 +116,10 @@
 - Yuhanna İncili — Yuhanna · sınıf: Q47461344 · tür: Gospel · biçim: 
 - Markos İncili — Evanjelist Markos · sınıf: Q7725634 · tür: Gospel · biçim: 
 - Luka İncili — Luka · sınıf: Q7725634 · tür: Gospel · biçim: 
-- Komünist Manifesto — Karl Marx · sınıf: Q7725634 · tür: political manifesto · biçim: 
 - Tevrat — Musa · sınıf: Q7725634 · tür: biblical literature · biçim: 
+- Komünist Manifesto — Karl Marx · sınıf: Q7725634 · tür: political manifesto · biçim: 
 - Apokalips — Patmoslu Yuhanna · sınıf: Q7725634 · tür: apocalyptic literature; epistle; prophecy · biçim: 
 - Elçilerin işleri — Luka · sınıf: Q7725634 · tür: acts of the apostles · biçim: 
-- Savaş Sanatı — Sun Tzu · sınıf: Q47461344 · tür: economics; treatise; treatise on war · biçim: 
 - ABD Anayasası — Constitutional Convention · sınıf: Q47461344 · tür:  · biçim: 
 - Mormon Kitabı — Mormon · sınıf: Q47461344 · tür: Christian literature; Mormon literature; religious text · biçim: 
 - Pavlus'un Romalılara mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
@@ -101,7 +143,8 @@
 - Ekonomik, Sosyal ve Kültürel Haklar Uluslararası Sözleşmesi — Birleşmiş Milletler Genel Kurulu · sınıf: Q47461344 · tür:  · biçim: 
 - el-Camiu's-Sahih — Muhammed b. İsmail · sınıf: Q47461344 · tür:  · biçim: 
 - Seçmeler — bilinmiyor · sınıf: Q7725634 · tür:  · biçim: 
-- Encyclopédie — Henri Fouquet · sınıf: Q47461344 · tür: encyclopedia · biçim: 
+- Encyclopédie — Denis Diderot · sınıf: Q47461344 · tür: encyclopedia · biçim: 
 - Gallia Savaşı — Jül Sezar · sınıf: Q7725634 · tür: autobiography; chronicle; non-fiction literature; propaganda · biçim: prose
 - Mağara alegorisi — Platon · sınıf: Q7725634 · tür: allegory; parable · biçim: 
 - Sokrates'in Savunması — Platon · sınıf: Q47461344 · tür: Socratic dialogue; apologia · biçim: 
+- Nesir Edda — Snorri Sturluson · sınıf: Q7725634 · tür:  · biçim: prose
