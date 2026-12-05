@@ -1,38 +1,33 @@
-# Katalog raporu — sürüm 202612040712
+# Katalog raporu — sürüm 202612052214
 
-- Aday benzersiz eser (Wikidata + tohum): 5486
-- Kataloğa giren: 2080 (hedef 3000–5000)
-- Kapağı olan: 1666 (%80)
-- Sayfa sayısı olan: 1638 (%78)
-- Teması çıkarılan: 1280 (%61)
-- Tanıtım cümlesi olan: 1401 (%67)
-- ISBN'i olan: 1729
-- Takma adı olan: 1830
-- Kolay başlangıç işaretli: 605
-- Yetişkin içerik işaretli: 15
+- Aday benzersiz eser (Wikidata + tohum): 9420
+- Kataloğa giren: 3909 (hedef 3000–5000)
+- Kapağı olan: 3490 (%89)
+- Sayfa sayısı olan: 3457 (%88)
+- Teması çıkarılan: 2985 (%76)
+- Tanıtım cümlesi olan: 1515 (%38)
+- ISBN'i olan: 3527
+- Takma adı olan: 3176
+- Kolay başlangıç işaretli: 1298
+- Yetişkin içerik işaretli: 21
 - En düşük yaşı bilinen: 0
-- Kitle: bilinmiyor 1640, cocuk 218, genc 126, yetiskin 96
+- Kitle: bilinmiyor 2877, cocuk 738, genc 194, yetiskin 100
 
-## Türk okur kıyas listesi: 191/200 (hedef ≥ 180)
+## Türk okur kıyas listesi: 198/200 (hedef ≥ 180)
 
-- Genel sorgularla gelen: 155; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 36
-- Türkçe adı kıyas listesinden alınan: 28
+- Genel sorgularla gelen: 172; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 26
+- Türkçe adı curation ile doğrulanan: 0
+- Türkçe adı kıyas listesinden alınan: 24
 
 Eksikler:
-- Emil ve Dedektifler — Erich Kästner
-- Şimdiki Çocuklar Harika — Aziz Nesin
 - Gulliver'in Gezileri — Jonathan Swift
-- Uçurtma Avcısı — Khaled Hosseini
 - Bin Muhteşem Güneş — Khaled Hosseini
-- Homo Deus — Yuval Noah Harari
-- Umursamamanın İnce Sanatı — Mark Manson
-- Akış — Mihaly Csikszentmihalyi
-- Sahip Olmak ya da Olmak — Erich Fromm
 
 ## Ekrem'in 39 seçimi: 39/39 (hedef ≥ 35)
 
-- Genel sorgularla gelen: 26; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 13
-- Türkçe adı kıyas listesinden alınan: 11
+- Genel sorgularla gelen: 39; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 0
+- Türkçe adı curation ile doğrulanan: 0
+- Türkçe adı kıyas listesinden alınan: 0
 
 Eksik yok.
 
@@ -40,71 +35,89 @@ Eksik yok.
 
 | Kaynak | Eser |
 | --- | ---: |
-| trwiki | 1648 |
-| turk | 256 |
-| odul:nobel | 232 |
-| odul:bilimkurgu-odulleri | 145 |
-| odul:cocuk-odulleri | 63 |
-| odul:booker | 50 |
-| tohum | 38 |
+| trwiki | 1791 |
+| ol-genel:cocuk | 593 |
+| ol-genel:roman | 544 |
+| ol-genel:tarih | 498 |
+| ol-genel:fantastik | 448 |
+| ol-genel:gelisim | 412 |
+| turk | 306 |
+| odul:nobel | 263 |
+| ol-genel:felsefe | 186 |
+| odul:bilimkurgu-odulleri | 164 |
+| ol-genel:turk | 161 |
+| ol-genel:bilimkurgu | 95 |
+| odul:cocuk-odulleri | 77 |
+| odul:booker | 53 |
+| ol-genel:polisiye | 29 |
+| tohum | 20 |
 | gelisim | 17 |
-| tohum-openlibrary | 7 |
+| tohum-openlibrary | 10 |
+| ol-genel:bilim | 4 |
+
+## Türkçe başlık kaynakları
+
+- curation: 0
+- kiyas: 24
+- ol-tr-baski: 1647
+- wikidata-tr: 2238
+- Türkçe başlık kaynağı doğrulanmamış: 0
 
 ## Kategoriler
 
 | Kategori | Eser |
 | --- | ---: |
-| turk | 241 |
-| klasik | 625 |
-| cocuk | 79 |
-| roman | 375 |
-| bilimkurgu | 192 |
-| fantastik | 182 |
-| polisiye | 157 |
-| tarih | 90 |
-| felsefe | 66 |
-| bilim | 47 |
-| gelisim | 26 |
+| turk | 264 |
+| klasik | 663 |
+| cocuk | 520 |
+| roman | 621 |
+| bilimkurgu | 214 |
+| fantastik | 537 |
+| polisiye | 163 |
+| tarih | 567 |
+| felsefe | 189 |
+| bilim | 58 |
+| gelisim | 113 |
 
 ## Elenenler
 
 | Neden | Sayı |
 | --- | ---: |
-| kategori yok | 1009 |
-| ödül kaynağı: yazar başına 5 eser sınırı | 737 |
-| yazar yok | 677 |
-| Türkçe baskısı yok (İngilizce ad) | 449 |
-| ne tanıtım ne kapak var | 414 |
-| Türkçe adı yok | 115 |
-| yinelenen ad+yazar | 5 |
+| ne tanıtım ne kapak var | 1704 |
+| kategori yok | 1175 |
+| ödül kaynağı: yazar başına 5 eser sınırı | 690 |
+| yazar yok | 665 |
+| Türkçe baskısı yok (İngilizce ad) | 471 |
+| Türkçe başlık kaynağı doğrulanmadı | 116 |
+| yinelenen ad+yazar | 10 |
 
 ## En popüler 25 eser
 
-- İlyada — Homeros (klasik, 1998, 182)
+- İlyada — Homeros (klasik, 1998, 184)
+- Küçük Prens — Antoine de Saint-Exupéry (fantastik, 1943, 169)
 - Yüzüklerin Efendisi — J. R. R. Tolkien (fantastik, 1954, 165)
-- Binbir Gece Masalları — çeşitli yazarlar (klasik, ?, 161)
+- Binbir Gece Masalları — çeşitli yazarlar (cocuk, ?, 161)
 - Odysseia — Homeros (klasik, 2000, 160)
-- Hamlet — William Shakespeare (klasik, 1602, 157)
-- Romeo ve Juliet — William Shakespeare (klasik, 1597, 157)
-- Küçük Prens — Antoine de Saint-Exupéry (fantastik, 1943, 151)
+- Hamlet — William Shakespeare (cocuk, 1602, 157)
 - Don Kişot — Miguel de Cervantes (klasik, 1605, 147)
+- Hayvan Çiftliği — George Orwell (bilimkurgu, 1945, 142)
+- Romeo ve Juliet — William Shakespeare (cocuk, 1597, 141)
 - Bhagavat Gita — Vyasa (klasik, 1944, 141)
+- Alis Harikalar Diyarında — Lewis Carroll (cocuk, 1865, 139)
 - Bin Dokuz Yüz Seksen Dört — George Orwell (bilimkurgu, 1949, 138)
 - Hobbit — J. R. R. Tolkien (fantastik, 1937, 136)
+- Şehnâme — Dakiki, Firdevsi (klasik, ?, 132)
 - İlahi Komedya — Dante (klasik, 2014, 132)
 - Harry Potter ve Felsefe Taşı — J. K. Rowling (fantastik, 1997, 130)
-- Şehnâme — Dakiki, Firdevsi (klasik, ?, 130)
 - Savaş Sanatı — Sun Tzu (felsefe, 2000, 129)
-- Alis Harikalar Diyarında — Lewis Carroll (cocuk, 1865, 124)
-- Hayvan Çiftliği — George Orwell (klasik, 1945, 123)
-- Macbeth — William Shakespeare (klasik, 1623, 120)
+- Anna Karenina — Lev Tolstoy (klasik, 1877, 121)
+- Yüzyıllık Yalnızlık — Gabriel García Márquez (fantastik, 1967, 117)
 - Harry Potter ve Sırlar Odası — J. K. Rowling (fantastik, 1998, 117)
+- Genji'nin Hikâyesi — Murasaki Shikibu (klasik, 2007, 117)
+- Simyacı — Paulo Coelho (fantastik, 1988, 113)
 - Harry Potter ve Azkaban Tutsağı — J. K. Rowling (fantastik, 1999, 112)
 - Harry Potter ve Zümrüdüanka Yoldaşlığı — J. K. Rowling (fantastik, 2003, 111)
 - Harry Potter ve Ateş Kadehi — J. K. Rowling (fantastik, 2000, 109)
-- Suç ve Ceza — Fyodor Dostoyevski (klasik, 1866, 109)
-- Anna Karenina — Lev Tolstoy (klasik, 1877, 109)
-- Robinson Crusoe — Daniel Defoe (klasik, 1719, 109)
 
 ## Kategorisiz kalan en bilinen 40 eser (eşlemeyi geliştirmek için)
 
@@ -124,8 +137,9 @@ Eksik yok.
 - Mormon Kitabı — Mormon · sınıf: Q47461344 · tür: Christian literature; Mormon literature; religious text · biçim: 
 - Pavlus'un Romalılara mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
 - Korintliler'e Pavlus'un Birinci Mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
-- Galatyalılar'a Pavlus'un Mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
 - Genji'nin Hikâyesi — Murasaki Shikibu · sınıf: Q7725634 · tür: tsukuri monogatari · biçim: 
+- Galatyalılar'a Pavlus'un Mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
+- Encyclopædia Britannica — Andrew Bell · sınıf: Q47461344 · tür: encyclopedia · biçim: 
 - Süleyman'ın Özdeyişleri — Süleyman · sınıf: Q7725634 · tür: wisdom literature · biçim: 
 - Korintliler'e Pavlus'un İkinci Mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
 - Filipililer'e Pavlus'un Mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
@@ -143,8 +157,7 @@ Eksik yok.
 - Ekonomik, Sosyal ve Kültürel Haklar Uluslararası Sözleşmesi — Birleşmiş Milletler Genel Kurulu · sınıf: Q47461344 · tür:  · biçim: 
 - el-Camiu's-Sahih — Muhammed b. İsmail · sınıf: Q47461344 · tür:  · biçim: 
 - Seçmeler — bilinmiyor · sınıf: Q7725634 · tür:  · biçim: 
-- Encyclopédie — Denis Diderot · sınıf: Q47461344 · tür: encyclopedia · biçim: 
+- Encyclopédie — Anne Robert Jacques Turgot · sınıf: Q47461344 · tür: encyclopedia · biçim: 
 - Gallia Savaşı — Jül Sezar · sınıf: Q7725634 · tür: autobiography; chronicle; non-fiction literature; propaganda · biçim: prose
 - Mağara alegorisi — Platon · sınıf: Q7725634 · tür: allegory; parable · biçim: 
 - Sokrates'in Savunması — Platon · sınıf: Q47461344 · tür: Socratic dialogue; apologia · biçim: 
-- Nesir Edda — Snorri Sturluson · sınıf: Q7725634 · tür:  · biçim: prose
