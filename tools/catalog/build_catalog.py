@@ -161,13 +161,14 @@ GROUP BY ?work
 """
 
 ENTITY_SEARCH = """
-SELECT ?item ?aLabel ?sl WHERE {
+SELECT ?item ?aLabel ?sl ?workLabel WHERE {
   SERVICE wikibase:mwapi {
     bd:serviceParam wikibase:api "EntitySearch" ; wikibase:endpoint "www.wikidata.org" ;
                     mwapi:search %(search)s ; mwapi:language "%(lang)s" .
     ?item wikibase:apiOutputItem mwapi:item .
   }
   ?item wdt:P50|wdt:P170 ?a .
+  ?item rdfs:label|skos:altLabel ?workLabel . FILTER(LANG(?workLabel) IN ("en", "tr"))
   ?a rdfs:label ?aLabel . FILTER(LANG(?aLabel) IN ("en", "tr"))
   ?item wikibase:sitelinks ?sl .
 }
@@ -365,6 +366,15 @@ def ol_fresh(entry) -> bool:
     return entry is None or (isinstance(entry, dict) and "readinglog" in entry)
 
 
+def same_ol_title(actual: str, target: str) -> bool:
+    if not actual or not target:
+        return False
+    if m.normalize(actual) == m.normalize(target):
+        return True
+    a, b = (m.normalize(t.split(":", 1)[0]) for t in (actual, target))
+    return bool(a and len(a) >= 4 and a == b)
+
+
 def ol_lookup(work: m.WorkRow, cache: dict, allow_network: bool) -> dict | None:
     """Open Library'de eseri arar; Türkçe baskısı olan sonucu tercih eder. Önbellekteki eski kayıt (popülerlik
     alanı olmayan) anahtarıyla tek istekte yenilenir; ağ bütçesi dolmuşsa eski kayıt olduğu gibi kullanılır."""
@@ -390,7 +400,7 @@ def ol_lookup(work: m.WorkRow, cache: dict, allow_network: bool) -> dict | None:
     for title in queries[:3]:
         data = ol_get({"title": title, "author": author, "fields": OL_FIELDS, "limit": "5"})
         target = m.normalize(title)
-        docs = [d for d in data.get("docs", []) if m.normalize(d.get("title", "")) == target
+        docs = [d for d in data.get("docs", []) if same_ol_title(d.get("title", ""), title)
                 and (not author or any(m.author_matches(author, a) for a in d.get("author_name") or []))]
         if not author:
             # Yazarı olmayan Wikidata kaydı yalnızca tek, aynı yıl ve başlıkla doğrulanan OL eseriyle çözülür.
@@ -415,7 +425,7 @@ def ol_turkish_title(title: str, author: str, cache: dict) -> str | None:
                    "fields": "key,title,author_name,language,editions,editions.title,editions.language"})
     found = None
     for d in data.get("docs", []):
-        if m.normalize(d.get("title") or "") != m.normalize(title):
+        if not same_ol_title(d.get("title") or "", title):
             continue
         if not any(m.author_matches(author, a) for a in d.get("author_name") or []):
             continue
@@ -531,21 +541,22 @@ def resolve_wikidata(entry: bm.Entry) -> str | None:
             continue
         time.sleep(1)
         cands = [(int(float(r.get("sl", "0"))), m.qid_of(r.get("item"))) for r in rows
-                 if m.author_matches(entry.author, r.get("aLabel", ""))]
+                 if m.author_matches(entry.author, r.get("aLabel", ""))
+                 and any(same_ol_title(r.get("workLabel", ""), t) for t in (entry.title, entry.original))]
         if cands:
             return max(cands)[1]
     return None
 
 
 def resolve_openlibrary(entry: bm.Entry, cache: dict) -> dict | None:
-    key = "seed:" + m.normalize(entry.title) + "|" + m.normalize(entry.author)
+    key = "seed-v2:" + m.normalize(entry.title) + "|" + m.normalize(entry.author)
     if key in cache and ol_fresh(cache[key]):
         return cache[key]
     found = None
     for title in [t for t in (entry.original, entry.title) if t]:
         data = ol_get({"title": title, "author": entry.author, "fields": OL_FIELDS, "limit": "5"})
         target = m.normalize(title)
-        docs = [d for d in data.get("docs", []) if m.normalize(d.get("title", "")) == target
+        docs = [d for d in data.get("docs", []) if same_ol_title(d.get("title", ""), title)
                 and any(m.author_matches(entry.author, a) for a in d.get("author_name") or [])]
         docs.sort(key=lambda d: -(d.get("readinglog_count") or 0))
         if docs:
@@ -609,6 +620,10 @@ def seed_benchmarks(works: dict[str, m.WorkRow], cache: dict) -> dict[str, list[
             if w:
                 seeded[w.qid].extend(to_fetch.get(w.qid, []))
                 stats["Wikidata tohumu"] += len(to_fetch.get(w.qid, []))
+    for qid, resolved in seeded.items():
+        if qid in works:
+            works[qid].original_titles.update(e.original for e in resolved if e.original)
+            works[qid].tr_aliases.update(e.title for e in resolved)
     print(f"Kıyas tohumu: {dict(stats)}", flush=True)
     return seeded
 
@@ -753,6 +768,13 @@ def build(limit: int, use_ol: bool) -> None:
             cache_path.write_text(json.dumps(cache))
             print(f"  {i}/{len(pre)} ({int((time.monotonic() - started) / 60)} dk)", flush=True)
         ol = ol or {}
+        if bench and use_ol and allow and not ol.get("coverId") and not w.description_tr:
+            for entry in bench:
+                enriched = resolve_openlibrary(entry, cache)
+                if enriched and enriched.get("coverId"):
+                    ol = {**ol, **enriched}
+                    cache[w.qid] = ol
+                    break
         if category not in m.CATEGORIES:
             w.subject_labels.update(ol.get("subjects") or [])
             category = m.categorize(w)

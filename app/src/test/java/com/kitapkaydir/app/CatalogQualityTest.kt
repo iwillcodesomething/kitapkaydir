@@ -28,7 +28,7 @@ class CatalogQualityTest {
         val invalidOther = books.count { b ->
             b.category !in Category.entries.map { it.id } || (b.description == null && b.coverId == null) ||
                 (b.audience != null && b.audience !in setOf("cocuk", "genc", "yetiskin")) ||
-                (b.minAge != null && b.minAge !in 1..20)
+                (b.minAge?.let { it !in 1..20 } == true)
         }
         val report = "# Katalog kalite raporu (Android asset)\n" +
             "- Yinelenen: $duplicates\n- Başlıksız: $titleMissing\n- Yazarsız: $authorMissing\n" +

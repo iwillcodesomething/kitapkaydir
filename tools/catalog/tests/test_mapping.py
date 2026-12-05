@@ -206,3 +206,9 @@ class V1SourceTest(unittest.TestCase):
 
     def test_ol_etiketi_olmayan_kitap_kategorisizdir(self):
         self.assertIsNone(m.categorize(row(classes={"Q571"})))
+
+    def test_ol_eser_basligi_alt_baslikla_dogrulanabilir(self):
+        from build_catalog import same_ol_title
+        self.assertTrue(same_ol_title("Homo Deus: A Brief History of Tomorrow", "Homo Deus"))
+        self.assertTrue(same_ol_title("Çocuklar", "Cocuklar"))
+        self.assertFalse(same_ol_title("Emil und die drei Zwillinge", "Emil und die Detektive"))
