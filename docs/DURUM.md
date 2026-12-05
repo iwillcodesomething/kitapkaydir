@@ -30,10 +30,10 @@
 | Katalog eser sayısı | 1748 | 2080 (ara) | | | | | | | | | |
 | Ekrem'in 39 seçiminden katalogda olan | 23/39 | 39/39 (ara) | | | | | | | | | |
 | Türk okur kıyas listesi (200) kapsamı | ölçülmedi | 191/200 (ara) | | | | | | | | | |
-| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | ölçülemedi (30 sn UI zaman aşımı) | | | | | | | | | |
-| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %73 / %76 (ara, CI 47561723739) | | | | | | | | | |
-| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 12/19 (ara, CI 47561723739) | | | | | | | | | |
-| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.39 (ara, CI 47561723739) | | | | | | | | | |
+| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | ölçülemedi (1/50 ekran; CI 47563718495) | | | | | | | | | |
+| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %76 / %79 (ara, CI 47563718495) | | | | | | | | | |
+| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 11/19 (ara, CI 47563718495; önce 12/19) | | | | | | | | | |
+| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.39 (ara, CI 47563718495) | | | | | | | | | |
 
 ## Açık işler / bilinen sorunlar
 

@@ -596,8 +596,8 @@ class AppViewModel(
 
     /** Kaydedilen yanıtların aynı DB anlık görüntüsünden yeni sabit sayfayı çıkar.
      * Compose/Flow yenilemesini bekleyerek ana iş akışını kilitlemez. */
-    private suspend fun refreshArchivePage() {
-        val (books, statuses) = repo.snapshot()
+    private fun refreshArchivePage(snapshot: Pair<List<Book>, Map<String, UserBook>>) {
+        val (books, statuses) = snapshot
         val c = category.value
         val st = repo.prefs.settings.value
         _archiveOverride.value = Recommender.archiveDeck(
@@ -630,13 +630,13 @@ class AppViewModel(
         val ids = page.map { it.id }.toSet()
         viewModelScope.launch {
             try {
-                repo.recordArchivePage(page, selected)
+                val snapshot = repo.recordArchivePage(page, selected)
                 _gridSelected.value = emptySet()
                 _gridHidden.value = _gridHidden.value + ids
                 _undoAvailable.value = true
-                queueRelated(page.filter { it.id in selected })
-                // Deste, kullanıcı akışının asenkron emisyonundan değil kaydedilen DB anından hesaplanır.
-                refreshArchivePage()
+                // Soru ve deste aynı atomik veriye dayanır; ikinci asenkron DB isteği yoktur.
+                refreshArchivePage(snapshot)
+                queueRelated(page.filter { it.id in selected }, snapshot)
                 analyzeLibrary()
             } finally {
                 _archiveBusy.value = false
@@ -653,8 +653,12 @@ class AppViewModel(
     private val askedGroups = HashSet<String>()
 
     private suspend fun queueRelated(readBooks: List<Book>) {
+        if (readBooks.isNotEmpty()) queueRelated(readBooks, repo.snapshot())
+    }
+
+    private fun queueRelated(readBooks: List<Book>, snapshot: Pair<List<Book>, Map<String, UserBook>>) {
         if (readBooks.isEmpty()) return
-        val (all, status) = repo.snapshot()
+        val (all, status) = snapshot
         for (b in readBooks) {
             val series = b.series
             val group: Pair<String, List<Book>>? = if (series != null) {
@@ -713,11 +717,11 @@ class AppViewModel(
         val ids = r.books.map { it.id }.toSet()
         viewModelScope.launch {
             try {
-                repo.recordArchivePage(r.books, r.selected)
+                val snapshot = repo.recordArchivePage(r.books, r.selected)
                 _gridHidden.value = _gridHidden.value + ids
                 r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
+                refreshArchivePage(snapshot)
                 _related.value = nextRelated()
-                refreshArchivePage()
             } finally {
                 _archiveBusy.value = false
             }

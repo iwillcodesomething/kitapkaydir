@@ -121,9 +121,9 @@ class UserWalkthroughTest {
     
             while (screens < 50) {
                 compose.waitUntil(30_000) {
-                    if (vm.archiveBusy.value) false
-                    else if (vm.related.value != null) compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
-                    else compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().size == 1
+                    val gridVisible = compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().size == 1
+                    val promptVisible = compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
+                    !vm.archiveBusy.value && (if (vm.related.value != null) promptVisible else gridVisible)
                 }
                 // Seri/yazar sorusu açıksa: okuduklarını işaretle, kaydet.
                 val r = vm.related.value
@@ -153,6 +153,8 @@ class UserWalkthroughTest {
                     compose.waitUntil(30_000) {
                         // ViewModel akışı Compose'a yansımadan önce yeni deste görünmüş olabilir.
                         // Gerçek ekrandaki her kartın oluşmasını bekle; okur seçimi ve eşikler aynıdır.
+                        // Semantik sorgu Compose/Android ana döngüsünü senkronize eder.
+                        compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes()
                         if (vm.archiveBusy.value) false
                         else if (vm.related.value != null) {
                             compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
@@ -195,7 +197,10 @@ class UserWalkthroughTest {
                 compose.waitForIdle()
                 if (screens in setOf(10, 25, 50)) {
                     // Related prompts after this screen are part of subsequent screens, as in the original test.
-                    compose.waitUntil(30_000) { !vm.archiveBusy.value }
+                    compose.waitUntil(30_000) {
+                        compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes()
+                        !vm.archiveBusy.value
+                    }
                     val recorded = runBlocking { repo.snapshot().second }
                     assertTrue("Ölçülen kitaplar veritabanına READ olarak yazılmalı",
                         found.all { recorded[it]?.status == ReadingStatus.READ.name })

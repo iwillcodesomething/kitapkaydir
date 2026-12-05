@@ -203,10 +203,12 @@ class LibraryRepository(
     }
 
     /** Bir tarama ekranının tüm yanıtları tek işlemde kaydedilir; yarım katalog sıralaması oluşmaz. */
-    suspend fun recordArchivePage(page: List<Book>, selected: Set<String>) = db.withTransaction {
+    suspend fun recordArchivePage(page: List<Book>, selected: Set<String>): Pair<List<Book>, Map<String, UserBook>> = db.withTransaction {
         for (b in page) {
             recordSwipeInTransaction(b.id, if (b.id in selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
         }
+        // Kaydetme ve sonraki sıralama aynı tutarlı DB anından beslenir.
+        db.bookDao().all() to db.userBookDao().all().associateBy { it.bookId }
     }
 
     private suspend fun recordSwipeInTransaction(bookId: String, status: ReadingStatus, mode: SwipeMode) {
