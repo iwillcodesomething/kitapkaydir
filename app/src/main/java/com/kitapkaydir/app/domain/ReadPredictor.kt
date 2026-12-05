@@ -57,8 +57,8 @@ object ReadPredictor {
     private data class Feat(val key: String, val weight: Double)
 
     private fun features(b: Book, school: Boolean): List<Feat> = buildList {
-        add(Feat("c:" + b.category, 1.0))
-        add(Feat("p:" + popBucket(b), 1.5))
+        add(Feat("c:" + b.category, 1.5))
+        add(Feat("p:" + popBucket(b), 2.25))
         add(Feat("e:" + era(b), 0.6))
         if (school) add(Feat("school", 1.0))
         b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
@@ -108,7 +108,9 @@ object ReadPredictor {
         }
         val coread = HashMap<String, Double>()
         for (h in hits) CoReadingModel.neighbors[h.id]?.forEach { (t, sc) -> coread[t] = (coread[t] ?: 0.0) + sc }
-        val priorScale = maxOf(0.3, 1.0 - n / 120.0)
+        // Geniş katalogda az sayıdaki yanıtla önsel bilinirliği kaybetme; kişisel sinyal birikirken
+        // tür ve popülerlik dilimi gözlemlerini ayrı ağırlıklandır.
+        val priorScale = maxOf(0.8, 1.0 - n / 200.0)
 
         return books.asSequence()
             .filter { user[it.id] == null }
@@ -133,7 +135,7 @@ object ReadPredictor {
                 // Yazarın az bilinen eserleri (Kafka'nın kısa öyküleri, Shakespeare'in az okunan oyunları) aynı
                 // yazardan bir kitap okundu diye öne fırlamasın: etki eserin bilinirliğiyle ölçeklenir.
                 val known = 0.4 + 0.6 * minOf(1.0, ln(1.0 + b.popularity) / 3.5)
-                if (ah > 0) s += (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * known else if (asn >= 2) s -= 0.8
+                if (ah > 0) s += 0.75 * (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * known else if (asn >= 2) s -= 0.8
                 val ser = b.series
                 if (ser != null && (seriesHit[ser] ?: 0) > 0) {
                     s += 4.0

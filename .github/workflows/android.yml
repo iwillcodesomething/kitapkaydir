@@ -84,6 +84,15 @@ jobs:
         run: |
           python3 -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
 
+      - name: Hızlı tarama raporu (çalıştırma hatası da raporlanır)
+        if: always()
+        run: |
+          mkdir -p app/build/outputs/screenshots
+          REPORT=app/build/outputs/screenshots/kullanici-denemesi.md
+          if [ ! -s "$REPORT" ]; then
+            printf '%s\n' '# Kullanıcı denemesi' 'Durum: ölçülemedi; Android test yöntemi rapor yazamadan sona erdi.' 'CI hata adımlarını ve test sonuçlarını inceleyin. 50 ekran sonucu henüz yok.' > "$REPORT"
+          fi
+
       - name: Ölçüm raporlarını CI günlüğüne ve özete yaz
         if: always()
         run: |
@@ -118,6 +127,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="onizleme-${GITHUB_REF_NAME}"
+          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
           mkdir -p dist
           cp app/build/outputs/screenshots/*.md dist/ 2>/dev/null || true
           ls dist/*.md >/dev/null 2>&1 || exit 0
@@ -200,6 +211,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="onizleme-${GITHUB_REF_NAME}"
+          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
           SHORT="${GITHUB_SHA::7}"
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk "dist/KitapKaydir-${GITHUB_REF_NAME}-${SHORT}.apk"

@@ -21,8 +21,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -546,8 +544,15 @@ class AppViewModel(
         viewModelScope.launch { runCatching { com.kitapkaydir.app.cloud.Groups.publishProgress(repo.weekProgress()) } }
     }
 
-    fun setMode(m: SwipeMode) { mode.value = m }
+    fun setMode(m: SwipeMode) {
+        if (_archiveBusy.value) return
+        if (mode.value != m) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
+        mode.value = m
+    }
     fun setCategory(c: Category?) {
+        if (_archiveBusy.value) return
+        _archiveOverride.value = null
+        _gridSelected.value = emptySet()
         category.value = c
         if (_online.value.error) _online.value = _online.value.copy(error = false)
     }
@@ -576,10 +581,28 @@ class AppViewModel(
     private val _archiveGrid = MutableStateFlow(true)
     /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
     val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
-    fun setArchiveGrid(on: Boolean) { _archiveGrid.value = on }
+    fun setArchiveGrid(on: Boolean) {
+        if (_archiveBusy.value) return
+        if (_archiveGrid.value != on) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
+        _archiveGrid.value = on
+    }
 
     private val _archiveBusy = MutableStateFlow(false)
     val archiveBusy: StateFlow<Boolean> = _archiveBusy.asStateFlow()
+    private val _archiveOverride = MutableStateFlow<List<Book>?>(null)
+    val archiveOverride: StateFlow<List<Book>?> = _archiveOverride.asStateFlow()
+
+    /** Kaydedilen yanıtların aynı DB anlık görüntüsünden yeni sabit sayfayı çıkar.
+     * Compose/Flow yenilemesini bekleyerek ana iş akışını kilitlemez. */
+    private suspend fun refreshArchivePage() {
+        val (books, statuses) = repo.snapshot()
+        val c = category.value
+        val st = repo.prefs.settings.value
+        _archiveOverride.value = Recommender.archiveDeck(
+            if (c == null) books else books.filter { it.category == c.id },
+            statuses, seed, st.ageRange, st.categories,
+        ).filter { it.id !in _gridHidden.value }.take(6)
+    }
 
     private val _gridSelected = MutableStateFlow<Set<String>>(emptySet())
     val gridSelected: StateFlow<Set<String>> = _gridSelected.asStateFlow()
@@ -593,8 +616,9 @@ class AppViewModel(
     val gridHidden: StateFlow<Set<String>> = _gridHidden.asStateFlow()
 
     /** 6'lı ekranda gösterilecek kitaplar. */
-    fun archivePage(deck: List<Book>, hidden: Set<String> = _gridHidden.value): List<Book> =
-        deck.asSequence().filter { it.id !in hidden }.take(6).toList()
+    fun archivePage(deck: List<Book>, hidden: Set<String> = _gridHidden.value,
+                    overridePage: List<Book>? = _archiveOverride.value): List<Book> =
+        (overridePage ?: deck).asSequence().filter { it.id !in hidden }.take(6).toList()
 
     /** Ekrandaki 6 kitabı kaydeder: seçilenler okudum, diğerleri okumadım. */
     fun submitArchivePage(page: List<Book>) {
@@ -609,10 +633,8 @@ class AppViewModel(
                 _gridHidden.value = _gridHidden.value + ids
                 _undoAvailable.value = true
                 queueRelated(page.filter { it.id in selected })
-                // Deste en son kayıtların tamamını yansıtmadan yeni karta dokunulmasın.
-                withTimeoutOrNull(5_000) {
-                    discover.first { it.mode != SwipeMode.ARCHIVE || it.deck.none { b -> b.id in ids } }
-                }
+                // Deste, kullanıcı akışının asenkron emisyonundan değil kaydedilen DB anından hesaplanır.
+                refreshArchivePage()
                 analyzeLibrary()
             } finally {
                 _archiveBusy.value = false
@@ -652,7 +674,16 @@ class AppViewModel(
             }
             relatedQueue.addLast(RelatedPromptState(title, group.second))
         }
-        if (_related.value == null) _related.value = relatedQueue.removeFirstOrNull()
+        if (_related.value == null) _related.value = nextRelated()
+    }
+
+    private fun nextRelated(): RelatedPromptState? {
+        while (relatedQueue.isNotEmpty()) {
+            val next = relatedQueue.removeFirst()
+            val pending = next.books.filter { it.id !in _gridHidden.value }
+            if (pending.isNotEmpty()) return next.copy(books = pending)
+        }
+        return null
     }
 
     fun toggleRelated(book: Book) {
@@ -683,10 +714,8 @@ class AppViewModel(
                 repo.recordArchivePage(r.books, r.selected)
                 _gridHidden.value = _gridHidden.value + ids
                 r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
-                _related.value = relatedQueue.removeFirstOrNull()
-                withTimeoutOrNull(5_000) {
-                    discover.first { it.mode != SwipeMode.ARCHIVE || it.deck.none { b -> b.id in ids } }
-                }
+                _related.value = nextRelated()
+                refreshArchivePage()
             } finally {
                 _archiveBusy.value = false
             }

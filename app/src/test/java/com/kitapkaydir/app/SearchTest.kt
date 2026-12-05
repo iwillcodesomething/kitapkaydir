@@ -57,6 +57,23 @@ class SearchTest {
         Case("shelley", expectedAuthor = "shelley"),
         Case("harper lee", expectedAuthor = "harper lee"),
         Case("saint-exupéry", expectedAuthor = "saint exupery"),
+        // V1 moderatör denetimi: Türk yazar, çağdaş çocuk/genç eserleri ve yazım hataları.
+        Case("sabahattin ali", expectedAuthor = "sabahattin ali"),
+        Case("sabahatin ali", expectedAuthor = "sabahattin ali"),
+        Case("yaşar kemal", expectedAuthor = "yasar kemal"),
+        Case("yaşar kmeal", expectedAuthor = "yasar kemal"),
+        Case("ahmet ümit", expectedAuthor = "ahmet umit"),
+        Case("ahmet üimt", expectedAuthor = "ahmet umit"),
+        Case("gülten dayıoğlu", expectedAuthor = "gulten dayioglu"),
+        Case("gülten dayıogul", expectedAuthor = "gulten dayioglu"),
+        Case("aziz nesin", expectedAuthor = "aziz nesin"),
+        Case("aziz nesni", expectedAuthor = "aziz nesin"),
+        Case("mucize", "Q13476115"), Case("muczie", "Q13476115"),
+        Case("saftirik", "Q1339580"), Case("saftirk", "Q1339580"),
+        Case("charlie'nin çikolata fabrikası", "Q466605"),
+        Case("charlie'nin çikolta fabrikası", "Q466605"),
+        Case("açlık oyunları", "Q11678"), Case("açlık oyunlraı", "Q11678"),
+        Case("çizgili pijamalı çocuk", "Q322156"), Case("çizgili pijamlı çocuk", "Q322156"),
     )
 
     @Test
@@ -72,7 +89,7 @@ class SearchTest {
         val report = "# Arama testi\n- Doğru ilk sonuç: $passed/${cases.size}\n" +
             "- Yüzde: ${100.0 * passed / cases.size}\n## Hatalar\n" + errors.joinToString("\n")
         File("build/outputs/screenshots/arama-raporu.md").apply { parentFile?.mkdirs() }.writeText(report)
-        assertTrue(report, cases.size >= 60 && passed * 100 >= cases.size * 95)
+        assertTrue(report, cases.size >= 79 && passed * 100 >= cases.size * 95)
     }
 
     @Test

@@ -17,3 +17,4 @@ Yalnızca eklenir; eski satır silinmez. Bir kararı değiştirmek için yeni sa
 | 11 | 2026-12-05 | V1 geliştirmesi, proje sahibinin bu oturumdaki görevlendirmesiyle geliştirici ajan tarafından yürütülür; ayrı moderatör kanıtla denetler. | Ekrem | PR birleşme kararı değişmedi. |
 | 12 | 2026-12-05 | Derleme zamanı genel Open Library konu sorguları için Türkçe baskı dili doğrulanır; katalog başlık kaynağı saklanır. | Geliştirici | Sahte veri eklemeden kapsamı ve denetlenebilirliği artırmak. |
 | 13 | 2026-12-05 | Hızlı tarama yanıtları bir ekran için tek Room işlemiyle kaydedilir; gerçek UI hazır olana dek giriş bekletilir ve test yalnızca gerçek seçimi sayar. | Geliştirici | CI yarış durumu; okur üretim kuralları, motor ağırlıkları ve assert eşikleri korunur. |
+| 14 | 2026-12-05 | V1.md ölçüt 7'deki %76 hedefi V0'ın gerçekçi değeri (%79) ile çelişiyordu; ilke gereği V0 değerleri hedef alındı (moderatör). | Moderatör | Zevkli ≥ %76, gerçekçi ≥ %79; 50 ekran ≥ 70. |
