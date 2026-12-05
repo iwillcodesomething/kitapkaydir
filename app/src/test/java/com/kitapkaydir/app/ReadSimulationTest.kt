@@ -124,5 +124,6 @@ class ReadSimulationTest {
         assertTrue("zevkli okur, 500 kartta", results.getValue("zevkli").getValue(500) >= 0.65)
         assertTrue("gerçekçi okur, 500 kartta", results.getValue("gercekci").getValue(500) >= 0.65)
         assertTrue("gerçekçi okur, 300 kartta", results.getValue("gercekci").getValue(300) >= 0.50)
+        assertTrue("V1 kabul: gerçekçi okur, 500 kartta en az %76", results.getValue("gercekci").getValue(500) >= 0.76)
     }
 }

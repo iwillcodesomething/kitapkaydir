@@ -33,7 +33,7 @@ jobs:
 
       - name: Katalog veri hattı testleri
         run: |
-          python3 -m unittest discover -s tools/catalog/tests -v
+          python3 -m unittest discover -s tools/catalog/tests -p "test_[!b]*.py" -v
           python3 -m unittest discover -s tools/coread/tests -v
 
       - name: Firebase yapılandırması (tanımlıysa)
@@ -79,6 +79,11 @@ jobs:
             tail -20 test-log.txt
           fi
 
+      - name: Katalog kabul ölçütleri (zorunlu)
+        if: always()
+        run: |
+          python3 -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
+
       - name: Başarısız testlerin özeti
         if: failure()
         run: |
@@ -100,6 +105,12 @@ jobs:
           gh release create "$TAG" dist/* --prerelease --target "$GITHUB_SHA" \
             --title "Önizleme (testler başarısız): ${GITHUB_REF_NAME} (${GITHUB_SHA::7})" \
             --notes "Testler başarısız; yalnızca ölçüm raporları."
+
+      - name: Ölçüm raporlarını koru
+        run: |
+          mkdir -p preview-reports
+          cp app/build/outputs/screenshots/*.md preview-reports/
+          cp app/build/outputs/screenshots/*.png preview-reports/ 2>/dev/null || true
 
       - name: Canlı veri testi (uygulama kodu → gerçek Open Library)
         continue-on-error: true
@@ -172,7 +183,8 @@ jobs:
           SHORT="${GITHUB_SHA::7}"
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk "dist/KitapKaydir-${GITHUB_REF_NAME}-${SHORT}.apk"
-          if [ -d app/build/outputs/screenshots ]; then cp app/build/outputs/screenshots/*.png app/build/outputs/screenshots/*.md dist/ 2>/dev/null || true; fi
+          cp preview-reports/* dist/
+          if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cp app/build/outputs/screenshots/canli-veri-raporu.md dist/; fi
           gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" dist/* \
             --prerelease \

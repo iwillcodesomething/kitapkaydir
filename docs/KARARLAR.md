@@ -14,3 +14,5 @@ Yalnızca eklenir; eski satır silinmez. Bir kararı değiştirmek için yeni sa
 | 8 | 2026-12-03 | Sürüm sayımı yeniden başladı: bugünkü durum V0; V1…V10; **V10 = 1.0.0 Play Store çıkışı**. | Ekrem | — |
 | 9 | 2026-12-03 | Çalışma modeli: sohbet "moderatör", geliştirmeyi Claude Code ajanı yapar; hafıza depodaki `CLAUDE.md` + `docs/` dosyalarıdır. | Ekrem | Uzun sohbette unutmayı önlemek. |
 | 10 | 2026-12-03 | Kapalı test (12 kişi / 14 gün) V7 derlemesiyle başlar, V9–V10 paralel ilerler. | Moderatör | 14 günlük saat çıkışı geciktirmesin. |
+| 11 | 2026-12-05 | V1 geliştirmesi, proje sahibinin bu oturumdaki görevlendirmesiyle geliştirici ajan tarafından yürütülür; ayrı moderatör kanıtla denetler. | Ekrem | PR birleşme kararı değişmedi. |
+| 12 | 2026-12-05 | Derleme zamanı genel Open Library konu sorguları için Türkçe baskı dili doğrulanır; katalog başlık kaynağı saklanır. | Geliştirici | Sahte veri eklemeden kapsamı ve denetlenebilirliği artırmak. |

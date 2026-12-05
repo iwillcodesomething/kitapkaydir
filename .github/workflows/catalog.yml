@@ -6,8 +6,8 @@ name: Katalog üret
 #   haftada bir yeni sürümü indirir. Firebase gizli değişkenleri tanımlı değilse yayın adımı atlanır.
 on:
   push:
-    branches: [ "faz-*" ]
-    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv" ]
+    branches: [ "faz-*", "v*" ]
+    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv", "tools/catalog/benchmarks/**" ]
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:

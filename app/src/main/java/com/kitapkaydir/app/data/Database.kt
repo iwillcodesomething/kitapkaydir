@@ -133,7 +133,7 @@ interface SessionDao {
 
 @Database(
     entities = [Book::class, UserBook::class, SwipeEvent::class, ReadingSession::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -159,9 +159,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 -> v4: V1 katalog alanları; hiçbir kullanıcı tablosu değiştirilmez. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE books ADD COLUMN audience TEXT")
+                db.execSQL("ALTER TABLE books ADD COLUMN minAge INTEGER")
+                db.execSQL("ALTER TABLE books ADD COLUMN adult INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE books ADD COLUMN aliases TEXT")
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "kitapkaydir.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

@@ -179,5 +179,6 @@ class UserWalkthroughTest {
         File("build/outputs/screenshots/kullanici-denemesi.md").writeText(report.toString())
         println(report)
         assertTrue("50 ekranda okunanların en az %55'i bulunmalı", (checkpoints[50] ?: 0) >= 55)
+        assertTrue("V1 kabul: 50 ekranda en az 70/100", (checkpoints[50] ?: 0) >= 70)
     }
 }

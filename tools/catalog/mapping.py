@@ -39,7 +39,7 @@ GENRE_KEYWORDS = [
     ("fantastik", ("fantasy",)),
     ("polisiye", ("detective", "crime", "mystery", "thriller", "spy fiction", "noir")),
     ("cocuk", ("children", "young adult", "fairy tale", "picture book", "juvenile", "literary nonsense")),
-    ("gelisim", ("self-help", "self help", "personal development", "popular psychology", "motivational")),
+    ("gelisim", ("self-help", "self help", "personal development", "popular psychology", "motivational", "self-improvement", "self improvement", "popular psychology")),
     ("felsefe", ("philosoph",)),
     ("bilim", ("popular science", "science book", "natural history")),
     ("tarih", ("history", "historical", "historiography", "memoir", "biography", "autobiography")),
@@ -142,7 +142,7 @@ def is_turkish(row: WorkRow) -> bool:
 
 
 def genre_category(row: WorkRow) -> str | None:
-    labels = " | ".join(sorted(row.genre_labels)).lower()
+    labels = " | ".join(sorted(row.genre_labels | row.form_labels)).lower()
     for category, keywords in GENRE_KEYWORDS:
         if any(k in labels for k in keywords):
             return category
@@ -152,7 +152,7 @@ def genre_category(row: WorkRow) -> str | None:
 # Kurmaca dışı eserlerin ana konusundan (P921) kategori.
 SUBJECT_KEYWORDS = [
     # V1: "gelisim" = kişisel gelişim ve popüler psikoloji (yol haritası V1.md). Psikoloji bilimden buraya alındı.
-    ("gelisim", ("habit", "self-help", "productivity", "success", "motivation", "personal development", "happiness",
+    ("gelisim", ("habit", "habits", "self-help", "self help", "self-improvement", "self improvement", "self-esteem", "self-actualization", "personal growth", "productivity", "success", "motivation", "personal development", "happiness",
                  "leadership", "psychology", "positive psychology", "mindfulness", "emotional intelligence",
                  "personal finance", "wealth", "interpersonal relationship", "communication", "parenting", "stress",
                  "meditation", "self-esteem", "management", "decision-making", "creativity")),
@@ -174,6 +174,9 @@ def subject_category(row: WorkRow) -> str | None:
 def is_fiction(row: WorkRow) -> bool:
     strict = {k for k in FICTION_CLASSES if k != "Q7725634"}
     if row.classes & strict:
+        return True
+    # Open Library konu etiketleri de doğrulanmış kurmaca sinyalidir.
+    if any(_has_word(label.lower(), "fiction") and not any(n in label.lower() for n in ("nonfiction", "non-fiction", "non fiction")) for label in row.subject_labels):
         return True
     # Kurmaca türü taşıyan eser kurmacadır (Alice: "edebi eser" + "fantasy"; eskiden kategorisiz kalıyordu).
     if genre_category(row) in ("fantastik", "bilimkurgu", "polisiye", "cocuk"):
@@ -202,7 +205,10 @@ def categorize(row: WorkRow) -> str | None:
     if is_excluded(row):
         return None
     genre = genre_category(row)
-    fiction = is_fiction(row)
+    if genre is None:
+        subject_text = " | ".join(sorted(row.subject_labels)).lower()
+        genre = next((cat for cat, words in GENRE_KEYWORDS if any(_has_word(subject_text, k) for k in words)), None)
+    fiction = is_fiction(row) or genre in ("fantastik", "bilimkurgu", "polisiye", "cocuk")
 
     if not fiction:
         # Genel "kitap / yazılı eser" sınıfları çok heterojen (kanun, kutsal metin, ansiklopedi...).

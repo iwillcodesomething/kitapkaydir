@@ -193,3 +193,16 @@ class Faz8MappingTest(unittest.TestCase):
         r = m.WorkRow(qid="Q2", title_tr="Alice Harikalar Diyarında", authors=["Carroll"], year=1865,
                       classes={"Q7725634"}, genre_labels={"fantasy", "literary nonsense"})
         self.assertIsNotNone(m.categorize(r))
+
+class V1SourceTest(unittest.TestCase):
+    def test_turkce_baski_yalnizca_baski_diliyle_dogrulanir(self):
+        from build_catalog import turkish_edition_title
+        self.assertIsNone(turkish_edition_title({"title": "English", "language": ["tur"]}))
+        self.assertIsNone(turkish_edition_title({"editions": {"docs": [{"title": "English", "language": ["eng"]}]}}))
+        self.assertEqual(turkish_edition_title({"editions": {"docs": [{"title": "Türkçe başlık", "language": ["tur"]}]}}), "Türkçe başlık")
+
+    def test_ol_konu_etiketi_ile_gelisim(self):
+        self.assertEqual(m.categorize(row(subject_labels={"Self-esteem", "Self-actualization"})), "gelisim")
+
+    def test_ol_etiketi_olmayan_kitap_kategorisizdir(self):
+        self.assertIsNone(m.categorize(row(classes={"Q571"})))
