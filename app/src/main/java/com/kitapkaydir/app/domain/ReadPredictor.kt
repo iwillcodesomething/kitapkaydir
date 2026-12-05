@@ -56,9 +56,11 @@ object ReadPredictor {
 
     private data class Feat(val key: String, val weight: Double)
 
-    private fun features(b: Book, school: Boolean): List<Feat> = buildList {
-        add(Feat("c:" + b.category, 1.5))
-        add(Feat("p:" + popBucket(b), 2.25))
+    private fun features(b: Book, school: Boolean, quickScan: Boolean): List<Feat> = buildList {
+        // Altılı taramada seri/yazar soruları aynı popülerlik diliminden kümelenmiş gözlemler getirir.
+        // Bu nedenle kişisel tür sinyaline daha fazla, dilim tekrarı sinyaline daha az ağırlık verilir.
+        add(Feat("c:" + b.category, if (quickScan) 2.5 else 1.5))
+        add(Feat("p:" + popBucket(b), if (quickScan) 1.0 else 2.25))
         add(Feat("e:" + era(b), 0.6))
         if (school) add(Feat("school", 1.0))
         b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
@@ -70,6 +72,7 @@ object ReadPredictor {
         seed: Long,
         ageRange: String? = null,
         preferred: Set<String> = emptySet(),
+        quickScan: Boolean = false,
     ): List<Book> {
         val young = ageRange == "13–17" || ageRange == "18–24"
         val schoolPrior = if (young) 1.8 else 1.2
@@ -88,7 +91,7 @@ object ReadPredictor {
         val seen = HashMap<String, Int>()
         for (b in shown) {
             val h = isHit(user.getValue(b.id))
-            for (f in features(b, school[b.id] == true)) {
+            for (f in features(b, school[b.id] == true, quickScan)) {
                 seen[f.key] = (seen[f.key] ?: 0) + 1
                 if (h) hit[f.key] = (hit[f.key] ?: 0) + 1
             }
@@ -124,7 +127,7 @@ object ReadPredictor {
                 var s = 0.9 * (ln(1.0 + b.popularity) - 2.5) + (if (isSchool) schoolPrior else 0.0) +
                     (if (b.category in preferred) 1.0 else 0.0)
                 s *= priorScale
-                for (f in features(b, isSchool)) {
+                for (f in features(b, isSchool, quickScan)) {
                     val sh = seen[f.key] ?: continue
                     var rate = ((hit[f.key] ?: 0) + ALPHA * base) / (sh + ALPHA)
                     if (f.key.startsWith("c:")) rate += UCB * sqrt(rate * (1 - rate) / (sh + ALPHA))

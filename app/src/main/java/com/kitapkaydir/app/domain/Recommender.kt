@@ -322,5 +322,6 @@ object Recommender {
         seed: Long,
         ageRange: String? = null,
         preferred: Set<String> = emptySet(),
-    ): List<Book> = ReadPredictor.rank(books, user, seed, ageRange, preferred)
+        quickScan: Boolean = false,
+    ): List<Book> = ReadPredictor.rank(books, user, seed, ageRange, preferred, quickScan)
 }

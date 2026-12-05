@@ -212,6 +212,10 @@ class AppViewModel(
     fun updateSettings(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) =
         repo.prefs.updateSettings(transform)
 
+    private val _archiveGrid = MutableStateFlow(true)
+    /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
+    val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
+
     private val mode = MutableStateFlow(SwipeMode.DISCOVER)
     private val category = MutableStateFlow<Category?>(null)
     private val extraCards = MutableStateFlow(repo.prefs.extraCardsToday())
@@ -219,11 +223,11 @@ class AppViewModel(
     val discover: StateFlow<DiscoverState> =
         combine(
             combine(repo.books, userBooks) { b, u -> b to u },
-            combine(mode, category) { m, c -> m to c },
+            combine(mode, category, _archiveGrid) { m, c, quick -> Triple(m, c, quick) },
             repo.discoverCountToday(),
             combine(extraCards, repo.prefs.settings) { e, st -> e to st.cardBreak },
             habit,
-        ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
+        ) { (books, user), (m, c, quick), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
             val st = repo.prefs.settings.value
             val recs = if (m == SwipeMode.DISCOVER) {
@@ -239,6 +243,7 @@ class AppViewModel(
                     seed,
                     repo.prefs.settings.value.ageRange,
                     repo.prefs.settings.value.categories,
+                    quickScan = quick,
                 )
             }
             DiscoverState(
@@ -578,9 +583,6 @@ class AppViewModel(
 
     // ---- Okuduklarını hızlı ekleme: 6'lı ekran ve seri/yazar sorusu (Faz 10) ----
 
-    private val _archiveGrid = MutableStateFlow(true)
-    /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
-    val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
     fun setArchiveGrid(on: Boolean) {
         if (_archiveBusy.value) return
         if (_archiveGrid.value != on) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
@@ -600,7 +602,7 @@ class AppViewModel(
         val st = repo.prefs.settings.value
         _archiveOverride.value = Recommender.archiveDeck(
             if (c == null) books else books.filter { it.category == c.id },
-            statuses, seed, st.ageRange, st.categories,
+            statuses, seed, st.ageRange, st.categories, quickScan = _archiveGrid.value,
         ).filter { it.id !in _gridHidden.value }.take(6)
     }
 
