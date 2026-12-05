@@ -7,7 +7,7 @@ name: Katalog üret
 on:
   push:
     branches: [ "faz-*", "v*" ]
-    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv", "tools/catalog/benchmarks/**" ]
+    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv", "tools/catalog/benchmarks/**", ".github/workflows/catalog.yml" ]
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: katalog-${{ github.ref }}
@@ -34,6 +35,9 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Aynı dalın önceki üretimi bittiğinde en yeni katalog ve kaynakları al.
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
@@ -67,8 +71,8 @@ jobs:
           cat tools/catalog/out/report.md
           cat tools/catalog/out/report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Kıyas kapsamı (bilgi; kapı Android CI'dadır)
-        continue-on-error: true
+      - name: Üretim yayını öncesi katalog kalite kapısı
+        if: github.event_name == 'schedule' || inputs.deploy
         run: python -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
 
       - name: Firebase Hosting'e yayınla
@@ -99,4 +103,18 @@ jobs:
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
           git add app/src/main/assets/catalog.json.gz tools/catalog/out/report.md
           git commit -m "Katalog güncellendi (Wikidata + Open Library)" || echo "Değişiklik yok"
-          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push && break; sleep 5; done
+          for i in 1 2 3; do
+            if git pull --rebase origin "${GITHUB_REF_NAME}" && git push; then exit 0; fi
+            sleep 5
+          done
+          exit 1
+
+      - name: Güncel katalog commitinde Android CI tetikle
+        if: github.event_name != 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/android.yml/dispatches" -f ref="${GITHUB_REF_NAME}"
+
+      - name: Katalog kabul ölçütleri (zorunlu)
+        run: python -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v

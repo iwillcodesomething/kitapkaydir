@@ -16,6 +16,25 @@ class CatalogBenchmarkTest(unittest.TestCase):
     def setUpClass(cls):
         with gzip.open(HERE.parents[1] / "app/src/main/assets/catalog.json.gz", "rt", encoding="utf-8") as f:
             cls.books = json.load(f)["books"]
+        # Android derlenemese bile ölçülen gerçek katalog raporu önizleme için saklanır.
+        out = HERE.parents[1] / "app/build/outputs/screenshots"
+        out.mkdir(parents=True, exist_ok=True)
+        lines = ["# Python katalog kabul raporu (gerçek asset)", "",
+                 f"- Katalog: {len(cls.books)} (hedef 3000–5000)",
+                 f"- Gelişim: {sum(b['category'] == 'gelisim' for b in cls.books)} (hedef ≥80)"]
+        for name, entries, minimum in [("Türk okur", bm.turk_okur(), 180), ("Ekrem", bm.ekrem(), 35)]:
+            found, missing = bm.coverage(entries, cls.books)
+            lines.append(f"## {name}: {len(found)}/{len(entries)} (hedef ≥{minimum})")
+            lines.extend(f"- {e.title} — {e.author}" for e in missing)
+        keys = [(m.normalize(b["title"]), m.normalize(b["author"])) for b in cls.books]
+        invalid_titles = sum(b.get("titleSource") not in {"wikidata", "openlibrary", "kiyas", "curation"} for b in cls.books)
+        lines.extend(["## Kalite", f"- Yinelenen başlık+yazar: {len(keys) - len(set(keys))}",
+                      f"- Türkçe başlık kaynağı doğrulanmamış: {invalid_titles}",
+                      f"- Yazarsız: {sum(not m.normalize(b.get('author', '')) for b in cls.books)}"])
+        report = "\n".join(lines) + "\n"
+        (out / "katalog-veri-raporu.md").write_text(report, encoding="utf-8")
+        if not (out / "katalog-kapsam-raporu.md").exists():
+            (out / "katalog-kapsam-raporu.md").write_text(report, encoding="utf-8")
 
     def test_benchmark_coverage(self):
         for entries, count, minimum in [(bm.turk_okur(), 200, 180), (bm.ekrem(), 39, 35)]:
