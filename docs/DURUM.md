@@ -30,14 +30,18 @@
 | Katalog eser sayısı | 1748 | 2080 (ara) | | | | | | | | | |
 | Ekrem'in 39 seçiminden katalogda olan | 23/39 | 39/39 (ara) | | | | | | | | | |
 | Türk okur kıyas listesi (200) kapsamı | ölçülmedi | 191/200 (ara) | | | | | | | | | |
-| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | ölçülemedi (1/50 ekran; CI 47563718495) | | | | | | | | | |
-| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %76 / %79 (ara, CI 47563718495) | | | | | | | | | |
-| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 11/19 (ara, CI 47563718495; önce 12/19) | | | | | | | | | |
-| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.39 (ara, CI 47563718495) | | | | | | | | | |
+| Gelişim eser sayısı | ölçülmedi | 26 (ara, CI 47564345320) | | | | | | | | | |
+| Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız | ölçülmedi | 0 / 2080 / 0 (ara, CI 47564345320) | | | | | | | | | |
+| Aramanın ilk sonuç isabeti | ölçülmedi | 84/84 (%100, ara, CI 47564345320) | | | | | | | | | |
+| Room 3→4 göçü | — | başarılı (CI 47564345320) | | | | | | | | | |
+| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 18 / 28 / 70 (ara, CI 47564345320) | | | | | | | | | |
+| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %76 / %79 (ara, CI 47564345320) | | | | | | | | | |
+| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 11/19 (ara, CI 47564345320; önce 12/19) | | | | | | | | | |
+| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.39 (ara, CI 47564345320) | | | | | | | | | |
 
 ## Açık işler / bilinen sorunlar
 
-- V1 temiz katalog üretimi 47562940733 bekleniyor. Eski katalog 2080, gelişim 26; simülasyon eşikleri zevkli %76 / gerçekçi %79. V1 kabulü verilmedi.
+- V1 temiz katalog üretimi 47562940733 bekleniyor. Eski katalog 2080, gelişim 26, 2080 başlık kaynağı doğrulanmamış. CI 47564345320 diğer ölçütleri geçti; V1 kabulü yeni katalog ve son CI bekliyor.
 
 - Modern çocuk/genç kitapları katalogda eksik (Dahl'ın bazıları, Boyne, Kinney, Pilkey, Gaiman, Ishiguro…) → V1.
 - "1984" gibi aramalar Türkçe başlıkla ("Bin Dokuz Yüz Seksen Dört") eşleşmiyor → V1.
