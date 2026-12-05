@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.kitapkaydir.app.data.AppDatabase
@@ -118,14 +119,20 @@ class UserWalkthroughTest {
         val found = HashSet<String>()
         val answered = HashSet<String>()
         while (screens < 50) {
-            compose.waitUntil(30_000) { compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().isNotEmpty() || vm.related.value != null }
+            compose.waitUntil(30_000) {
+                if (vm.related.value != null) compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
+                else compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().size == 1
+            }
             // Seri/yazar sorusu açıksa: okuduklarını işaretle, kaydet.
             val r = vm.related.value
             if (r != null) {
                 prompts++
                 if (prompts == 1) save("21-seri-sorusu")
                 val mine = r.books.filter { it.id in read }
-                mine.forEach { compose.onNodeWithTag("rel-" + it.id).performClick() }
+                mine.forEach {
+                    compose.onNodeWithTag("rel-" + it.id).performScrollTo().performClick()
+                    compose.waitForIdle()
+                }
                 compose.waitForIdle()
                 // Ekranda gerçekten işaretlenenler (dokunuş kaçtıysa sayılmaz).
                 val sel = vm.related.value?.selected.orEmpty()
@@ -141,7 +148,18 @@ class UserWalkthroughTest {
             }
             // Deste kaydedilen yanıtlarla yenilenene kadar bekle (kullanıcı da yeni ekranı görünce dokunur).
             try {
-                compose.waitUntil(30_000) { vm.archivePage(vm.discover.value.deck).let { p -> p.isNotEmpty() && p.none { it.id in answered } } }
+                compose.waitUntil(30_000) {
+                    // ViewModel akışı Compose'a yansımadan önce yeni deste görünmüş olabilir.
+                    // Gerçek ekrandaki her kartın oluşmasını bekle; okur seçimi ve eşikler aynıdır.
+                    if (vm.related.value != null) {
+                        compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
+                    } else {
+                        val p = vm.archivePage(vm.discover.value.deck)
+                        p.isNotEmpty() && p.none { it.id in answered } &&
+                            compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().size == 1 &&
+                            p.all { compose.onAllNodesWithTag("grid-" + it.id).fetchSemanticsNodes().size == 1 }
+                    }
+                }
             } catch (e: Throwable) {
                 val statuses = runBlocking { repo.snapshot().second }
                 val deck = vm.archivePage(vm.discover.value.deck)
@@ -151,12 +169,19 @@ class UserWalkthroughTest {
                     e,
                 )
             }
+            // Bekleme sırasında seri/yazar sorusu açılmışsa önce o gerçek ekranı işle.
+            if (vm.related.value != null) continue
             val page = vm.archivePage(vm.discover.value.deck)
-            if (page.isEmpty()) break
+            assertTrue("Görünen sayfa boş olmamalı", page.isNotEmpty())
             answered += page.map { it.id }
             val mine = page.filter { it.id in read }
-            mine.forEach { compose.onNodeWithTag("grid-" + it.id).performClick() }
-            found += mine.map { it.id }
+            mine.forEach {
+                compose.onNodeWithTag("grid-" + it.id).performClick()
+                compose.waitForIdle()
+            }
+            val selected = vm.gridSelected.value
+            assertTrue("Grid dokunuşları gerçek seçimlere yansımalı", selected == mine.map { it.id }.toSet())
+            found += selected
             screens++
             shownBooks += page.size
             if (screens == 1) save("20-hizli-tarama")

@@ -12,7 +12,7 @@
 | Sürüm | Konu | Dal / PR | Durum |
 |---|---|---|---|
 | V0 | Faz 1–10 (alışkanlık çekirdeği, katalog, öneri, tahmin motoru, 6'lı tarama) | main | ✅ |
-| V1 | Katalog kapsamı ve arama | v1 | ⏳ kabul bekliyor |
+| V1 | Katalog kapsamı ve arama | v1 / PR #14 | ⏳ kabul bekliyor |
 | V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | — | ⬜ |
 | V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | — | ⬜ |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | — | ⬜ |
