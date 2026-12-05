@@ -346,9 +346,56 @@ def ol_get(params: dict) -> dict:
         _last_ol[0] = time.monotonic()
 
 
+def ol_work_key(raw: str | None) -> str | None:
+    import re
+    hit = re.fullmatch(r"(?:/works/)?(OL[0-9]+W)", raw or "")
+    return hit.group(1) if hit else None
+
+
+def edition_metadata(doc: dict, cache: dict, deadline: float) -> tuple[str | None, int | None]:
+    """Toplu aramadaki Türkçe baskı eksikse yalnızca dil işaretli eser için gerçek baskıları doğrula."""
+    tr = turkish_edition_title(doc)
+    if tr:
+        return tr, doc.get("cover_i")
+    key = ol_work_key(doc.get("key"))
+    if not key or "tur" not in (doc.get("language") or []):
+        return None, None
+    ck = "tr-edition-v1:" + key
+    cached = cache.get(ck)
+    if cached:
+        return cached["title"], cached.get("cover")
+    if time.monotonic() >= deadline:
+        return None, None
+    for offset in (0, 100):
+        if time.monotonic() >= deadline:
+            break
+        wait = 1.0 - (time.monotonic() - _last_ol[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            data = http_get_json(f"https://openlibrary.org/works/{key}/editions.json?limit=100&offset={offset}",
+                                 retries=1, timeout=20)
+        except RuntimeError:
+            break
+        finally:
+            _last_ol[0] = time.monotonic()
+        entries = data.get("entries", [])
+        for entry in entries:
+            langs = {x.get("key") for x in entry.get("languages", []) if isinstance(x, dict)}
+            title = entry.get("title")
+            if "/languages/tur" in langs and isinstance(title, str) and title.strip():
+                covers = [c for c in entry.get("covers", []) if isinstance(c, int) and c > 0]
+                result = {"title": title.strip(), "cover": (covers[0] if covers else doc.get("cover_i"))}
+                cache[ck] = result
+                return result["title"], result["cover"]
+        if len(entries) < 100:
+            break
+    return None, None
+
+
 def ol_result(doc: dict) -> dict:
     return {
-        "olKey": doc.get("key"),
+        "olKey": ("/works/" + ol_work_key(doc.get("key"))) if ol_work_key(doc.get("key")) else None,
         "coverId": doc.get("cover_i"),
         "pages": doc.get("number_of_pages_median"),
         "isbns": m.pick_isbns(doc.get("isbn", [])),
@@ -418,7 +465,7 @@ def ol_lookup(work: m.WorkRow, cache: dict, allow_network: bool) -> dict | None:
 
 def ol_turkish_title(title: str, author: str, cache: dict) -> str | None:
     """Open Library'de eserin Türkçe baskısının adı (varsa). Sonuç önbelleğe alınır."""
-    key = "trtitle-v2:" + m.normalize(title) + "|" + m.normalize(author)
+    key = "trtitle-v3:" + m.normalize(title) + "|" + m.normalize(author)
     if key in cache:
         return cache[key]
     data = ol_get({"q": f"{title} language:tur", "author": author, "limit": "3",
@@ -429,7 +476,7 @@ def ol_turkish_title(title: str, author: str, cache: dict) -> str | None:
             continue
         if not any(m.author_matches(author, a) for a in d.get("author_name") or []):
             continue
-        found = turkish_edition_title(d)
+        found, _ = edition_metadata(d, cache, time.monotonic() + 25)
         if found:
             break
     cache[key] = found
@@ -444,7 +491,10 @@ OL_GENERAL_TOPICS = (
     ("gelisim", 'subject:"self-help" OR subject:"personal development" OR subject:"self-actualization" OR subject:"personal growth"'),
     ("gelisim", 'subject:"popular psychology" OR subject:"emotional intelligence" OR subject:mindfulness OR subject:productivity'),
     ("gelisim", 'subject:motivation OR subject:"self-esteem" OR subject:"personal finance" OR subject:habits'),
-    ("cocuk", 'subject:"children fiction" OR subject:"juvenile fiction"'),
+    ("gelisim", 'subject:"self-improvement" OR subject:"conduct of life" OR subject:"success in life"'),
+    ("gelisim", 'subject:"interpersonal relations" OR subject:"time management" OR subject:"positive psychology"'),
+    ("gelisim", 'subject:psychology OR subject:"personal growth"'),
+    ("cocuk", 'subject:"children fiction" OR subject:"juvenile fiction" OR subject:"young adult fiction"'),
     ("roman", 'subject:fiction OR subject:novels'),
     ("fantastik", 'subject:fantasy'),
     ("bilimkurgu", 'subject:"science fiction"'),
@@ -456,8 +506,7 @@ OL_GENERAL_TOPICS = (
 )
 
 def fetch_ol_general(works: dict[str, m.WorkRow], cache: dict, deadline: float) -> None:
-    """Genel konu sorguları: Türkçe baskı, gerçek eser kimliği ve yazar zorunlu.
-    Aynı eserin Wikidata kaydı varsa kimliği korunur; kaynaklar raporda ayrıdır."""
+    """Genel konu sorguları: doğrulanmış Türkçe baskı ve gerçek yazar; mevcut WD kimliği korunur."""
     index = {}
     def keys(title, author):
         return (m.normalize(title), m.normalize(author).split()[-1]) if title and author and m.normalize(author).split() else None
@@ -467,53 +516,84 @@ def fetch_ol_general(works: dict[str, m.WorkRow], cache: dict, deadline: float) 
                 k = keys(title, author)
                 if k:
                     index.setdefault(k, w)
+
+    def register(doc, category, tr, edition_cover):
+        authors = [a.strip() for a in doc.get("author_name") or [] if a and a.strip()]
+        key = ol_work_key(doc.get("key"))
+        if not tr or not authors or not key:
+            return
+        title = doc.get("title")
+        existing = next((index[k] for t in (tr, title) for a in authors
+                         if (k := keys(t, a)) in index), None)
+        w = existing or works.get("ol:" + key)
+        if w is None:
+            w = m.WorkRow(qid="ol:" + key, title_tr=tr, title_en=title, authors=authors[:2],
+                          title_source="ol-tr-baski")
+            works[w.qid] = w
+        if not w.title_tr:
+            w.title_tr, w.title_source = tr, "ol-tr-baski"
+        if title:
+            w.original_titles.add(title)
+        w.tr_aliases.add(tr)
+        w.sources.add("ol-genel:" + category)
+        if not w.year and doc.get("first_publish_year"):
+            w.year = m.parse_year(f"{doc['first_publish_year']}-01-01")
+        w.subject_labels.update(doc.get("subject") or [])
+        data = ol_result(doc)
+        data["titleTr"] = tr
+        data["coverId"] = data.get("coverId") or edition_cover
+        cache[w.qid] = data
+        for t in (tr, title):
+            for a in authors:
+                k = keys(t, a)
+                if k:
+                    index.setdefault(k, w)
+
+    # Önce bütün konu sayfalarını al. Arama yanıtındaki baskı bilgisi doğrulanmış olanlar ek istek gerektirmez.
+    # Kalan baskı denetimi kategorilere sırayla paylaştırılır; gelişim tek başına tüm ağ bütçesini tüketmez.
+    pending = defaultdict(list)
+    queued = set()
     for category, topic in OL_GENERAL_TOPICS:
-        for page in range(1, 6 if category == "gelisim" else 5):
+        for page in range(1, 9 if category == "gelisim" else 8):
             if time.monotonic() >= deadline:
-                return
+                break
             query = f"({topic}) language:tur"
-            cache_key = f"general-v1:{topic}:{page}"
+            cache_key = f"general-v2:{topic}:{page}"
             if cache_key in cache:
                 docs = cache[cache_key]
             else:
-                docs = ol_get({"q": query, "fields": OL_EDITION_FIELDS, "sort": "editions",
+                docs = ol_get({"q": query, "fields": OL_EDITION_FIELDS, "sort": "editions", "lang": "tr",
                                "limit": "100", "page": str(page)}).get("docs", [])
                 if docs:
                     cache[cache_key] = docs
             if not docs:
                 break
             for doc in docs:
-                tr = turkish_edition_title(doc)
-                authors = [a.strip() for a in doc.get("author_name") or [] if a and a.strip()]
-                key = doc.get("key") or ""
-                if not tr or not authors or not key.startswith("/works/"):
+                key = ol_work_key(doc.get("key"))
+                if not key or not doc.get("author_name"):
                     continue
-                title = doc.get("title")
-                existing = next((index[k] for t in (tr, title) for a in authors
-                                 if (k := keys(t, a)) in index), None)
-                w = existing or works.get("ol:" + key.rsplit("/", 1)[-1])
-                if w is None:
-                    w = m.WorkRow(qid="ol:" + key.rsplit("/", 1)[-1], title_tr=tr,
-                                  title_en=title, authors=authors[:2], title_source="openlibrary")
-                    works[w.qid] = w
-                if not w.title_tr:
-                    w.title_tr, w.title_source = tr, "openlibrary"
-                if title:
-                    w.original_titles.add(title)
-                w.tr_aliases.add(tr)
-                w.sources.add("ol-genel:" + category)
-                if not w.year and doc.get("first_publish_year"):
-                    w.year = m.parse_year(f"{doc['first_publish_year']}-01-01")
-                w.subject_labels.update(doc.get("subject") or [])
-                # Konu araması eşleşmesi kategori için bir adaydır; gerçek konu etiketleriyle kontrol edilir.
-                cache[w.qid] = ol_result(doc)
-                for t in (tr, title):
-                    for a in authors:
-                        k = keys(t, a)
-                        if k:
-                            index.setdefault(k, w)
+                tr = turkish_edition_title(doc)
+                if tr:
+                    register(doc, category, tr, doc.get("cover_i"))
+                elif key not in queued and "tur" in (doc.get("language") or []):
+                    queued.add(key)
+                    pending[category].append(doc)
             if len(docs) < 100:
                 break
+    from collections import deque
+    queues = {c: deque(ds) for c, ds in pending.items()}
+    while queues and time.monotonic() < deadline:
+        for c in list(queues):
+            if time.monotonic() >= deadline:
+                break
+            doc = queues[c].popleft()
+            tr, cover = edition_metadata(doc, cache, deadline)
+            if tr:
+                register(doc, c, tr, cover)
+            if not queues[c]:
+                del queues[c]
+    print("Open Library genel sorgu adayları:", Counter(
+        s for w in works.values() for s in w.sources if s.startswith("ol-genel:")), flush=True)
 
 def find_in_pool(entry: bm.Entry, works: dict[str, m.WorkRow], by_author: dict) -> m.WorkRow | None:
     parts = m.normalize(entry.author).split()
@@ -549,18 +629,25 @@ def resolve_wikidata(entry: bm.Entry) -> str | None:
 
 
 def resolve_openlibrary(entry: bm.Entry, cache: dict) -> dict | None:
-    key = "seed-v2:" + m.normalize(entry.title) + "|" + m.normalize(entry.author)
+    key = "seed-v3:" + m.normalize(entry.title) + "|" + m.normalize(entry.author)
     if key in cache and ol_fresh(cache[key]):
         return cache[key]
     found = None
-    for title in [t for t in (entry.original, entry.title) if t]:
-        data = ol_get({"title": title, "author": entry.author, "fields": OL_FIELDS, "limit": "5"})
+    titles = list(dict.fromkeys(t for t in (entry.original, entry.title,
+                                             entry.original.split(":", 1)[0] if entry.original else "") if t))
+    for title in titles:
+        data = ol_get({"title": title, "author": entry.author, "fields": OL_EDITION_FIELDS, "limit": "15", "lang": "tr"})
+        if not data.get("docs"):
+            data = ol_get({"q": f'{title} {entry.author}', "fields": OL_EDITION_FIELDS, "limit": "15", "lang": "tr"})
         target = m.normalize(title)
         docs = [d for d in data.get("docs", []) if same_ol_title(d.get("title", ""), title)
                 and any(m.author_matches(entry.author, a) for a in d.get("author_name") or [])]
         docs.sort(key=lambda d: -(d.get("readinglog_count") or 0))
         if docs:
             found = ol_result(docs[0])
+            title_tr, cover = edition_metadata(docs[0], cache, time.monotonic() + 25)
+            found["titleTr"] = title_tr
+            found["coverId"] = found.get("coverId") or cover
             break
     cache[key] = found
     return found
@@ -673,7 +760,7 @@ def build(limit: int, use_ol: bool) -> None:
     works = fetch_wikidata()
     print(f"Toplam benzersiz eser (Wikidata): {len(works)}", flush=True)
     if use_ol:
-        fetch_ol_general(works, cache, min(started + budget, time.monotonic() + 20 * 60))
+        fetch_ol_general(works, cache, min(started + budget, time.monotonic() + 55 * 60))
         cache_path.write_text(json.dumps(cache))
     seeded = seed_benchmarks(works, cache) if use_ol else {}
     cache_path.write_text(json.dumps(cache))
@@ -713,6 +800,13 @@ def build(limit: int, use_ol: bool) -> None:
         if w.qid in award_drop and not bench:
             reject(w, "ödül kaynağı: yazar başına 5 eser sınırı")
             continue
+        if not w.authors and bench and use_ol:
+            for entry in bench:
+                real = resolve_openlibrary(entry, cache)
+                if real and real.get("authors"):
+                    w.authors = real["authors"]
+                    cache[w.qid] = real
+                    break
         if not w.authors and w.year and use_ol and (w.qid in cache or time.monotonic() < author_deadline):
             recovered = ol_lookup(w, cache, time.monotonic() < author_deadline) or {}
             w.authors = list(recovered.get("authors") or [])
@@ -787,21 +881,21 @@ def build(limit: int, use_ol: bool) -> None:
         if not title and w.title_tr:
             title, title_source = w.title_tr, w.title_source
         if not title and ol.get("titleTr"):
-            title, title_source = ol["titleTr"], "openlibrary"
+            title, title_source = ol["titleTr"], "ol-tr-baski"
         if not title and use_ol and allow and (w.title_en or w.original_titles):
             t = ol_turkish_title(w.title_en or next(iter(w.original_titles), ""), w.authors[0], cache)
             if t:
-                title, title_source = t, "openlibrary"
+                title, title_source = t, "ol-tr-baski"
         if not title and bench:
             title, title_source = bench[0].title, "kiyas"
-        if not title:
-            reject(w, "Türkçe adı yok")
+        if not title or title_source not in m.TITLE_SOURCES:
+            reject(w, "Türkçe başlık kaynağı doğrulanmadı")
             continue
-        if title_source == "wikidata" and \
+        if title_source == "wikidata-tr" and \
                 not m.has_turkish_edition(title, w.title_en, ol.get("isbns") or []):
             translated = ol.get("titleTr") or (ol_turkish_title(w.title_en or title, w.authors[0], cache) if use_ol and allow else None)
             if translated:
-                title, title_source = translated, "openlibrary"
+                title, title_source = translated, "ol-tr-baski"
             elif bench:
                 title, title_source = bench[0].title, "kiyas"
             else:
@@ -835,7 +929,7 @@ def build(limit: int, use_ol: bool) -> None:
             "minAge": w.min_age if w.min_age and 0 < w.min_age < 21 else None,
             "adult": m.is_adult(w.genre_labels, subjects, cur.get("adult")),
             "aliases": m.aliases(clean, w.title_en, w.original_titles, w.tr_aliases,
-                                 extra=[e.title for e in bench] + [w.title_tr if title_source != "wikidata" else None],
+                                 extra=[e.title for e in bench] + [w.title_tr if title_source != "wikidata-tr" else None],
                                  series=w.series_title, series_index=w.series_index),
         }
         ok, reason = m.quality_gate(book)
@@ -941,6 +1035,11 @@ def write_report(books: list[dict], rejected: Counter, total: int, version: int,
         "| Kaynak | Eser |",
         "| --- | ---: |",
         *[f"| {k} | {v} |" for k, v in per_src.most_common()],
+        "",
+        "## Türkçe başlık kaynakları",
+        "",
+        *[f"- {src}: {sum(b.get('titleSource') == src for b in books)}" for src in sorted(m.TITLE_SOURCES)],
+        f"- Türkçe başlık kaynağı doğrulanmamış: {sum(b.get('titleSource') not in m.TITLE_SOURCES for b in books)}",
         "",
         "## Kategoriler",
         "",

@@ -27,7 +27,7 @@ permissions:
 
 concurrency:
   group: katalog-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   catalog:
@@ -35,9 +35,6 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Aynı dalın önceki üretimi bittiğinde en yeni katalog ve kaynakları al.
-          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:

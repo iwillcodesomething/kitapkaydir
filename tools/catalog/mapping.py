@@ -10,6 +10,8 @@ import unicodedata
 from dataclasses import dataclass, field
 
 # Uygulamadaki Category.id değerleriyle birebir aynı olmalı.
+TITLE_SOURCES = {"wikidata-tr", "ol-tr-baski", "kiyas", "curation"}
+
 CATEGORIES = [
     "turk", "klasik", "cocuk", "roman", "bilimkurgu", "fantastik",
     "polisiye", "tarih", "felsefe", "bilim", "gelisim",
@@ -94,7 +96,7 @@ class WorkRow:
     awards: set[str] = field(default_factory=set)            # eserin ya da yazarının ödülleri (kaynak sorgusundan)
     has_trwiki: bool = False                                 # Türkçe Vikipedi maddesi var mı
     sources: set[str] = field(default_factory=set)           # hangi sorgulardan geldiği (rapor için)
-    title_source: str = "wikidata"                           # Türkçe adın kaynağı: wikidata | openlibrary | kiyas | curation
+    title_source: str = "wikidata-tr"                           # Türkçe adın kaynağı: wikidata-tr | ol-tr-baski | kiyas | curation
 
 
 def qid_of(uri: str | None) -> str | None:

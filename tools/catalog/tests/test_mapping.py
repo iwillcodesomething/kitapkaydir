@@ -212,3 +212,13 @@ class V1SourceTest(unittest.TestCase):
         self.assertTrue(same_ol_title("Homo Deus: A Brief History of Tomorrow", "Homo Deus"))
         self.assertTrue(same_ol_title("Çocuklar", "Cocuklar"))
         self.assertFalse(same_ol_title("Emil und die drei Zwillinge", "Emil und die Detektive"))
+
+    def test_v1_baslik_kaynaklari_kesin_degerler(self):
+        self.assertEqual(m.TITLE_SOURCES, {"wikidata-tr", "ol-tr-baski", "kiyas", "curation"})
+        self.assertEqual(row().title_source, "wikidata-tr")
+
+    def test_ol_work_kimligi_normalize(self):
+        from build_catalog import ol_work_key
+        self.assertEqual(ol_work_key("/works/OL123W"), "OL123W")
+        self.assertEqual(ol_work_key("OL123W"), "OL123W")
+        self.assertIsNone(ol_work_key("/books/OL123M"))

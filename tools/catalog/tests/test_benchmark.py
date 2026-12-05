@@ -27,14 +27,21 @@ class CatalogBenchmarkTest(unittest.TestCase):
             lines.append(f"## {name}: {len(found)}/{len(entries)} (hedef ≥{minimum})")
             lines.extend(f"- {e.title} — {e.author}" for e in missing)
         keys = [(m.normalize(b["title"]), m.normalize(b["author"])) for b in cls.books]
-        invalid_titles = sum(b.get("titleSource") not in {"wikidata", "openlibrary", "kiyas", "curation"} for b in cls.books)
+        invalid_titles = sum(b.get("titleSource") not in m.TITLE_SOURCES for b in cls.books)
         lines.extend(["## Kalite", f"- Yinelenen başlık+yazar: {len(keys) - len(set(keys))}",
                       f"- Türkçe başlık kaynağı doğrulanmamış: {invalid_titles}",
                       f"- Yazarsız: {sum(not m.normalize(b.get('author', '')) for b in cls.books)}"])
+        sources = ["## Türkçe başlık kaynakları", *[f"- {src}: {sum(b.get('titleSource') == src for b in cls.books)}" for src in sorted(m.TITLE_SOURCES)], f"- Türkçe başlık kaynağı doğrulanmamış: {invalid_titles}"]
+        lines.extend(sources)
         report = "\n".join(lines) + "\n"
         (out / "katalog-veri-raporu.md").write_text(report, encoding="utf-8")
-        if not (out / "katalog-kapsam-raporu.md").exists():
-            (out / "katalog-kapsam-raporu.md").write_text(report, encoding="utf-8")
+        coverage = out / "katalog-kapsam-raporu.md"
+        if coverage.exists():
+            previous = coverage.read_text(encoding="utf-8")
+            previous = previous.split("## Türkçe başlık kaynakları", 1)[0].rstrip()
+            coverage.write_text(previous + "\n\n" + "\n".join(sources) + "\n", encoding="utf-8")
+        else:
+            coverage.write_text(report, encoding="utf-8")
 
     def test_benchmark_coverage(self):
         for entries, count, minimum in [(bm.turk_okur(), 200, 180), (bm.ekrem(), 39, 35)]:
@@ -58,7 +65,7 @@ class CatalogBenchmarkTest(unittest.TestCase):
         keys = [(m.normalize(b["title"]), m.normalize(b["author"])) for b in books]
         duplicates = max(len(ids) - len(set(ids)), len(keys) - len(set(keys)))
         missing_titles = sum(not m.normalize(b.get("title", "")) or b.get("titleSource") not in
-                             {"wikidata", "openlibrary", "kiyas", "curation"} for b in books)
+                             m.TITLE_SOURCES for b in books)
         missing_authors = sum(not m.normalize(b.get("author", "")) for b in books)
         print(f"Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız: {duplicates}/{missing_titles}/{missing_authors}")
         self.assertEqual((duplicates, missing_titles, missing_authors), (0, 0, 0))
