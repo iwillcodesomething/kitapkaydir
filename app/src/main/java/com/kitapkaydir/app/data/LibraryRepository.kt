@@ -199,19 +199,28 @@ class LibraryRepository(
     }
 
     suspend fun recordSwipe(bookId: String, status: ReadingStatus, mode: SwipeMode) {
-        db.withTransaction {
-            val previous = db.userBookDao().get(bookId)
-            db.swipeEventDao().insert(
-                SwipeEvent(
-                    bookId = bookId,
-                    action = status.name,
-                    previousStatus = previous?.status,
-                    timestamp = System.currentTimeMillis(),
-                    mode = mode.key,
-                ),
-            )
-            upsertStatus(bookId, status, previous)
+        db.withTransaction { recordSwipeInTransaction(bookId, status, mode) }
+    }
+
+    /** Bir tarama ekranının tüm yanıtları tek işlemde kaydedilir; yarım katalog sıralaması oluşmaz. */
+    suspend fun recordArchivePage(page: List<Book>, selected: Set<String>) = db.withTransaction {
+        for (b in page) {
+            recordSwipeInTransaction(b.id, if (b.id in selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
         }
+    }
+
+    private suspend fun recordSwipeInTransaction(bookId: String, status: ReadingStatus, mode: SwipeMode) {
+        val previous = db.userBookDao().get(bookId)
+        db.swipeEventDao().insert(
+            SwipeEvent(
+                bookId = bookId,
+                action = status.name,
+                previousStatus = previous?.status,
+                timestamp = System.currentTimeMillis(),
+                mode = mode.key,
+            ),
+        )
+        upsertStatus(bookId, status, previous)
     }
 
     /** Son kaydırmayı geri alır; geri alınan kitabın kimliğini döndürür. */

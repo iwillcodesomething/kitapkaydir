@@ -120,7 +120,8 @@ class UserWalkthroughTest {
         val answered = HashSet<String>()
         while (screens < 50) {
             compose.waitUntil(30_000) {
-                if (vm.related.value != null) compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
+                if (vm.archiveBusy.value) false
+                else if (vm.related.value != null) compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
                 else compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().size == 1
             }
             // Seri/yazar sorusu açıksa: okuduklarını işaretle, kaydet.
@@ -151,7 +152,8 @@ class UserWalkthroughTest {
                 compose.waitUntil(30_000) {
                     // ViewModel akışı Compose'a yansımadan önce yeni deste görünmüş olabilir.
                     // Gerçek ekrandaki her kartın oluşmasını bekle; okur seçimi ve eşikler aynıdır.
-                    if (vm.related.value != null) {
+                    if (vm.archiveBusy.value) false
+                    else if (vm.related.value != null) {
                         compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
                     } else {
                         val p = vm.archivePage(vm.discover.value.deck)

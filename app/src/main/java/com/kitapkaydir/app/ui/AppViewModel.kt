@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -576,9 +578,13 @@ class AppViewModel(
     val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
     fun setArchiveGrid(on: Boolean) { _archiveGrid.value = on }
 
+    private val _archiveBusy = MutableStateFlow(false)
+    val archiveBusy: StateFlow<Boolean> = _archiveBusy.asStateFlow()
+
     private val _gridSelected = MutableStateFlow<Set<String>>(emptySet())
     val gridSelected: StateFlow<Set<String>> = _gridSelected.asStateFlow()
     fun toggleGrid(book: Book) {
+        if (_archiveBusy.value) return
         _gridSelected.value = _gridSelected.value.let { if (book.id in it) it - book.id else it + book.id }
     }
 
@@ -592,16 +598,25 @@ class AppViewModel(
 
     /** Ekrandaki 6 kitabı kaydeder: seçilenler okudum, diğerleri okumadım. */
     fun submitArchivePage(page: List<Book>) {
+        if (_archiveBusy.value || _related.value != null || page.isEmpty()) return
+        _archiveBusy.value = true
         val selected = _gridSelected.value
-        _gridSelected.value = emptySet()
-        _gridHidden.value = _gridHidden.value + page.map { it.id }
+        val ids = page.map { it.id }.toSet()
         viewModelScope.launch {
-            for (b in page) {
-                repo.recordSwipe(b.id, if (b.id in selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            try {
+                repo.recordArchivePage(page, selected)
+                _gridSelected.value = emptySet()
+                _gridHidden.value = _gridHidden.value + ids
+                _undoAvailable.value = true
+                queueRelated(page.filter { it.id in selected })
+                // Deste en son kayıtların tamamını yansıtmadan yeni karta dokunulmasın.
+                withTimeoutOrNull(5_000) {
+                    discover.first { it.mode != SwipeMode.ARCHIVE || it.deck.none { b -> b.id in ids } }
+                }
+                analyzeLibrary()
+            } finally {
+                _archiveBusy.value = false
             }
-            _undoAvailable.value = true
-            queueRelated(page.filter { it.id in selected })
-            analyzeLibrary()
         }
     }
 
@@ -641,11 +656,13 @@ class AppViewModel(
     }
 
     fun toggleRelated(book: Book) {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
         _related.value = r.copy(selected = if (book.id in r.selected) r.selected - book.id else r.selected + book.id)
     }
 
     fun relatedAll() {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
         _related.value = r.copy(selected = r.books.map { it.id }.toSet())
         relatedDone()
@@ -657,16 +674,22 @@ class AppViewModel(
      * işaretlemediklerini okumamıştır.)
      */
     fun relatedDone() {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
-        _related.value = relatedQueue.removeFirstOrNull()
-        _gridHidden.value = _gridHidden.value + r.books.map { it.id }
+        _archiveBusy.value = true
+        val ids = r.books.map { it.id }.toSet()
         viewModelScope.launch {
-            val chosen = r.books.filter { it.id in r.selected }
-            for (b in r.books) {
-                repo.recordSwipe(b.id, if (b.id in r.selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            try {
+                repo.recordArchivePage(r.books, r.selected)
+                _gridHidden.value = _gridHidden.value + ids
+                r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
+                _related.value = relatedQueue.removeFirstOrNull()
+                withTimeoutOrNull(5_000) {
+                    discover.first { it.mode != SwipeMode.ARCHIVE || it.deck.none { b -> b.id in ids } }
+                }
+            } finally {
+                _archiveBusy.value = false
             }
-            // Seri içinde işaretlenen kitapların yazarı için ayrıca sorulmaz.
-            chosen.forEach { askedGroups += "a:${it.author}" }
         }
     }
 

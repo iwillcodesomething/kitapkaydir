@@ -115,11 +115,12 @@ fun DiscoverScreen(
             }
         }
 
+        val archiveBusy by vm.archiveBusy.collectAsStateWithLifecycle()
         val archiveGrid by vm.archiveGrid.collectAsStateWithLifecycle()
         val gridSelected by vm.gridSelected.collectAsStateWithLifecycle()
         val gridHidden by vm.gridHidden.collectAsStateWithLifecycle()
         val related by vm.related.collectAsStateWithLifecycle()
-        related?.let { r ->
+        if (!archiveBusy) related?.let { r ->
             com.kitapkaydir.app.ui.components.RelatedPrompt(
                 title = r.title,
                 books = r.books,
@@ -207,6 +208,12 @@ fun DiscoverScreen(
                     modifier = Modifier.align(Alignment.Center),
                     action = { OutlinedButton(onClick = { vm.setCategory(null) }) { Text(L.t("Tüm kategoriler", "All categories")) } },
                 )
+                state.mode == SwipeMode.ARCHIVE && archiveBusy -> {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                        Text(L.t("Kitaplar kaydediliyor…", "Saving books…"))
+                    }
+                }
                 state.mode == SwipeMode.ARCHIVE && archiveGrid -> {
                     val page = vm.archivePage(state.deck, gridHidden)
                     com.kitapkaydir.app.ui.components.ArchiveGrid(
