@@ -7,6 +7,7 @@ import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.data.themeIds
 import kotlin.math.ln
 import kotlin.math.sqrt
+import kotlin.math.pow
 
 /**
  * "Okumuş olabileceklerin" motoru (Faz 9).
@@ -66,6 +67,62 @@ object ReadPredictor {
         b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
     }
 
+
+    // Tek kartta tür/popülerlik/tema birlikte öğrenilir; ayrı oranların birbirini
+    // iki kez saymasını azaltmak için düzenlileştirilmiş bir olasılık modeli.
+    private fun logistic(x: Double): Double = 1.0 / (1.0 + kotlin.math.exp(-x.coerceIn(-14.0, 14.0)))
+
+    private fun modelFeatures(b: Book, school: Boolean): List<Pair<String, Double>> = buildList {
+        add("bias" to 1.0)
+        add("cat:" + b.category to 1.0)
+        add("pop" to (ln(b.popularity + 2.0) - 3.0))
+        add("era:" + era(b) to 0.5)
+        if (school) add("school" to 1.0)
+        b.themeIds.take(3).forEach { add("theme:" + it to 0.7) }
+    }
+
+    private fun modelPrior(b: Book, school: Boolean): Double =
+        1.3 * (ln(b.popularity + 2.0) - 3.0) + if (school) 2.0 else 0.0
+
+    private fun fitModel(
+        shown: List<Book>, user: Map<String, UserBook>, school: Map<String, Boolean>,
+        authorSeen: Map<String, Int>, seriesSeen: Map<String, Int>, base: Double,
+    ): Map<String, Double> {
+        val rows = shown.map { b ->
+            val sc = school[b.id] == true
+            Triple(modelFeatures(b, sc), modelPrior(b, sc), if (isHit(user.getValue(b.id))) 1.0 else 0.0)
+        }
+        val weights = shown.map { b ->
+            1.0 / ((authorSeen[b.author] ?: 1).toDouble().pow(0.4) *
+                (seriesSeen[b.series] ?: 1).toDouble().pow(0.3))
+        }
+        val columns = linkedMapOf<String, MutableList<Pair<Int, Double>>>()
+        rows.forEachIndexed { i, (fs, _, _) ->
+            fs.forEach { (key, x) -> columns.getOrPut(key) { mutableListOf() }.add(i to x) }
+        }
+        val coefficients = linkedMapOf("bias" to (logit(base) - 0.6))
+        val logits = DoubleArray(rows.size) { i -> rows[i].second + coefficients.getValue("bias") }
+        // Küçük, sınırlandırılmış koordinat adımları: az yanıtla aşırı kesinlik üretmez.
+        repeat(6) {
+            for ((key, entries) in columns) {
+                val w = coefficients[key] ?: 0.0
+                val reg = when (key) { "bias" -> 0.1; "pop" -> 12.0; else -> 1.5 }
+                var gradient = -reg * w
+                var curvature = reg
+                for ((i, x) in entries) {
+                    val p = logistic(logits[i])
+                    val weight = weights[i]
+                    gradient += (rows[i].third - p) * x * weight
+                    curvature += p * (1.0 - p) * x * x * weight
+                }
+                val delta = (gradient / curvature).coerceIn(-1.5, 1.5)
+                coefficients[key] = w + delta
+                entries.forEach { (i, x) -> logits[i] += delta * x }
+            }
+        }
+        return coefficients
+    }
+
     fun rank(
         books: List<Book>,
         user: Map<String, UserBook>,
@@ -104,6 +161,7 @@ object ReadPredictor {
                 if (h) hit[f.key] = (hit[f.key] ?: 0.0) + w
             }
         }
+        val authorSizes = books.groupingBy { it.author }.eachCount()
         val authorHit = hits.groupingBy { it.author }.eachCount()
         val seriesHit = hits.mapNotNull { it.series }.groupingBy { it }.eachCount()
         // Okunmadığı söylenen serinin sonraki kitapları gösterilmez.
@@ -122,6 +180,7 @@ object ReadPredictor {
         // tür ve popülerlik dilimi gözlemlerini ayrı ağırlıklandır.
         val priorScale = maxOf(0.8, 1.0 - n / 200.0)
 
+        val coefficients = if (!quickScan) fitModel(shown, user, school, authorSeen, seriesSeen, base) else emptyMap()
         return books.asSequence()
             .filter { user[it.id] == null }
             .filterNot { b ->
@@ -141,6 +200,12 @@ object ReadPredictor {
                     if (f.key.startsWith("c:")) rate += UCB * sqrt(rate * (1 - rate) / (sh + ALPHA))
                     s += f.weight * (logit(rate) - lb)
                 }
+                if (!quickScan) {
+                    val learned = modelPrior(b, isSchool) + modelFeatures(b, isSchool).sumOf { (key, x) ->
+                        (coefficients[key] ?: 0.0) * x
+                    } - lb
+                    s = (1.0 - 0.6) * s + 0.6 * learned
+                }
                 val ah = authorHit[b.author] ?: 0
                 val asn = authorSeen[b.author] ?: 0
                 // Yazarın az bilinen eserleri (Kafka'nın kısa öyküleri, Shakespeare'in az okunan oyunları) aynı
@@ -159,7 +224,7 @@ object ReadPredictor {
                     // gereksiz yere görünmez kalmasın. Yazarın gerçek yanıt oranını örneklem
                     // büyüklüğüne göre genel okur oranına doğru küçültüp alt sınır olarak kullan.
                     if (ah > 0) {
-                        val authorRate = (0.9 * (ah + 2.0 * base) / (asn + 2.0)).coerceIn(0.001, 0.95)
+                        val authorRate = (0.95 * (ah + 2.0 * base) / (asn + 2.0)).coerceIn(0.001, 0.95)
                         s = maxOf(s, logit(authorRate) - lb)
                     }
                     if (ser != null && (seriesHit[ser] ?: 0) > 0) {
@@ -168,6 +233,11 @@ object ReadPredictor {
                     // Henüz az örneklenmiş türler için azalan keşif payı; tek tek eser/okur
                     // kimliklerine bağlı hiçbir özel ağırlık yoktur.
                     s += 2.0 / sqrt((seen["c:" + b.category] ?: 0.0) + 1.0)
+                }
+                // Henüz örneklenmemiş bir yazara ait bir yanıt, birden çok aday
+                // hakkında bilgi verebilir. Sinyal iki gözlemden sonra yerini gerçek yanıtlara bırakır.
+                if (!quickScan && asn < 2) {
+                    s += 0.4 * ln((authorSizes[b.author] ?: 1).toDouble()) / sqrt(1.0 + asn)
                 }
                 s += (coread[b.id] ?: 0.0) * 6.0
                 // Gün içinde sabit, çok küçük bir çeşitlilik.

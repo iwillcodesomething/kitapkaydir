@@ -18,8 +18,16 @@ HERE=Path(__file__).resolve().parent
 ASSET=HERE.parents[1]/"app/src/main/assets/catalog.json.gz"
 
 def recover(books):
-    present={b["id"] for b in books}
-    return [*books,*(b for b in json.loads((HERE/"verified_recovery.json").read_text(encoding="utf-8")) if b["id"] not in present)]
+    prior={b["id"]:b for b in json.loads((HERE/"verified_recovery.json").read_text(encoding="utf-8"))}
+    kept=[]
+    for b in books:
+        # Aynı kimlik sağ kaldıysa doğrulanmış eski Türkçe yazımı takma ad olarak koru.
+        old=prior.pop(b["id"],None)
+        if old:
+            variants=[old["title"],*(old.get("aliases") or [])]
+            b={**b,"aliases":list(dict.fromkeys([*(b.get("aliases") or []),*(v for v in variants if v!=b["title"])]))}
+        kept.append(b)
+    return [*kept,*prior.values()]
 
 def required_books(books):
     missing=[]

@@ -15,6 +15,19 @@ class CatalogQualityRulesTest(unittest.TestCase):
                 self.assertTrue(q.same_work(wd,other))
                 self.assertEqual(q.duplicate_rows([other,wd]),[(wd,other)])
 
+    def test_group_keeps_one_identity_and_completes_source_fields(self):
+        wd,ol=self.examples["duplicatePairs"][0]
+        first={**wd,"coverId":None,"description":None,"pages":None,"aliases":[]}
+        second={**ol,"coverId":123,"description":None,"pages":250,"aliases":["Kamelyalı Kadın"]}
+        result,pairs=q.merge_rows([second,first],{})
+        self.assertEqual(len(result),1)
+        self.assertEqual(len(pairs),1)
+        self.assertEqual(result[0]["id"],wd["id"])
+        self.assertEqual(result[0]["coverId"],123)
+        self.assertEqual(result[0]["pages"],250)
+        self.assertIsNone(result[0]["description"])
+        self.assertTrue(q.same_work(first,second))
+
     def test_distinct_volumes_are_preserved(self):
         for a,b in self.examples['distinctPairs']:
             self.assertFalse(q.same_work(a,b))
