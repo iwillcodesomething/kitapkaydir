@@ -1,95 +1,115 @@
-# Katalog raporu — sürüm 202612052214
+# Katalog raporu — sürüm 202612061508
 
-- Aday benzersiz eser (Wikidata + tohum): 9420
-- Kataloğa giren: 3909 (hedef 3000–5000)
-- Kapağı olan: 3490 (%89)
-- Sayfa sayısı olan: 3457 (%88)
-- Teması çıkarılan: 2985 (%76)
-- Tanıtım cümlesi olan: 1515 (%38)
-- ISBN'i olan: 3527
-- Takma adı olan: 3176
-- Kolay başlangıç işaretli: 1298
-- Yetişkin içerik işaretli: 21
+- Aday benzersiz eser (Wikidata + tohum): 9735
+- Kataloğa giren: 3462 (hedef 3000–5000)
+- Kapağı olan: 3042 (%87)
+- Sayfa sayısı olan: 3037 (%87)
+- Teması çıkarılan: 2683 (%77)
+- Tanıtım cümlesi olan: 1377 (%39)
+- ISBN'i olan: 3073
+- Takma adı olan: 2959
+- Kolay başlangıç işaretli: 1125
+- Yetişkin içerik işaretli: 17
 - En düşük yaşı bilinen: 0
-- Kitle: bilinmiyor 2877, cocuk 738, genc 194, yetiskin 100
+- Kitle: bilinmiyor 2528, cocuk 658, genc 182, yetiskin 94
 
-## Türk okur kıyas listesi: 198/200 (hedef ≥ 180)
+## Türk okur kıyas listesi: 190/200 (hedef ≥ 180)
 
-- Genel sorgularla gelen: 172; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 26
-- Türkçe adı curation ile doğrulanan: 0
-- Türkçe adı kıyas listesinden alınan: 24
+- Genel sorgularla gelen: 167; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 23
+- Türkçe adı curation ile doğrulanan: 30
+- Türkçe adı kıyas listesinden alınan: 17
 
 Eksikler:
+- Aslan Yürekli Kardeşler — Astrid Lindgren
+- Bitmeyecek Öykü — Michael Ende
 - Gulliver'in Gezileri — Jonathan Swift
+- Ender'in Oyunu — Orson Scott Card
+- Görünmez Adam — H. G. Wells
+- Sefiller — Victor Hugo
 - Bin Muhteşem Güneş — Khaled Hosseini
+- Devlet — Platon
+- Prens — Niccolò Machiavelli
+- Steve Jobs — Walter Isaacson
 
-## Ekrem'in 39 seçimi: 39/39 (hedef ≥ 35)
+## Ekrem'in 39 seçimi: 36/39 (hedef ≥ 35)
 
-- Genel sorgularla gelen: 39; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 0
-- Türkçe adı curation ile doğrulanan: 0
+- Genel sorgularla gelen: 36; kıyas tohumuyla gelen (Wikidata/Open Library kimlik çözümü): 0
+- Türkçe adı curation ile doğrulanan: 3
 - Türkçe adı kıyas listesinden alınan: 0
 
-Eksik yok.
+Eksikler:
+- Sefiller — Victor Hugo
+- Aura — Carlos Fuentes
+- Solaris — Stanisław Lem
 
 ## Kaynaklar (bir eser birden çok kaynaktan gelebilir)
 
 | Kaynak | Eser |
 | --- | ---: |
-| trwiki | 1791 |
-| ol-genel:cocuk | 593 |
-| ol-genel:roman | 544 |
-| ol-genel:tarih | 498 |
-| ol-genel:fantastik | 448 |
-| ol-genel:gelisim | 412 |
-| turk | 306 |
-| odul:nobel | 263 |
-| ol-genel:felsefe | 186 |
-| odul:bilimkurgu-odulleri | 164 |
-| ol-genel:turk | 161 |
-| ol-genel:bilimkurgu | 95 |
-| odul:cocuk-odulleri | 77 |
-| odul:booker | 53 |
-| ol-genel:polisiye | 29 |
-| tohum | 20 |
+| trwiki | 1777 |
+| ol-genel:cocuk | 551 |
+| ol-genel:roman | 498 |
+| ol-genel:tarih | 443 |
+| ol-genel:fantastik | 436 |
+| ol-genel:gelisim | 391 |
+| turk | 298 |
+| odul:nobel | 213 |
+| ol-genel:felsefe | 179 |
+| odul:bilimkurgu-odulleri | 150 |
+| ol-genel:turk | 115 |
+| ol-genel:bilimkurgu | 89 |
+| odul:cocuk-odulleri | 69 |
+| odul:booker | 42 |
+| ol-genel:polisiye | 27 |
+| tohum | 19 |
 | gelisim | 17 |
-| tohum-openlibrary | 10 |
+| tohum-openlibrary | 7 |
 | ol-genel:bilim | 4 |
+
+## Kalite (gerçek eser kimliği ve içerik)
+
+- Yinelenen eser: 0
+- Türkçe olmayan/özgün adla aynı doğrulanmamış başlık: 0
+- Yazarsız/rol karışmış yazar: 0
+- Kapsam dışı kurgu dışı eser: 0
+- Ham başlık/özgün ad/konu kanıtı eksik: 0
 
 ## Türkçe başlık kaynakları
 
-- curation: 0
-- kiyas: 24
-- ol-tr-baski: 1647
-- wikidata-tr: 2238
+- curation: 39
+- kiyas: 17
+- ol-tr-baski: 1447
+- wikidata-tr: 1959
 - Türkçe başlık kaynağı doğrulanmamış: 0
 
 ## Kategoriler
 
 | Kategori | Eser |
 | --- | ---: |
-| turk | 264 |
-| klasik | 663 |
-| cocuk | 520 |
-| roman | 621 |
-| bilimkurgu | 214 |
-| fantastik | 537 |
-| polisiye | 163 |
-| tarih | 567 |
-| felsefe | 189 |
-| bilim | 58 |
-| gelisim | 113 |
+| turk | 263 |
+| klasik | 546 |
+| cocuk | 463 |
+| roman | 497 |
+| bilimkurgu | 182 |
+| fantastik | 514 |
+| polisiye | 151 |
+| tarih | 513 |
+| felsefe | 171 |
+| bilim | 55 |
+| gelisim | 107 |
 
 ## Elenenler
 
 | Neden | Sayı |
 | --- | ---: |
-| ne tanıtım ne kapak var | 1704 |
-| kategori yok | 1175 |
-| ödül kaynağı: yazar başına 5 eser sınırı | 690 |
-| yazar yok | 665 |
-| Türkçe baskısı yok (İngilizce ad) | 471 |
-| Türkçe başlık kaynağı doğrulanmadı | 116 |
-| yinelenen ad+yazar | 10 |
+| ne tanıtım ne kapak var | 1557 |
+| kategori yok | 1221 |
+| Türkçe olmayan/özgün adla aynı doğrulanmamış başlık | 1124 |
+| yazar yok | 840 |
+| ödül kaynağı: yazar başına 5 eser sınırı | 691 |
+| yinelenen ad+soyad (katlanmış/bulanık) | 17 |
+| kapsam dışı kurgu dışı eser | 3 |
+| geçersiz/rol karışmış yazar | 1 |
 
 ## En popüler 25 eser
 
@@ -97,7 +117,6 @@ Eksik yok.
 - Küçük Prens — Antoine de Saint-Exupéry (fantastik, 1943, 169)
 - Yüzüklerin Efendisi — J. R. R. Tolkien (fantastik, 1954, 165)
 - Binbir Gece Masalları — çeşitli yazarlar (cocuk, ?, 161)
-- Odysseia — Homeros (klasik, 2000, 160)
 - Hamlet — William Shakespeare (cocuk, 1602, 157)
 - Don Kişot — Miguel de Cervantes (klasik, 1605, 147)
 - Hayvan Çiftliği — George Orwell (bilimkurgu, 1945, 142)
@@ -118,6 +137,7 @@ Eksik yok.
 - Harry Potter ve Azkaban Tutsağı — J. K. Rowling (fantastik, 1999, 112)
 - Harry Potter ve Zümrüdüanka Yoldaşlığı — J. K. Rowling (fantastik, 2003, 111)
 - Harry Potter ve Ateş Kadehi — J. K. Rowling (fantastik, 2000, 109)
+- Suç ve Ceza — Fyodor Dostoyevski (klasik, 1866, 109)
 
 ## Kategorisiz kalan en bilinen 40 eser (eşlemeyi geliştirmek için)
 
@@ -137,7 +157,6 @@ Eksik yok.
 - Mormon Kitabı — Mormon · sınıf: Q47461344 · tür: Christian literature; Mormon literature; religious text · biçim: 
 - Pavlus'un Romalılara mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
 - Korintliler'e Pavlus'un Birinci Mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
-- Genji'nin Hikâyesi — Murasaki Shikibu · sınıf: Q7725634 · tür: tsukuri monogatari · biçim: 
 - Galatyalılar'a Pavlus'un Mektubu — Pavlus · sınıf: Q7725634 · tür: epistle · biçim: 
 - Encyclopædia Britannica — Andrew Bell · sınıf: Q47461344 · tür: encyclopedia · biçim: 
 - Süleyman'ın Özdeyişleri — Süleyman · sınıf: Q7725634 · tür: wisdom literature · biçim: 
@@ -157,7 +176,8 @@ Eksik yok.
 - Ekonomik, Sosyal ve Kültürel Haklar Uluslararası Sözleşmesi — Birleşmiş Milletler Genel Kurulu · sınıf: Q47461344 · tür:  · biçim: 
 - el-Camiu's-Sahih — Muhammed b. İsmail · sınıf: Q47461344 · tür:  · biçim: 
 - Seçmeler — bilinmiyor · sınıf: Q7725634 · tür:  · biçim: 
-- Encyclopédie — Anne Robert Jacques Turgot · sınıf: Q47461344 · tür: encyclopedia · biçim: 
+- Encyclopédie — Denis Diderot · sınıf: Q47461344 · tür: encyclopedia · biçim: 
 - Gallia Savaşı — Jül Sezar · sınıf: Q7725634 · tür: autobiography; chronicle; non-fiction literature; propaganda · biçim: prose
 - Mağara alegorisi — Platon · sınıf: Q7725634 · tür: allegory; parable · biçim: 
 - Sokrates'in Savunması — Platon · sınıf: Q47461344 · tür: Socratic dialogue; apologia · biçim: 
+- Nesir Edda — Snorri Sturluson · sınıf: Q7725634 · tür:  · biçim: prose
