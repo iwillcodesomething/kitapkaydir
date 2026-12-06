@@ -59,8 +59,8 @@ object ReadPredictor {
     private fun features(b: Book, school: Boolean, quickScan: Boolean): List<Feat> = buildList {
         // Altılı taramada seri/yazar soruları aynı popülerlik diliminden kümelenmiş gözlemler getirir.
         // Bu nedenle kişisel tür sinyaline daha fazla, dilim tekrarı sinyaline daha az ağırlık verilir.
-        add(Feat("c:" + b.category, if (quickScan) 2.5 else 1.5))
-        add(Feat("p:" + popBucket(b), if (quickScan) 1.0 else 2.25))
+        add(Feat("c:" + b.category, if (quickScan) 2.5 else 1.7))
+        add(Feat("p:" + popBucket(b), if (quickScan) 1.0 else 1.5))
         add(Feat("e:" + era(b), 0.6))
         if (school) add(Feat("school", 1.0))
         b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
@@ -87,17 +87,24 @@ object ReadPredictor {
         val base = (hits.size + 1.0) / (n + 12.0)
         val lb = logit(base)
 
-        val hit = HashMap<String, Int>()
-        val seen = HashMap<String, Int>()
+        val hit = HashMap<String, Double>()
+        val seen = HashMap<String, Double>()
+        val authorSeen = shown.groupingBy { it.author }.eachCount()
+        val seriesSeen = shown.mapNotNull { it.series }.groupingBy { it }.eachCount()
         for (b in shown) {
             val h = isHit(user.getValue(b.id))
+            // Yazar ve seri kümeleri korelasyonludur: aynı kaynaktan gelen çok sayıda yanıt,
+            // okurun genel tür/popülerlik zevkinin bağımsız kanıtları gibi sayılmamalıdır.
+            val w = if (quickScan) 1.0 else kotlin.math.exp(
+                -0.4 * ln((authorSeen[b.author] ?: 1).toDouble()) -
+                0.3 * ln((seriesSeen[b.series] ?: 1).toDouble())
+            )
             for (f in features(b, school[b.id] == true, quickScan)) {
-                seen[f.key] = (seen[f.key] ?: 0) + 1
-                if (h) hit[f.key] = (hit[f.key] ?: 0) + 1
+                seen[f.key] = (seen[f.key] ?: 0.0) + w
+                if (h) hit[f.key] = (hit[f.key] ?: 0.0) + w
             }
         }
         val authorHit = hits.groupingBy { it.author }.eachCount()
-        val authorSeen = shown.groupingBy { it.author }.eachCount()
         val seriesHit = hits.mapNotNull { it.series }.groupingBy { it }.eachCount()
         // Okunmadığı söylenen serinin sonraki kitapları gösterilmez.
         val rejectedSeries = HashMap<String, Int>()
@@ -120,9 +127,8 @@ object ReadPredictor {
             .filterNot { b ->
                 val s = b.series
                 val i = b.seriesIndex
-                // Altılı taramanın mevcut davranışı korunur. Tek kartta bir olumsuz yanıt,
-                // sonraki ciltlerin okunmuş olma ihtimalini sıfırlamak için yeterli kanıt değildir.
-                quickScan && s != null && i != null && (rejectedSeries[s] ?: Int.MAX_VALUE) < i && (seriesHit[s] ?: 0) == 0
+                // Daha önce reddedilmiş bir serinin devamı arşiv destesine geri dönmez.
+                s != null && i != null && (rejectedSeries[s] ?: Int.MAX_VALUE) < i && (seriesHit[s] ?: 0) == 0
             }
             .map { b ->
                 val isSchool = school[b.id] == true
@@ -131,7 +137,7 @@ object ReadPredictor {
                 s *= priorScale
                 for (f in features(b, isSchool, quickScan)) {
                     val sh = seen[f.key] ?: continue
-                    var rate = ((hit[f.key] ?: 0) + ALPHA * base) / (sh + ALPHA)
+                    var rate = ((hit[f.key] ?: 0.0) + ALPHA * base) / (sh + ALPHA)
                     if (f.key.startsWith("c:")) rate += UCB * sqrt(rate * (1 - rate) / (sh + ALPHA))
                     s += f.weight * (logit(rate) - lb)
                 }
@@ -142,10 +148,6 @@ object ReadPredictor {
                 val known = 0.4 + 0.6 * minOf(1.0, ln(1.0 + b.popularity) / 3.5)
                 if (ah > 0) s += 0.75 * (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * known else if (asn >= 2) s -= 0.8
                 val ser = b.series
-                if (!quickScan && ser != null && b.seriesIndex != null &&
-                    (rejectedSeries[ser] ?: Int.MAX_VALUE) < b.seriesIndex && (seriesHit[ser] ?: 0) == 0) {
-                    s -= 2.0
-                }
                 if (ser != null && (seriesHit[ser] ?: 0) > 0) {
                     s += 4.0
                     // Okunan kitabın hemen devamı ya da öncesi en olası olandır.
@@ -165,7 +167,7 @@ object ReadPredictor {
                     }
                     // Henüz az örneklenmiş türler için azalan keşif payı; tek tek eser/okur
                     // kimliklerine bağlı hiçbir özel ağırlık yoktur.
-                    s += 2.0 / sqrt((seen["c:" + b.category] ?: 0) + 1.0)
+                    s += 2.0 / sqrt((seen["c:" + b.category] ?: 0.0) + 1.0)
                 }
                 s += (coread[b.id] ?: 0.0) * 6.0
                 // Gün içinde sabit, çok küçük bir çeşitlilik.
