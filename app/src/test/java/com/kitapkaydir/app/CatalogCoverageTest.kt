@@ -74,6 +74,14 @@ class CatalogCoverageTest {
         val countTurk = turk.size - missingTurk.size
         val countEkrem = ekrem.size - missingEkrem.size
         val gelisim = books.count { it.category == "gelisim" }
+        val required=rows("asla_dusmemeli")
+        assertEquals(10,required.size)
+        val missingRequired=required.filterNot { row ->
+            val want=Search.fold(row.getValue("baslik_tr")).filter{it.isLetterOrDigit()}
+            val surname=Search.fold(row.getValue("yazar")).substringAfterLast(' ')
+            books.any { b -> surname in Search.fold(b.author).split(' ') &&
+                (listOf(b.title)+b.aliases.orEmpty().split('|')).any{Search.fold(it).filter{c->c.isLetterOrDigit()}==want} }
+        }
         val report = buildString {
             appendLine("# Katalog kapsamı (Android asset)")
             appendLine("| Ölçüt | Hedef | Ölçülen |")
@@ -84,10 +92,12 @@ class CatalogCoverageTest {
             appendLine("| Gelişim | 80 | $gelisim |")
             appendLine("## Eksik Türk okur eserleri")
             missingTurk.forEach { appendLine("- ${it.getValue("baslik_tr")} — ${it.getValue("yazar")}") }
+            appendLine("| Asla düşmemeli | 10/10 | ${10-missingRequired.size}/10 |")
+            missingRequired.forEach { appendLine("- Eksik zorunlu: ${it.getValue("baslik_tr")} — ${it.getValue("yazar")}") }
             appendLine("## Eksik Ekrem eserleri")
             missingEkrem.forEach { appendLine("- ${it.getValue("baslik_tr")} — ${it.getValue("yazar_tam")}") }
         }
         File("build/outputs/screenshots/katalog-kapsam-raporu.md").apply { parentFile?.mkdirs() }.writeText(report)
-        assertTrue(report, countTurk >= 180 && countEkrem >= 35 && books.size in 3000..5000 && gelisim >= 80)
+        assertTrue(report, countTurk >= 180 && countEkrem >= 35 && books.size in 3000..5000 && gelisim >= 80 && missingRequired.isEmpty())
     }
 }

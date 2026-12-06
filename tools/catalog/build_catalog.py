@@ -879,7 +879,7 @@ def build(limit: int, use_ol: bool) -> None:
                 continue
         # Başlık etiketi kanıt değildir: İngilizce ya da yabancı özgün adla aynı olan adaylar
         # doğrulanmış bir Türkçe alternatif bulunana kadar reddedilir.
-        originals = sorted({x for x in [w.title_en, ol.get("title"), *w.original_titles] if x})
+        originals = sorted({x for x in [w.title_en, *w.original_titles] if x} | {x for x in [ol.get("title")] if x and not (ol.get("titleTr") and q.compact(x)==q.compact(ol["titleTr"]))})
         native_tr = bool(w.languages & m.TURKCE) or set(ol.get("languages") or []) == {"tur"}
         options = [
             (cur.get("title_tr"), "curation"),
@@ -891,7 +891,7 @@ def build(limit: int, use_ol: bool) -> None:
             for candidate, source in choices:
                 if not candidate:
                     continue
-                clean = m.clean_title(candidate)
+                clean = q.turkish_title_part(m.clean_title(candidate))
                 check = {"id": w.qid, "title": clean, "titleSource": source,
                          "originalTitles": originals, "originalTurkish": native_tr}
                 if q.title_problem(check, curation) is None:
@@ -946,7 +946,7 @@ def build(limit: int, use_ol: bool) -> None:
         if q.suspicious_author(book):
             reject(w, "geçersiz/rol karışmış yazar")
             continue
-        if not ok:
+        if not ok and reason != "ne tanıtım ne kapak var":
             reject(w, reason)
             continue
         score = book["popularity"] + (15 if w.has_trwiki else 0) + \
@@ -957,47 +957,24 @@ def build(limit: int, use_ol: bool) -> None:
     # Aynı gerçek eser farklı OL/WD kimliği, ayrık yazım veya bozulmuş yazar ile gelebilir.
     # Önce WD öncelikli birleşim, sonra katalog kesimi: kıyas kaydının eş adı korunur.
     all_books = [x[0] for x in built]
-    audit = q.audit(all_books, curation)
     by_id = {x[0]["id"]: x for x in built}
+    audit = q.audit(all_books, curation)
     bad_authors = {b["id"] for b in audit["authors"]}
-    duplicates = {b["id"]: a["id"] for a, b in audit["duplicates"] if a["id"] != b["id"]}
-    # Aynı doğrulanmış OL iş kimliği de doğrudan eser eşitliği kanıtıdır.
-    # Bu kontrolü de son sıralamadan önce WD öncelikli uygula.
-    ol_canonical = {}
-    for b in sorted(all_books, key=lambda x: (not x["id"].startswith("Q"), -x["popularity"], x["id"])):
-        if b["id"] in bad_authors or b["id"] in duplicates:
-            continue
-        key = (cache.get(b["id"]) or {}).get("olKey")
-        if key:
-            if key in ol_canonical:
-                duplicates[b["id"]] = ol_canonical[key]
-            else:
-                ol_canonical[key] = b["id"]
     forced_ids = {x[0]["id"] for x in built if x[2]}
-    for removed_id, kept_id in duplicates.items():
-        if removed_id in bad_authors:
-            continue
-        if kept_id in bad_authors:
-            continue
-        kept = by_id[kept_id][0]
-        removed = by_id[removed_id][0]
-        existing_aliases = list(kept.get("aliases") or [])
-        for alias in [removed["title"], *(removed.get("aliases") or [])]:
-            if q.compact(alias) != q.compact(kept["title"]) and alias not in existing_aliases:
-                existing_aliases.append(alias)
-        kept["aliases"] = existing_aliases
-        if removed_id in forced_ids:
-            forced_ids.add(kept_id)
-    cleaned = []
-    for book, score, is_bench, w, title_source in built:
-        if book["id"] in bad_authors:
-            reject(w, "geçersiz/rol karışmış yazar")
-            continue
-        if book["id"] in duplicates and duplicates[book["id"]] not in bad_authors:
-            reject(w, "yinelenen ad+soyad (katlanmış/bulanık)")
-            continue
-        cleaned.append((book, score, book["id"] in forced_ids, w, title_source))
-    built = cleaned
+    merged, pairs = q.merge_rows([b for b in all_books if b["id"] not in bad_authors],curation)
+    for winner, loser in pairs:
+        if loser["id"] in forced_ids: forced_ids.add(winner["id"])
+        reject(by_id[loser["id"]][3], "yinelenen ad+soyad (katlanmış/bulanık)")
+    for bid in bad_authors:
+        reject(by_id[bid][3], "geçersiz/rol karışmış yazar")
+    built=[]
+    for b in merged:
+        _, score, _, w, source = by_id[b["id"]]
+        ok, reason=m.quality_gate(b)
+        if ok and not q.title_problem(b,curation):
+            built.append((b,score,b["id"] in forced_ids,w,source))
+        else:
+            reject(w,reason or "birleşim sonrası başlık")
 
     # Son kesim: 3000–5000 bandı; popülerlik + trwiki + ödül puanı. Kıyas eserleri her zaman kalır.
     previous_ids = set()
@@ -1012,7 +989,7 @@ def build(limit: int, use_ol: bool) -> None:
     for book, score, is_bench, w, title_source in built:
         key = (m.normalize(book["title"]), m.normalize(book["author"]))
         ol_key = (cache.get(book["id"]) or {}).get("olKey")
-        if key in seen_keys or book["id"] in seen_ids or (ol_key and ol_key in seen_ol):
+        if key in seen_keys or book["id"] in seen_ids:
             reject(w, "yinelenen ad+yazar")
             continue
         if not is_bench and (len(books) >= limit or per_cat[book["category"]] >= cap):
@@ -1025,6 +1002,13 @@ def build(limit: int, use_ol: bool) -> None:
         per_cat[book["category"]] += 1
         books.append(book)
         sources_of[book["id"]] = (sorted(w.sources), title_source)
+    from repair_catalog import repair, required_books
+    books, recovery_rejected, recovery_pairs = repair(books,curation)
+    rejected.update(recovery_rejected)
+    for b in books:
+        sources_of.setdefault(b["id"], (["onceki-kaynak-uretimi"], b["titleSource"]))
+    if required_books(books):
+        raise ValueError("Asla düşmemeli: " + ", ".join(required_books(books)))
     books.sort(key=lambda b: -b["popularity"])
 
     version = int(dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M"))

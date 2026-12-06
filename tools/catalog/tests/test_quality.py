@@ -30,6 +30,17 @@ class CatalogQualityRulesTest(unittest.TestCase):
         self.assertIsNotNone(q.title_problem({'id':'Q1','title':'The Iliad','titleSource':'wikidata-tr'},
                                             {'Q1':{'title_tr':'Hamlet','same_title_ok':'1','not':'Doğrulanmış yayın adı'}}))
 
+    def test_bilingual_title(self):
+        for item in self.examples["bilingualTitles"]:
+            book=item["record"]
+            self.assertIsNotNone(q.title_problem(book,{}))
+            self.assertEqual(q.turkish_title_part(book["title"]),item["expected"])
+            self.assertIsNone(q.title_problem({**book,"title":item["expected"]},{}))
+        self.assertFalse(q.english_title("Âlemden Allah'a"))
+        self.assertTrue(q.english_title("My Father"))
+        self.assertTrue(q.english_title("A New Story"))
+        self.assertFalse(q.english_title("Bir Gün"))
+
     def test_translator_and_irrelevant(self):
         wd,corrupt=self.examples['authorCorruption']
         self.assertTrue(q.suspicious_author(corrupt,[wd]))

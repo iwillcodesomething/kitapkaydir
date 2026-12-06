@@ -2,6 +2,7 @@ package com.kitapkaydir.app
 
 import com.kitapkaydir.app.domain.Search
 import org.json.JSONObject
+import java.text.Normalizer
 
 /** Asset'in ham başlık/özgün ad/yazar alanlarını denetler; titleSource etiketi tek başına yeterli değildir. */
 internal object CatalogQualityRules {
@@ -26,22 +27,28 @@ internal object CatalogQualityRules {
         return (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }
     }
 
+    private fun mainTitle(t:String)=t.split(Regex(":|\\s+-\\s+|=|/|\\("),limit=2).first().trim()
+    private val seriesTitles=Regex("^(harry potter|percy jackson|vampir gunlukleri|tilsim|atesten kanatlar|savasci kediler|pati kedi|yayazula|cuceler|tanrica kizlar|cherub|cevrimici kiz|disney yeni nesil|isadora moon|zogi|kerem ile minik canavarlar|mankafalar cetesi|asteriks|midilli tutkunu prenses|alfred kropp|ferrari ?sini satan bilge)\\b")
+    private fun seriesMarked(b:JSONObject)=b.optString("series").let{it.isNotBlank()&&it!="null"} ||
+        (!b.isNull("seriesIndex")) || seriesTitles.containsMatchIn(Search.fold(b.optString("title")))
     fun titleEquivalent(a: String,b: String): Boolean {
-        val x=compact(a); val y=compact(b)
+        val x=compact(mainTitle(a)); val y=compact(mainTitle(b))
         if(x.isBlank() || y.isBlank()) return false
-        if(x==y) return true
         if(number.findAll(a).map{it.value}.toList() != number.findAll(b).map{it.value}.toList()) return false
-        return minOf(x.length,y.length)>=6 && Search.distance(x,y)<=2
+        return x==y || minOf(x.length,y.length)>=6 && (x.startsWith(y)||y.startsWith(x)||Search.distance(x,y)<=2)
     }
 
     fun sameWork(a: JSONObject,b: JSONObject): Boolean {
         if(a.getString("id")==b.getString("id"))return true
         val ta=a.getString("title"); val tb=b.getString("title")
-        if(!titleEquivalent(ta,tb))return false
+        if(!a.isNull("seriesIndex")&&!b.isNull("seriesIndex")&&a.optInt("seriesIndex")!=b.optInt("seriesIndex"))return false
+        if(number.findAll(ta).map{it.value}.toList()!=number.findAll(tb).map{it.value}.toList())return false
+        if((seriesMarked(a)||seriesMarked(b))&&compact(ta)!=compact(tb))return false
         val aa=a.getString("author");val ab=b.getString("author")
         val sa=surnames(aa);val sb=surnames(ab)
-        if(sa.intersect(sb).isNotEmpty())return true
-        if(compact(ta)==compact(tb) && sa.any { x -> sb.any{y -> minOf(x.length,y.length)>=5 && Search.distance(x,y)<=2} })return true
+        val originals=list(a,"originalTitles").map{compact(mainTitle(it))}.toSet().intersect(list(b,"originalTitles").map{compact(mainTitle(it))}.toSet())-setOf("")
+        if(sa.intersect(sb).isNotEmpty() && (titleEquivalent(ta,tb)||originals.isNotEmpty()))return true
+        if(compact(mainTitle(ta))==compact(mainTitle(tb)) && sa.any { x -> sb.any{y -> minOf(x.length,y.length)>=5 && Search.distance(x,y)<=2} })return true
         return compact(ta)==compact(tb) && authorTokens(aa).intersect(authorTokens(ab)).size>=2
     }
 
@@ -53,7 +60,7 @@ internal object CatalogQualityRules {
         val sorted=books.sortedWith(compareBy<JSONObject>{!it.getString("id").startsWith("Q")}
             .thenByDescending{it.optInt("popularity")}.thenBy{it.getString("id")})
         for(b in sorted){
-            val id=b.getString("id"); val author=b.getString("author"); val t=compact(b.getString("title"))
+            val id=b.getString("id"); val author=b.getString("author"); val t=compact(mainTitle(b.getString("title")))
             val candidates=surnames(author).flatMap{bySurname[it].orEmpty()}+byTitle[t].orEmpty()+listOfNotNull(byId[id])
             val match=candidates.distinctBy{it.getString("id")}.firstOrNull{sameWork(it,b)}
             if(match!=null){result.add(match to b);continue}
@@ -64,7 +71,9 @@ internal object CatalogQualityRules {
     }
 
     private fun turkishSignal(t: String) = trChars.containsMatchIn(t) || words(t).intersect(turkish).isNotEmpty()
-    fun englishTitle(t: String): Boolean {
+    fun englishTitle(raw: String): Boolean {
+        val t=Normalizer.normalize(raw,Normalizer.Form.NFC)
+        if(Regex("(?<![\\w'’])(the|of|and|my|a|an)(?![\\w'’])",RegexOption.IGNORE_CASE).containsMatchIn(t)&&!trChars.containsMatchIn(t))return true
         val w=words(t);val marks=w.intersect(english)
         if(marks.isEmpty())return false
         val meaningful=w.intersect(turkish)-setOf("anne","on")
@@ -73,16 +82,23 @@ internal object CatalogQualityRules {
         return !turkishSignal(t)||marks.size>=2
     }
 
+    fun turkishPart(raw:String):String {
+        val t=Normalizer.normalize(raw,Normalizer.Form.NFC)
+        val parts=t.split(Regex("\\s*[=/]\\s*")).filter{it.isNotBlank()}
+        val tr=parts.filter{!englishTitle(it)&&turkishSignal(it)}
+        return if(parts.size>=2 && tr.size==1 && parts.any{englishTitle(it)})tr.single().trim() else t.trim()
+    }
+
     data class Exception(val title: String,val reason: String)
     fun titleProblem(b: JSONObject, exceptions: Map<String,Exception>): Boolean {
-        val t=b.optString("title");val id=b.optString("id")
+        val t=Normalizer.normalize(b.optString("title"),Normalizer.Form.NFC);val id=b.optString("id")
         if(compact(t).isBlank() || b.optString("titleSource") !in titleSources)return true
         val evidence=b.optJSONObject("titleEvidence")
         if(evidence!=null && (evidence.optString("source")!=b.optString("titleSource") ||
             compact(evidence.optString("label"))!=compact(t)))return true
         val allowed=exceptions[id]
         if(allowed!=null && allowed.reason.isNotBlank() && compact(allowed.title)==compact(t))return false
-        if(englishTitle(t))return true
+        if(turkishPart(t)!=t||englishTitle(t))return true
         val strong=strongTr.containsMatchIn(t) || (words(t).intersect(turkish)-setOf("anne","on")).isNotEmpty()
         if(!b.optBoolean("originalTurkish",false) && !strong &&
             list(b,"originalTitles").any{compact(it)==compact(t) || (':' in it && compact(it.substringBefore(':'))==compact(t))})return true

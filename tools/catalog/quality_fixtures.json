@@ -89,6 +89,132 @@
         "category": "roman",
         "popularity": 0
       }
+    ],
+    [
+      {
+        "id": "Q12411055",
+        "title": "Hayvanlardan Tanrılara Sapiens",
+        "titleSource": "wikidata-tr",
+        "originalTitles": [
+          "Sapiens",
+          "Sapiens: A Brief History of Humankind",
+          "mamagueverria"
+        ],
+        "originalTurkish": false,
+        "author": "Yuval Noah Harari",
+        "category": "tarih",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 42
+      },
+      {
+        "id": "ol:OL17075811W",
+        "title": "Hayvanlardan Tanrilara - Sapiens Insan Turunun Kisa Bir Tarihi",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "Sapiens"
+        ],
+        "originalTurkish": false,
+        "author": "Yuval Noah Harari",
+        "category": "tarih",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 18
+      }
+    ],
+    [
+      {
+        "id": "Q2736005",
+        "title": "Filozofların Tutarsızlığı",
+        "titleSource": "wikidata-tr",
+        "originalTitles": [
+          "Filozoflarin Tutarsizligi",
+          "The Incoherence of the Philosophers",
+          "تهافت الفلاسفة"
+        ],
+        "originalTurkish": false,
+        "author": "Gazzali",
+        "category": "felsefe",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 19
+      },
+      {
+        "id": "ol:OL32769904W",
+        "title": "Filozofların tutarsızlığı : tehâfütü’l-felâsife",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "Tehafütü'l-felasife"
+        ],
+        "originalTurkish": true,
+        "author": "İmam Gazzali",
+        "category": "felsefe",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 0
+      }
+    ],
+    [
+      {
+        "id": "Q1152287",
+        "title": "Milyarlarca ve Milyarlarca: Milenyum Eşiğinde Yaşam ve Ölüm Üzerine Düşünceler",
+        "titleSource": "wikidata-tr",
+        "originalTitles": [
+          "Billions and Billions",
+          "Billions and Billions: Thoughts on Life and Death at the Brink of the Millennium"
+        ],
+        "originalTurkish": false,
+        "author": "Carl Sagan",
+        "category": "bilim",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 14
+      },
+      {
+        "id": "ol:OL2950946W",
+        "title": "Milyarlarca ve Milyarlarca",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "Billions and billions"
+        ],
+        "originalTurkish": false,
+        "author": "Carl Sagan",
+        "category": "felsefe",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 2
+      }
+    ],
+    [
+      {
+        "id": "Q1766469",
+        "title": "Arapların Gözüyle Haçlı Seferleri",
+        "titleSource": "wikidata-tr",
+        "originalTitles": [
+          "Les Croisades vues par les Arabes",
+          "The Crusades Through Arab Eyes"
+        ],
+        "originalTurkish": false,
+        "author": "Amin Maalouf",
+        "category": "roman",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 13
+      },
+      {
+        "id": "ol:OL606700W",
+        "title": "Arapların Gözünden Haçlı Seferleri",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "Les Croisades vues par les Arabes"
+        ],
+        "originalTurkish": false,
+        "author": "Amin Maalouf",
+        "category": "tarih",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 0
+      }
     ]
   ],
   "distinctPairs": [
@@ -127,6 +253,98 @@
         "category": "klasik",
         "popularity": 39
       }
+    ],
+    [
+      {
+        "id": "ol:OL16833236W",
+        "title": "Atesten Kanatlar - Gizli Krallik",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "The Hidden Kingdom"
+        ],
+        "originalTurkish": false,
+        "author": "Tui Sutherland",
+        "category": "fantastik",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 6
+      },
+      {
+        "id": "ol:OL17423096W",
+        "title": "Atesten Kanatlar - Kayip Varis",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "The Lost Heir"
+        ],
+        "originalTurkish": false,
+        "author": "Tui T. Sutherland",
+        "category": "fantastik",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 6
+      }
+    ],
+    [
+      {
+        "id": "ol:OL17461156W",
+        "title": "Asteriks",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "Asterix Omnibus #3"
+        ],
+        "originalTurkish": false,
+        "author": "Albert Uderzo, René Goscinny",
+        "category": "cocuk",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 0
+      },
+      {
+        "id": "ol:OL267607W",
+        "title": "Asteriks Olimpiyatlarda",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "Astérix aux Jeux Olympiques"
+        ],
+        "originalTurkish": false,
+        "author": "René Goscinny, Albert Uderzo",
+        "category": "cocuk",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 0
+      }
+    ],
+    [
+      {
+        "id": "Q1478870",
+        "title": "Kar",
+        "titleSource": "curation",
+        "originalTitles": [
+          "Kar",
+          "Snow"
+        ],
+        "originalTurkish": true,
+        "author": "Orhan Pamuk",
+        "category": "turk",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 30
+      },
+      {
+        "id": "Q463060",
+        "title": "Kara Kitap",
+        "titleSource": "wikidata-tr",
+        "originalTitles": [
+          "Kara Kitap",
+          "The Black Book"
+        ],
+        "originalTurkish": true,
+        "author": "Orhan Pamuk",
+        "category": "polisiye",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 14
+      }
     ]
   ],
   "foreignTitles": [
@@ -161,6 +379,21 @@
       "titleSource": "wikidata-tr",
       "category": "klasik",
       "popularity": 40
+    },
+    {
+      "id": "Q5437669",
+      "title": "Father and Son",
+      "titleSource": "wikidata-tr",
+      "originalTitles": [
+        "Father and Son",
+        "Father and son"
+      ],
+      "originalTurkish": false,
+      "author": "Edmund Gosse",
+      "category": "tarih",
+      "series": null,
+      "seriesIndex": null,
+      "popularity": 3
     }
   ],
   "authorCorruption": [
@@ -189,6 +422,42 @@
       "titleSource": "wikidata-tr",
       "category": "tarih",
       "popularity": 12
+    }
+  ],
+  "bilingualTitles": [
+    {
+      "record": {
+        "id": "ol:OL106078W",
+        "title": "Casuslar ve insanlar = The human factor",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "The Human Factor"
+        ],
+        "originalTurkish": false,
+        "author": "Graham Greene",
+        "category": "roman",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 0
+      },
+      "expected": "Casuslar ve insanlar"
+    },
+    {
+      "record": {
+        "id": "ol:OL14920743W",
+        "title": "Metafizik ve Politika / Metaphysics and Politics",
+        "titleSource": "ol-tr-baski",
+        "originalTitles": [
+          "Metafizik ve Politika / Metaphysics and Politics"
+        ],
+        "originalTurkish": false,
+        "author": "Martin Heidegger",
+        "category": "felsefe",
+        "series": null,
+        "seriesIndex": null,
+        "popularity": 0
+      },
+      "expected": "Metafizik ve Politika"
     }
   ]
 }

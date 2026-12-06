@@ -84,6 +84,10 @@ jobs:
         run: |
           python3 -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
 
+      - name: Bağımsız katalog denetimi (zorunlu)
+        if: always()
+        run: python3 tools/catalog/denetim.py
+
       - name: Hızlı tarama raporu (çalıştırma hatası da raporlanır)
         if: always()
         run: |

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import defaultdict
 import mapping as m
 
@@ -44,30 +45,45 @@ def distance(a: str, b: str, limit: int = 2) -> int:
         prevprev, prev = prev,cur
     return prev[-1]
 
+def main_title(title: str) -> str:
+    return re.split(r":|\s+-\s+|=|/|\(", title, maxsplit=1)[0].strip()
+
+def series_marked(book: dict) -> bool:
+    return bool(book.get("series") or book.get("seriesIndex") is not None or
+                re.match(r"^(harry potter|percy jackson|vampir gunlukleri|tilsim|atesten kanatlar|savasci kediler|pati kedi|yayazula|cuceler|tanrica kizlar|cherub|cevrimici kiz|disney yeni nesil|isadora moon|zogi|kerem ile minik canavarlar|mankafalar cetesi|asteriks|midilli tutkunu prenses|alfred kropp|ferrari ?sini satan bilge)\b", m.normalize(book.get("title", ""))))
+
 def number_signature(title: str) -> tuple[str,...]:
     # Sayılı ve Romen rakamlı ciltler/oyunlar farklı eserlerdir.
     return tuple(re.findall(r"\d+|(?<![A-Za-z])(?:VIII|VII|VI|IV|III|II|IX|X|V|I)(?![A-Za-z])",title))
 
 def title_equivalent(a: str, b: str) -> bool:
-    x,y=compact(a),compact(b)
+    x,y=compact(main_title(a)),compact(main_title(b))
     if not x or not y: return False
-    if x==y: return True
-    # Aynı serinin farklı sayı/ciltleri farklı eserlerdir.
-    if number_signature(a) != number_signature(b):
-        return False
-    # Çok kısa adlarda iki karakterlik fark başka bir eser olabilir.
-    return min(len(x),len(y))>=6 and distance(x,y)<=2
+    if number_signature(a) != number_signature(b): return False
+    return x==y or (min(len(x),len(y))>=6 and (x.startswith(y) or y.startswith(x) or distance(x,y)<=2))
 
 def same_work(a: dict,b: dict) -> bool:
     if a["id"]==b["id"]: return True
-    if not title_equivalent(a["title"],b["title"]): return False
-    if surnames(a["author"]) & surnames(b["author"]): return True
-    if compact(a["title"]) == compact(b["title"]) and any(
-            min(len(x),len(y))>=5 and distance(x,y)<=2
-            for x in surnames(a["author"]) for y in surnames(b["author"])):
+    at,bt=a["title"],b["title"]
+    if a.get("seriesIndex") is not None and b.get("seriesIndex") is not None and a["seriesIndex"] != b["seriesIndex"]:
+        return False
+    if number_signature(at) != number_signature(bt):
+        return False
+    # Başlığı farklı olan seri/cilt kayıtları ayrı eserlerdir.
+    if (series_marked(a) or series_marked(b)) and compact(at)!=compact(bt):
+        return False
+    sa,sb=surnames(a["author"]),surnames(b["author"])
+    equivalent=title_equivalent(at,bt)
+    # Aynı özgün ad ve soyad, Türkçe farklı çeviri başlıklarını doğrular.
+    aa={compact(main_title(x)) for x in a.get("originalTitles",[]) if x}
+    ba={compact(main_title(x)) for x in b.get("originalTitles",[]) if x}
+    same_original=bool((aa & ba)-{""})
+    if sa & sb and (equivalent or same_original):
         return True
-    # Eserin tam adı + iki ortak ad parçası, kaynaklar arası yazar/çevirmen bozulmasını yakalar.
-    return compact(a["title"])==compact(b["title"]) and len(author_tokens(a["author"]) & author_tokens(b["author"]))>=2
+    if compact(main_title(at))==compact(main_title(bt)) and any(
+            min(len(x),len(y))>=5 and distance(x,y)<=2 for x in sa for y in sb):
+        return True
+    return compact(at)==compact(bt) and len(author_tokens(a["author"]) & author_tokens(b["author"]))>=2
 
 def suspicious_author(book: dict, canonical: list[dict] = ()) -> bool:
     author=book.get("author","") or ""
@@ -87,22 +103,31 @@ def turkish_signal(title: str) -> bool:
     return bool(set(m.normalize(title).split()) & TURKISH_WORDS)
 
 def english_title(title: str) -> bool:
+    title=unicodedata.normalize("NFC",title)
     norm=m.normalize(title)
     words=set(norm.split())
-    marks=words & ENGLISH_MARKERS
-    # Karışık baskı adında Türkçe bölüm varsa salt İngilizce sayma;
-    # Türkçe biçimbirim içeren kelimeler İngilizce işlev sözcükleriyle karışmamalı.
-    if not marks: return False
-    strong=words & {"the","of","and","with","from","for","how","who","what","why"}
-    # "Anne of Avonlea" gibi Türkçeyle tek sözcüğü çakışan adlar da İngilizcedir.
-    meaningful=(words & TURKISH_WORDS)-{"anne","on"}
-    if strong and not meaningful and not re.search(r"[çğıöşüÇĞİÖŞÜ]",title):
+    if re.search(r"(?<![\w'’])(the|of|and|my|a|an)(?![\w'’])",title,re.I) and not re.search(r"[çğıöşüÇĞİÖŞÜ]",title):
         return True
+    marks=words & ENGLISH_MARKERS
+    if not marks: return False
+    meaningful=(words & TURKISH_WORDS)-{"anne","on"}
+    if words & {"the","of","and","with","from","for","how","who","what","why"} and not meaningful and not re.search(r"[çğıöşüÇĞİÖŞÜ]",title): return True
     if turkish_signal(title) and not norm.startswith("the ") and len(marks)<2: return False
     return not turkish_signal(title) or len(marks)>=2
 
+def turkish_title_part(title: str) -> str:
+    """İki dilli etiketlerde mevcut Türkçe parça dışında yeni çeviri üretme."""
+    title=unicodedata.normalize("NFC",title)
+    parts=[p.strip() for p in re.split(r"\s*[=/]\s*",title) if p.strip()]
+    if len(parts)<2: return title.strip()
+    turkish=[p for p in parts if not english_title(p) and turkish_signal(p)]
+    foreign=[p for p in parts if english_title(p)]
+    if len(turkish)==1 and foreign:
+        return turkish[0]
+    return title.strip()
+
 def title_problem(book: dict, curation: dict[str,dict]) -> str | None:
-    title=book.get("title","") or ""
+    title=unicodedata.normalize("NFC",book.get("title","") or "")
     if not compact(title) or book.get("titleSource") not in m.TITLE_SOURCES:
         return "başlık kaynağı doğrulanmamış"
     evidence=book.get("titleEvidence")
@@ -114,7 +139,7 @@ def title_problem(book: dict, curation: dict[str,dict]) -> str | None:
              and compact(cur.get("title_tr","") or "")==compact(title))
     if allowed:
         return None
-    if english_title(title):
+    if turkish_title_part(title) != title or english_title(title):
         return "Türkçe olmayan başlık"
     originals=book.get("originalTitles") or []
     strong_tr = bool(re.search(r"[ğışİĞŞ]", title)) or bool(set(m.normalize(title).split()) & TURKISH_WORDS - {"anne","on"})
@@ -123,7 +148,6 @@ def title_problem(book: dict, curation: dict[str,dict]) -> str | None:
             return "özgün adla aynı doğrulanmamış başlık"
     # Japonca/Yunanca/Kiril vb. yazıdaki başlık Türkçe çeviri değildir.
     letters=[x for x in title if x.isalpha()]
-    import unicodedata
     if letters and sum("LATIN" not in unicodedata.name(x,"") for x in letters)>len(letters)//2:
         return "Türkçe olmayan başlık"
     return None
@@ -145,14 +169,14 @@ def duplicate_rows(books: list[dict]) -> list[tuple[dict,dict]]:
     result=[]
     for book in sorted(books,key=lambda b:(not b["id"].startswith("Q"),-b.get("popularity",0),b["id"])):
         candidates={b["id"]:b for name in surnames(book["author"]) for b in by_surname[name]}
-        candidates.update({b["id"]:b for b in by_title[compact(book["title"])]})
+        candidates.update({b["id"]:b for b in by_title[compact(main_title(book["title"]))]})
         if book["id"] in by_id: candidates[book["id"]]=by_id[book["id"]]
         match=next((other for other in candidates.values() if same_work(other,book)),None)
         if match is not None:
             result.append((match,book))
             continue
         for name in surnames(book["author"]): by_surname[name].append(book)
-        by_title[compact(book["title"])].append(book)
+        by_title[compact(main_title(book["title"]))].append(book)
         by_id[book["id"]]=book
     return result
 
@@ -170,3 +194,32 @@ def audit(books: list[dict], curation: dict[str,dict]) -> dict:
                              or not isinstance(b.get("originalTurkish"),bool)
                              or not isinstance(b.get("qualitySubjects"),list)],
     }
+
+def merge_rows(books: list[dict], curation: dict[str,dict]) -> tuple[list[dict],list[tuple[dict,dict]]]:
+    """Kaynak gruplarından bir geçerli temsilci. Önce tamamını birleştir, sonra ele."""
+    import copy
+    kept=copy.deepcopy(list({b["id"]:b for b in books}.values()))
+    history=[]
+    while True:
+        pairs=duplicate_rows(kept)
+        if not pairs: break
+        eliminated=set()
+        for first, second in pairs:
+            # duplicate_rows already orders by WD > OL, then population.
+            if first["id"] == second["id"]:
+                continue
+            if second["id"] in eliminated: continue
+            eliminated.add(second["id"])
+            history.append((copy.deepcopy(first),copy.deepcopy(second)))
+            for field in ("aliases","isbns","originalTitles","qualitySubjects"):
+                extra=[second["title"]] if field=="aliases" else []
+                first[field]=list(dict.fromkeys([*(first.get(field) or []), *extra, *(second.get(field) or [])]))
+            # Yalnızca aynı eser olduğu belirlenmiş kaynakta mevcut gerçek değerleri tamamla.
+            for field in ("coverId","description","pages","year","series","seriesIndex","minAge","audience"):
+                if first.get(field) is None and second.get(field) is not None:
+                    first[field]=second[field]
+            first["adult"]=bool(first.get("adult") or second.get("adult"))
+            first["pages"]=m.plausible_pages(first.get("pages"),first["category"],0)
+        if not eliminated: break
+        kept=[b for b in kept if b["id"] not in eliminated]
+    return kept,history

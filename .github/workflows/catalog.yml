@@ -7,7 +7,7 @@ name: Katalog üret
 on:
   push:
     branches: [ "faz-*", "v*" ]
-    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv", "tools/catalog/benchmarks/**", ".github/workflows/catalog.yml" ]
+    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv", "tools/catalog/verified_recovery.json", "tools/catalog/quality_fixtures.json", "tools/catalog/benchmarks/**", ".github/workflows/catalog.yml" ]
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
@@ -16,6 +16,11 @@ on:
         description: "En fazla eser sayısı"
         default: "4500"
         required: true
+      mode:
+        description: "Tam kaynak üretimi veya son doğrulanmış kaynaktan kalite yeniden üretimi"
+        type: choice
+        options: [full, quality-rebuild]
+        default: full
       deploy:
         description: "Firebase Hosting'e yayınla"
         type: boolean
@@ -54,7 +59,16 @@ jobs:
           restore-keys: ol-cache-
 
       - name: Katalogu üret
-        run: python tools/catalog/build_catalog.py --limit "${{ inputs.limit || '4500' }}"
+        env:
+          LIMIT: ${{ inputs.limit || '4500' }}
+          MODE: ${{ inputs.mode || (github.ref_name == 'v1' && github.event_name == 'push' && 'quality-rebuild') || 'full' }}
+        run: |
+          if [ "$MODE" = "quality-rebuild" ]; then
+            python tools/catalog/repair_catalog.py --limit "$LIMIT"
+          else
+            python tools/catalog/build_catalog.py --limit "$LIMIT"
+          fi
+          python tools/catalog/denetim.py
 
       - name: Open Library önbelleğini kaydet
         if: always()
@@ -68,8 +82,7 @@ jobs:
           cat tools/catalog/out/report.md
           cat tools/catalog/out/report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Üretim yayını öncesi katalog kalite kapısı
-        if: github.event_name == 'schedule' || inputs.deploy
+      - name: Katalog kalite kapısı (commit öncesi)
         run: python -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
 
       - name: Firebase Hosting'e yayınla

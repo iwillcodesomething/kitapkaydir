@@ -98,6 +98,16 @@ class CatalogQualityTest {
             assertFalse(rule.sameWork(pair.getJSONObject(0),pair.getJSONObject(1)))
         }
         rows(f.getJSONArray("foreignTitles")).forEach{assertTrue(rule.titleProblem(it,emptyMap()))}
+        rows(f.getJSONArray("bilingualTitles")).forEach {
+            val record=it.getJSONObject("record")
+            assertTrue(rule.titleProblem(record,emptyMap()))
+            assertEquals(it.getString("expected"),rule.turkishPart(record.getString("title")))
+            record.put("title",it.getString("expected"))
+            assertFalse(rule.titleProblem(record,emptyMap()))
+        }
+        assertFalse(rule.englishTitle("Âlemden Allah'a"))
+        assertTrue(rule.englishTitle("My Father"))
+        assertTrue(rule.englishTitle("A New Story"))
         val authors=rows(f.getJSONArray("authorCorruption"))
         assertTrue(rule.suspiciousAuthor(authors[1],listOf(authors[0])))
         assertFalse(rule.suspiciousAuthor(authors[0],listOf(authors[0])))

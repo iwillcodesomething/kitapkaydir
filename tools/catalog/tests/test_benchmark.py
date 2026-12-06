@@ -10,6 +10,7 @@ sys.path.insert(0, str(HERE))
 import benchmark as bm
 import mapping as m
 import quality as q
+from repair_catalog import required_books
 import csv
 
 
@@ -31,6 +32,7 @@ class CatalogBenchmarkTest(unittest.TestCase):
             found, missing = bm.coverage(entries, cls.books)
             lines.append(f"## {name}: {len(found)}/{len(entries)} (hedef ≥{minimum})")
             lines.extend(f"- {e.title} — {e.author}" for e in missing)
+        lines.append(f"- Asla düşmemeli: {10-len(required_books(cls.books))}/10")
         invalid_titles = len(cls.audit["titles"])
         lines.extend(["## Kalite",
                       f"- Yinelenen eser (katlanmış ad+soyad, ≤2): {len(cls.audit['duplicates'])}",
@@ -65,6 +67,9 @@ class CatalogBenchmarkTest(unittest.TestCase):
             for e in missing:
                 print(f"  Eksik: {e.title} — {e.author}")
             self.assertGreaterEqual(len(found), minimum)
+
+    def test_required_books(self):
+        self.assertEqual(required_books(self.books), [])
 
     def test_catalog_size(self):
         self.assertTrue(3000 <= len(self.books) <= 5000, f"Eser: {len(self.books)}")
