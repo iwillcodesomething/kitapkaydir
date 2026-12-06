@@ -37,6 +37,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import benchmark as bm  # noqa: E402
 import mapping as m  # noqa: E402
+import quality as q  # noqa: E402
 import themes as th  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -405,6 +406,7 @@ def ol_result(doc: dict) -> dict:
         "year": doc.get("first_publish_year"),
         "authors": (doc.get("author_name") or [])[:2],
         "title": doc.get("title"),
+        "languages": doc.get("language") or [],
         "titleTr": turkish_edition_title(doc),
     }
 
@@ -875,32 +877,33 @@ def build(limit: int, use_ol: bool) -> None:
             if category not in m.CATEGORIES:
                 reject(w, "kategori yok")
                 continue
-        # Türkçe ad önceliği: curation → Wikidata tr etiketi → Open Library Türkçe baskı → kıyas listesi.
-        title = (cur.get("title_tr") or "").strip()
-        title_source = "curation" if title else None
-        if not title and w.title_tr:
-            title, title_source = w.title_tr, w.title_source
-        if not title and ol.get("titleTr"):
-            title, title_source = ol["titleTr"], "ol-tr-baski"
+        # Başlık etiketi kanıt değildir: İngilizce ya da yabancı özgün adla aynı olan adaylar
+        # doğrulanmış bir Türkçe alternatif bulunana kadar reddedilir.
+        originals = sorted({x for x in [w.title_en, ol.get("title"), *w.original_titles] if x})
+        native_tr = bool(w.languages & m.TURKCE) or set(ol.get("languages") or []) == {"tur"}
+        options = [
+            (cur.get("title_tr"), "curation"),
+            (w.title_tr, w.title_source),
+            (ol.get("titleTr"), "ol-tr-baski"),
+            *[(e.title, "kiyas") for e in bench],
+        ]
+        def choose_title(choices):
+            for candidate, source in choices:
+                if not candidate:
+                    continue
+                clean = m.clean_title(candidate)
+                check = {"id": w.qid, "title": clean, "titleSource": source,
+                         "originalTitles": originals, "originalTurkish": native_tr}
+                if q.title_problem(check, curation) is None:
+                    return clean, source
+            return None, None
+        title, title_source = choose_title(options)
         if not title and use_ol and allow and (w.title_en or w.original_titles):
-            t = ol_turkish_title(w.title_en or next(iter(w.original_titles), ""), w.authors[0], cache)
-            if t:
-                title, title_source = t, "ol-tr-baski"
-        if not title and bench:
-            title, title_source = bench[0].title, "kiyas"
-        if not title or title_source not in m.TITLE_SOURCES:
-            reject(w, "Türkçe başlık kaynağı doğrulanmadı")
+            translated = ol_turkish_title(w.title_en or next(iter(w.original_titles), ""), w.authors[0], cache)
+            title, title_source = choose_title([(translated, "ol-tr-baski")])
+        if not title:
+            reject(w, "Türkçe olmayan/özgün adla aynı doğrulanmamış başlık")
             continue
-        if title_source == "wikidata-tr" and \
-                not m.has_turkish_edition(title, w.title_en, ol.get("isbns") or []):
-            translated = ol.get("titleTr") or (ol_turkish_title(w.title_en or title, w.authors[0], cache) if use_ol and allow else None)
-            if translated:
-                title, title_source = translated, "ol-tr-baski"
-            elif bench:
-                title, title_source = bench[0].title, "kiyas"
-            else:
-                reject(w, "Türkçe baskısı yok (İngilizce ad)")
-                continue
         if not w.year and ol.get("year"):
             w.year = m.parse_year(f"{ol['year']}-01-01")
         pages = m.plausible_pages(ol.get("pages"), category, w.sitelinks)
@@ -912,6 +915,10 @@ def build(limit: int, use_ol: bool) -> None:
             "id": w.qid,
             "title": clean,
             "titleSource": title_source,
+            "titleEvidence": {"source": title_source, "label": clean},
+            "originalTitles": originals,
+            "originalTurkish": native_tr,
+            "qualitySubjects": sorted(w.genre_labels | w.form_labels | w.subject_labels | set(subjects)),
             "author": ", ".join(w.authors[:2]),
             "year": w.year,
             "category": category,
@@ -933,6 +940,12 @@ def build(limit: int, use_ol: bool) -> None:
                                  series=w.series_title, series_index=w.series_index),
         }
         ok, reason = m.quality_gate(book)
+        if q.irrelevant(book):
+            reject(w, "kapsam dışı kurgu dışı eser")
+            continue
+        if q.suspicious_author(book):
+            reject(w, "geçersiz/rol karışmış yazar")
+            continue
         if not ok:
             reject(w, reason)
             continue
@@ -940,6 +953,51 @@ def build(limit: int, use_ol: bool) -> None:
             (10 if any(s.startswith("odul:") for s in w.sources) else 0)
         built.append((book, score, bool(bench), w, title_source))
     cache_path.write_text(json.dumps(cache))
+
+    # Aynı gerçek eser farklı OL/WD kimliği, ayrık yazım veya bozulmuş yazar ile gelebilir.
+    # Önce WD öncelikli birleşim, sonra katalog kesimi: kıyas kaydının eş adı korunur.
+    all_books = [x[0] for x in built]
+    audit = q.audit(all_books, curation)
+    by_id = {x[0]["id"]: x for x in built}
+    bad_authors = {b["id"] for b in audit["authors"]}
+    duplicates = {b["id"]: a["id"] for a, b in audit["duplicates"] if a["id"] != b["id"]}
+    # Aynı doğrulanmış OL iş kimliği de doğrudan eser eşitliği kanıtıdır.
+    # Bu kontrolü de son sıralamadan önce WD öncelikli uygula.
+    ol_canonical = {}
+    for b in sorted(all_books, key=lambda x: (not x["id"].startswith("Q"), -x["popularity"], x["id"])):
+        if b["id"] in bad_authors or b["id"] in duplicates:
+            continue
+        key = (cache.get(b["id"]) or {}).get("olKey")
+        if key:
+            if key in ol_canonical:
+                duplicates[b["id"]] = ol_canonical[key]
+            else:
+                ol_canonical[key] = b["id"]
+    forced_ids = {x[0]["id"] for x in built if x[2]}
+    for removed_id, kept_id in duplicates.items():
+        if removed_id in bad_authors:
+            continue
+        if kept_id in bad_authors:
+            continue
+        kept = by_id[kept_id][0]
+        removed = by_id[removed_id][0]
+        existing_aliases = list(kept.get("aliases") or [])
+        for alias in [removed["title"], *(removed.get("aliases") or [])]:
+            if q.compact(alias) != q.compact(kept["title"]) and alias not in existing_aliases:
+                existing_aliases.append(alias)
+        kept["aliases"] = existing_aliases
+        if removed_id in forced_ids:
+            forced_ids.add(kept_id)
+    cleaned = []
+    for book, score, is_bench, w, title_source in built:
+        if book["id"] in bad_authors:
+            reject(w, "geçersiz/rol karışmış yazar")
+            continue
+        if book["id"] in duplicates and duplicates[book["id"]] not in bad_authors:
+            reject(w, "yinelenen ad+soyad (katlanmış/bulanık)")
+            continue
+        cleaned.append((book, score, book["id"] in forced_ids, w, title_source))
+    built = cleaned
 
     # Son kesim: 3000–5000 bandı; popülerlik + trwiki + ödül puanı. Kıyas eserleri her zaman kalır.
     previous_ids = set()
@@ -1013,6 +1071,7 @@ def write_report(books: list[dict], rejected: Counter, total: int, version: int,
     per_cat = Counter(b["category"] for b in books)
     per_src = Counter(s for b in books for s in sources_of.get(b["id"], ([], None))[0])
     per_aud = Counter(b.get("audience") or "bilinmiyor" for b in books)
+    quality_audit = q.audit(books, load_curation())
     lines = [
         f"# Katalog raporu — sürüm {version}",
         "",
@@ -1035,6 +1094,14 @@ def write_report(books: list[dict], rejected: Counter, total: int, version: int,
         "| Kaynak | Eser |",
         "| --- | ---: |",
         *[f"| {k} | {v} |" for k, v in per_src.most_common()],
+        "",
+        "## Kalite (gerçek eser kimliği ve içerik)",
+        "",
+        f"- Yinelenen eser: {len(quality_audit['duplicates'])}",
+        f"- Türkçe olmayan/özgün adla aynı doğrulanmamış başlık: {len(quality_audit['titles'])}",
+        f"- Yazarsız/rol karışmış yazar: {len(quality_audit['authors'])}",
+        f"- Kapsam dışı kurgu dışı eser: {len(quality_audit['irrelevant'])}",
+        f"- Ham başlık/özgün ad/konu kanıtı eksik: {len(quality_audit['missing_evidence'])}",
         "",
         "## Türkçe başlık kaynakları",
         "",

@@ -53,8 +53,9 @@ object Search {
         val isbn = q.replace(" ", "")
         if (title == q || author == q || q in authorWords ||
             book.isbns.orEmpty().split(',').any { it.trim() == isbn }) return 0
-        if (title.startsWith(q) || author.startsWith(q)) return 1
-        if (q in aliases) return 2
+        // Tam bir takma ad da eser kimliğidir; ilgisiz ve yalnızca önek eşleşmesi onu geçemez.
+        if (q in aliases) return 1
+        if (title.startsWith(q) || author.startsWith(q)) return 2
         if (aliases.any { it.startsWith(q) }) return 3
         if (title.contains(q) || author.contains(q) || aliases.any { it.contains(q) }) return 4
         if (q.length < 6) return null

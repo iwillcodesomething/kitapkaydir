@@ -9,6 +9,8 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 import benchmark as bm
 import mapping as m
+import quality as q
+import csv
 
 
 class CatalogBenchmarkTest(unittest.TestCase):
@@ -16,6 +18,9 @@ class CatalogBenchmarkTest(unittest.TestCase):
     def setUpClass(cls):
         with gzip.open(HERE.parents[1] / "app/src/main/assets/catalog.json.gz", "rt", encoding="utf-8") as f:
             cls.books = json.load(f)["books"]
+        with (HERE/"curation.csv").open(encoding="utf-8") as f:
+            cls.curation = {row["wikidata_id"]:row for row in csv.DictReader(l for l in f if not l.startswith("#"))}
+        cls.audit = q.audit(cls.books, cls.curation)
         # Android derlenemese bile ölçülen gerçek katalog raporu önizleme için saklanır.
         out = HERE.parents[1] / "app/build/outputs/screenshots"
         out.mkdir(parents=True, exist_ok=True)
@@ -26,11 +31,20 @@ class CatalogBenchmarkTest(unittest.TestCase):
             found, missing = bm.coverage(entries, cls.books)
             lines.append(f"## {name}: {len(found)}/{len(entries)} (hedef ≥{minimum})")
             lines.extend(f"- {e.title} — {e.author}" for e in missing)
-        keys = [(m.normalize(b["title"]), m.normalize(b["author"])) for b in cls.books]
-        invalid_titles = sum(b.get("titleSource") not in m.TITLE_SOURCES for b in cls.books)
-        lines.extend(["## Kalite", f"- Yinelenen başlık+yazar: {len(keys) - len(set(keys))}",
-                      f"- Türkçe başlık kaynağı doğrulanmamış: {invalid_titles}",
-                      f"- Yazarsız: {sum(not m.normalize(b.get('author', '')) for b in cls.books)}"])
+        invalid_titles = len(cls.audit["titles"])
+        lines.extend(["## Kalite",
+                      f"- Yinelenen eser (katlanmış ad+soyad, ≤2): {len(cls.audit['duplicates'])}",
+                      f"- Türkçe olmayan/özgün adla aynı doğrulanmamış başlık: {invalid_titles}",
+                      f"- Yazarsız/rol karışmış yazar: {len(cls.audit['authors'])}",
+                      f"- Kapsam dışı kurgu dışı eser: {len(cls.audit['irrelevant'])}",
+                      f"- Ham başlık/özgün ad/konu kanıtı eksik: {len(cls.audit['missing_evidence'])}"])
+        for a,b in cls.audit["duplicates"]:
+            lines.append(f"- Yinelenen: {a['id']} / {b['id']}: {a['title']} — {b['title']}")
+        for b,reason in cls.audit["titles"]:
+            lines.append(f"- Başlık: {b['id']} {b['title']}: {reason}")
+        for kind in ("authors","irrelevant"):
+            for b in cls.audit[kind]:
+                lines.append(f"- {kind}: {b['id']} {b['title']} — {b['author']}")
         sources = ["## Türkçe başlık kaynakları", *[f"- {src}: {sum(b.get('titleSource') == src for b in cls.books)}" for src in sorted(m.TITLE_SOURCES)], f"- Türkçe başlık kaynağı doğrulanmamış: {invalid_titles}"]
         lines.extend(sources)
         report = "\n".join(lines) + "\n"
@@ -61,14 +75,9 @@ class CatalogBenchmarkTest(unittest.TestCase):
 
     def test_catalog_quality(self):
         books = self.books
-        ids = [b["id"] for b in books]
-        keys = [(m.normalize(b["title"]), m.normalize(b["author"])) for b in books]
-        duplicates = max(len(ids) - len(set(ids)), len(keys) - len(set(keys)))
-        missing_titles = sum(not m.normalize(b.get("title", "")) or b.get("titleSource") not in
-                             m.TITLE_SOURCES for b in books)
-        missing_authors = sum(not m.normalize(b.get("author", "")) for b in books)
-        print(f"Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız: {duplicates}/{missing_titles}/{missing_authors}")
-        self.assertEqual((duplicates, missing_titles, missing_authors), (0, 0, 0))
+        counts = tuple(len(self.audit[k]) for k in ("duplicates","titles","authors","irrelevant","missing_evidence"))
+        print(f"Yinelenen / Türkçe olmayan / yazarsız-rol karışmış / kapsam dışı / kanıt eksik: {counts}")
+        self.assertEqual(counts, (0,0,0,0,0))
         for b in books:
             self.assertTrue(m.quality_gate(b)[0], b["id"])
             if b.get("pages") is not None:

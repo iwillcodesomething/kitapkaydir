@@ -2,7 +2,7 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-05 — V1 moderatör düzeltmeleri, tek katalog üretimi ve nihai CI bekleniyor.
+**Son güncelleme:** 2026-12-06 — ikinci moderatör denetimi, f3c3336 raporları; kalite, arama ve simülasyon düzeltmesi sürüyor.
 **Şu anki sürüm:** V0 = `0.10.0-faz10` (main, 82ac715). Faz 1–10 tamamlandı.
 **Sıradaki:** V1 — Katalog kapsamı ve arama (`docs/yol-haritasi/V1.md`).
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
@@ -27,21 +27,21 @@
 
 | Ölçüt | V0 | V1 | V2 | V3 | V4 | V5 | V6 | V7 | V8 | V9 | V10 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Katalog eser sayısı | 1748 | 2080 (ara) | | | | | | | | | |
-| Ekrem'in 39 seçiminden katalogda olan | 23/39 | 39/39 (ara) | | | | | | | | | |
-| Türk okur kıyas listesi (200) kapsamı | ölçülmedi | 191/200 (ara) | | | | | | | | | |
-| Gelişim eser sayısı | ölçülmedi | 26 (ara, CI 47564345320) | | | | | | | | | |
-| Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız | ölçülmedi | 0 / 2080 / 0 (ara, CI 47564345320) | | | | | | | | | |
-| Aramanın ilk sonuç isabeti | ölçülmedi | 84/84 (%100, ara, CI 47564345320) | | | | | | | | | |
-| Room 3→4 göçü | — | başarılı (CI 47564345320) | | | | | | | | | |
-| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 18 / 28 / 70 (ara, CI 47564345320) | | | | | | | | | |
-| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %76 / %79 (ara, CI 47564345320) | | | | | | | | | |
-| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 11/19 (ara, CI 47564345320; önce 12/19) | | | | | | | | | |
-| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.39 (ara, CI 47564345320) | | | | | | | | | |
+| Katalog eser sayısı | 1748 | 3909 (f3c3336) | | | | | | | | | |
+| Ekrem'in 39 seçiminden katalogda olan | 23/39 | 39/39 (f3c3336) | | | | | | | | | |
+| Türk okur kıyas listesi (200) kapsamı | ölçülmedi | 198/200 (f3c3336) | | | | | | | | | |
+| Gelişim eser sayısı | ölçülmedi | 113 (f3c3336) | | | | | | | | | |
+| Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız | ölçülmedi | etiket testi yanlış yeşil; moderatör kalite sorunları buldu (f3c3336) | | | | | | | | | |
+| Aramanın ilk sonuç isabeti | ölçülmedi | 79/84 (%94,05) (f3c3336) | | | | | | | | | |
+| Room 3→4 göçü | — | başarılı (f3c3336) | | | | | | | | | |
+| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 35 / 64 / 79 (f3c3336) | | | | | | | | | |
+| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %68 / %71 (f3c3336) | | | | | | | | | |
+| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 10/19 (f3c3336) | | | | | | | | | |
+| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.47 (f3c3336) | | | | | | | | | |
 
 ## Açık işler / bilinen sorunlar
 
-- V1 temiz katalog üretimi 47562940733 bekleniyor. Eski katalog 2080, gelişim 26, 2080 başlık kaynağı doğrulanmamış. CI 47564345320 diğer ölçütleri geçti; V1 kabulü yeni katalog ve son CI bekliyor.
+- f3c3336: 3909 eser, 113 gelişim, ikinci denetim kalite/arama/simülasyon düzeltmesi gerekli. Yeni katalog üretimi ve son CI bekleniyor.
 
 - Modern çocuk/genç kitapları katalogda eksik (Dahl'ın bazıları, Boyne, Kinney, Pilkey, Gaiman, Ishiguro…) → V1.
 - "1984" gibi aramalar Türkçe başlıkla ("Bin Dokuz Yüz Seksen Dört") eşleşmiyor → V1.

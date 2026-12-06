@@ -1,0 +1,194 @@
+{
+  "duplicatePairs": [
+    [
+      {
+        "id": "Q898795",
+        "title": "Kamelyalı Kadın",
+        "author": "Alexandre Dumas",
+        "titleSource": "wikidata-tr",
+        "category": "klasik",
+        "popularity": 47
+      },
+      {
+        "id": "ol:OL259509W",
+        "title": "Kamelyalı Kadın",
+        "author": "Alexandre Dumas fils",
+        "titleSource": "ol-tr-baski",
+        "category": "cocuk",
+        "popularity": 0
+      }
+    ],
+    [
+      {
+        "id": "Q1142693",
+        "title": "Aslanyürekli Kardeşler",
+        "author": "Astrid Lindgren",
+        "titleSource": "wikidata-tr",
+        "category": "fantastik",
+        "popularity": 30
+      },
+      {
+        "id": "ol:OL14872846W",
+        "title": "Aslan Yürekli Kardeşler",
+        "author": "Astrid Lindgren",
+        "titleSource": "kiyas",
+        "category": "fantastik",
+        "popularity": 2
+      }
+    ],
+    [
+      {
+        "id": "Q1219561",
+        "title": "Seksen Günde Devr-i Âlem",
+        "author": "Jules Verne",
+        "titleSource": "wikidata-tr",
+        "category": "cocuk",
+        "popularity": 79
+      },
+      {
+        "id": "Q51954967",
+        "title": "Seksen Günde Devrialem",
+        "author": "Jules Verne",
+        "titleSource": "wikidata-tr",
+        "category": "klasik",
+        "popularity": 1
+      }
+    ],
+    [
+      {
+        "id": "Q56605000",
+        "title": "21. Yüzyıl İçin 21 Ders",
+        "author": "Yuval Noah Harari",
+        "titleSource": "kiyas",
+        "category": "tarih",
+        "popularity": 29
+      },
+      {
+        "id": "ol:OL20893240W",
+        "title": "21.Yüzyıl için 21 Ders",
+        "author": "Yuval Noah Selin Siral",
+        "titleSource": "ol-tr-baski",
+        "category": "tarih",
+        "popularity": 0
+      }
+    ],
+    [
+      {
+        "id": "Q731251",
+        "title": "Üveyanne'ye Övgü",
+        "author": "Mario Vargas Llosa",
+        "titleSource": "wikidata-tr",
+        "category": "roman",
+        "popularity": 10
+      },
+      {
+        "id": "ol:OL857575W",
+        "title": "Üvey Anneye Övgü",
+        "author": "Mario Vargas Llosa",
+        "titleSource": "ol-tr-baski",
+        "category": "roman",
+        "popularity": 0
+      }
+    ]
+  ],
+  "distinctPairs": [
+    [
+      {
+        "id": "Q1919989",
+        "title": "İnce Memed I",
+        "author": "Yaşar Kemal",
+        "titleSource": "wikidata-tr",
+        "category": "turk",
+        "popularity": 10
+      },
+      {
+        "id": "Q16956332",
+        "title": "İnce Memed II",
+        "author": "Yaşar Kemal",
+        "titleSource": "wikidata-tr",
+        "category": "turk",
+        "popularity": 3
+      }
+    ],
+    [
+      {
+        "id": "Q652011",
+        "title": "III. Richard",
+        "author": "William Shakespeare",
+        "titleSource": "wikidata-tr",
+        "category": "klasik",
+        "popularity": 50
+      },
+      {
+        "id": "Q649562",
+        "title": "II. Richard",
+        "author": "William Shakespeare",
+        "titleSource": "wikidata-tr",
+        "category": "klasik",
+        "popularity": 39
+      }
+    ]
+  ],
+  "foreignTitles": [
+    {
+      "id": "Q98178602",
+      "title": "Atomic Habits : How to Build Good Habits and Break Bad Ones",
+      "author": "James Clear",
+      "titleSource": "ol-tr-baski",
+      "category": "gelisim",
+      "popularity": 43
+    },
+    {
+      "id": "ol:OL61981W",
+      "title": "The Iliad",
+      "author": "Ὅμηρος",
+      "titleSource": "ol-tr-baski",
+      "category": "cocuk",
+      "popularity": 11
+    },
+    {
+      "id": "Q1331757",
+      "title": "Anne of Avonlea",
+      "author": "Lucy Maud Montgomery",
+      "titleSource": "wikidata-tr",
+      "category": "cocuk",
+      "popularity": 35
+    },
+    {
+      "id": "Q461026",
+      "title": "The Red-Headed League",
+      "author": "Arthur Conan Doyle",
+      "titleSource": "wikidata-tr",
+      "category": "klasik",
+      "popularity": 40
+    }
+  ],
+  "authorCorruption": [
+    {
+      "id": "Q56605000",
+      "title": "21. Yüzyıl İçin 21 Ders",
+      "author": "Yuval Noah Harari",
+      "titleSource": "kiyas",
+      "category": "tarih",
+      "popularity": 29
+    },
+    {
+      "id": "ol:OL20893240W",
+      "title": "21.Yüzyıl için 21 Ders",
+      "author": "Yuval Noah Selin Siral",
+      "titleSource": "ol-tr-baski",
+      "category": "tarih",
+      "popularity": 0
+    }
+  ],
+  "irrelevant": [
+    {
+      "id": "Q1024256",
+      "title": "Lady Gaga: Queen of Pop",
+      "author": "Helia Phoenix",
+      "titleSource": "wikidata-tr",
+      "category": "tarih",
+      "popularity": 12
+    }
+  ]
+}

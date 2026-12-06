@@ -15,7 +15,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class SearchTest {
-    private data class Case(val query: String, val expectedId: String? = null, val expectedAuthor: String? = null)
+    private data class Case(val query: String, val expectedId: String? = null, val expectedAuthor: String? = null,
+                            val expectedTitle: String? = null)
     // Sabit sorgular, sonuçlar veya motor skorları üzerinden otomatik seçilmez.
     private val cases = listOf(
         Case("İLYADA", "Q8275"), Case("küçük prens", "Q25338"), Case("don kisot", "Q480"),
@@ -69,11 +70,14 @@ class SearchTest {
         Case("aziz nesin", expectedAuthor = "aziz nesin"),
         Case("aziz nesni", expectedAuthor = "aziz nesin"),
         Case("mucize", "Q13476115"), Case("muczie", "Q13476115"),
-        Case("saftirik", "Q1339580"), Case("saftirk", "Q1339580"),
+        // f3c3336'daki gerçek kayıtlar: kimlik, Türkçe başlık ve yazar birlikte doğrulanır.
+        Case("saftirik", "ol:OL16797312W", "jeff kinney", "Saftirik"),
+        Case("saftirk", "ol:OL16797312W", "jeff kinney", "Saftirik"),
         Case("charlie'nin çikolata fabrikası", "Q466605"),
         Case("charlie'nin çikolta fabrikası", "Q466605"),
         Case("açlık oyunları", "Q11678"), Case("açlık oyunlraı", "Q11678"),
-        Case("çizgili pijamalı çocuk", "Q322156"), Case("çizgili pijamlı çocuk", "Q322156"),
+        Case("çizgili pijamalı çocuk", "ol:OL5840870W", "john boyne", "Çizgili Pijamalı Çocuk"),
+        Case("çizgili pijamlı çocuk", "ol:OL5840870W", "john boyne", "Çizgili Pijamalı Çocuk"),
     )
 
     @Test
@@ -81,8 +85,10 @@ class SearchTest {
         val books = requireNotNull(CatalogInstaller.readAsset(ApplicationProvider.getApplicationContext<Application>())).books
         val errors = cases.mapNotNull { c ->
             val first = Search.rank(books, c.query) { it }.firstOrNull()
-            val correct = first != null && if (c.expectedId != null) first.id == c.expectedId
-                else Search.fold(first.author).let { " $it ".contains(" ${c.expectedAuthor} ") }
+            val correct = first != null &&
+                (c.expectedId == null || first.id == c.expectedId) &&
+                (c.expectedAuthor == null || Search.fold(first.author).let { " $it ".contains(" ${c.expectedAuthor} ") }) &&
+                (c.expectedTitle == null || Search.fold(first.title) == Search.fold(c.expectedTitle))
             if (correct) null else "${c.query}: beklenen ${c.expectedId ?: c.expectedAuthor}, gelen ${first?.id} ${first?.title}"
         }
         val passed = cases.size - errors.size
