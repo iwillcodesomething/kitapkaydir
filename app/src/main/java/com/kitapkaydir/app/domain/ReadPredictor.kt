@@ -120,7 +120,9 @@ object ReadPredictor {
             .filterNot { b ->
                 val s = b.series
                 val i = b.seriesIndex
-                s != null && i != null && (rejectedSeries[s] ?: Int.MAX_VALUE) < i && (seriesHit[s] ?: 0) == 0
+                // Altılı taramanın mevcut davranışı korunur. Tek kartta bir olumsuz yanıt,
+                // sonraki ciltlerin okunmuş olma ihtimalini sıfırlamak için yeterli kanıt değildir.
+                quickScan && s != null && i != null && (rejectedSeries[s] ?: Int.MAX_VALUE) < i && (seriesHit[s] ?: 0) == 0
             }
             .map { b ->
                 val isSchool = school[b.id] == true
@@ -140,11 +142,30 @@ object ReadPredictor {
                 val known = 0.4 + 0.6 * minOf(1.0, ln(1.0 + b.popularity) / 3.5)
                 if (ah > 0) s += 0.75 * (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * known else if (asn >= 2) s -= 0.8
                 val ser = b.series
+                if (!quickScan && ser != null && b.seriesIndex != null &&
+                    (rejectedSeries[ser] ?: Int.MAX_VALUE) < b.seriesIndex && (seriesHit[ser] ?: 0) == 0) {
+                    s -= 2.0
+                }
                 if (ser != null && (seriesHit[ser] ?: 0) > 0) {
                     s += 4.0
                     // Okunan kitabın hemen devamı ya da öncesi en olası olandır.
                     val idx = b.seriesIndex
                     if (idx != null && hits.any { it.series == ser && it.seriesIndex != null && kotlin.math.abs(it.seriesIndex - idx) == 1 }) s += 1.0
+                }
+                if (!quickScan) {
+                    // Geniş katalogda az bilinen aynı yazarın eserleri popülerlik önseli nedeniyle
+                    // gereksiz yere görünmez kalmasın. Yazarın gerçek yanıt oranını örneklem
+                    // büyüklüğüne göre genel okur oranına doğru küçültüp alt sınır olarak kullan.
+                    if (ah > 0) {
+                        val authorRate = (0.9 * (ah + 2.0 * base) / (asn + 2.0)).coerceIn(0.001, 0.95)
+                        s = maxOf(s, logit(authorRate) - lb)
+                    }
+                    if (ser != null && (seriesHit[ser] ?: 0) > 0) {
+                        s = maxOf(s, logit(0.7) - lb)
+                    }
+                    // Henüz az örneklenmiş türler için azalan keşif payı; tek tek eser/okur
+                    // kimliklerine bağlı hiçbir özel ağırlık yoktur.
+                    s += 2.0 / sqrt((seen["c:" + b.category] ?: 0) + 1.0)
                 }
                 s += (coread[b.id] ?: 0.0) * 6.0
                 // Gün içinde sabit, çok küçük bir çeşitlilik.
