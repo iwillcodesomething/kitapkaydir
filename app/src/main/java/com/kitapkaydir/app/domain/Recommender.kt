@@ -155,7 +155,7 @@ object Recommender {
                 val prefPrior = if (book.category in preferred) 1.2 * coldness else 0.0
                 val kidPenalty = if (book.category == Category.COCUK.id && !kidsWanted) -1.0 else 0.0
                 val score = prefPrior + kidPenalty + cat * 0.8 + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + co * 2.0 + f.total +
-                    pop(book) * 0.12 + jitter(book.id, seed)
+                    pop(book) * 0.5 + jitter(book.id, seed)
                 val coSource = p.coreadSource[book.id]
                 val reason = when {
                     nextInSeries -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
@@ -322,5 +322,6 @@ object Recommender {
         seed: Long,
         ageRange: String? = null,
         preferred: Set<String> = emptySet(),
-    ): List<Book> = ReadPredictor.rank(books, user, seed, ageRange, preferred)
+        quickScan: Boolean = false,
+    ): List<Book> = ReadPredictor.rank(books, user, seed, ageRange, preferred, quickScan)
 }

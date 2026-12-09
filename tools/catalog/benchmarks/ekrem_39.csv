@@ -1,0 +1,44 @@
+# Ekrem'in uygulamadaki gerçek 39 yanıtı (22 Kasım 2026 yedeğinden; RealUserEvalTest ile aynı liste).
+# arama: kullanıcının seçtiği eserin adında geçen parça (eşleşme bununla yapılır). durum: READ | NOT_INTERESTED.
+# Not: eski testte "Çikoata Fabrikası" yazım hatası vardı; burada doğrusu "Çikolata Fabrikası".
+# yazar_tam / ozgun_baslik: veri hattının eseri Wikidata/Open Library'de bulması için.
+arama,yazar,durum,puan,baslik_tr,yazar_tam,ozgun_baslik
+Felsefe Taşı,Rowling,READ,,Harry Potter ve Felsefe Taşı,J. K. Rowling,Harry Potter and the Philosopher's Stone
+Sırlar Odası,Rowling,READ,,Harry Potter ve Sırlar Odası,J. K. Rowling,Harry Potter and the Chamber of Secrets
+Azkaban,Rowling,READ,,Harry Potter ve Azkaban Tutsağı,J. K. Rowling,Harry Potter and the Prisoner of Azkaban
+Ateş Kadehi,Rowling,READ,,Harry Potter ve Ateş Kadehi,J. K. Rowling,Harry Potter and the Goblet of Fire
+Zümrüdüanka,Rowling,READ,,Harry Potter ve Zümrüdüanka Yoldaşlığı,J. K. Rowling,Harry Potter and the Order of the Phoenix
+Melez Prens,Rowling,READ,,Harry Potter ve Melez Prens,J. K. Rowling,Harry Potter and the Half-Blood Prince
+Fahrenheit 451,Bradbury,READ,,Fahrenheit 451,Ray Bradbury,Fahrenheit 451
+Hayvan Çiftliği,Orwell,READ,,Hayvan Çiftliği,George Orwell,Animal Farm
+Küçük Prens,Exupéry,READ,,Küçük Prens,Antoine de Saint-Exupéry,Le Petit Prince
+Sefiller,Hugo,READ,,Sefiller,Victor Hugo,Les Misérables
+Fatih,Safa,READ,,Fatih-Harbiye,Peyami Safa,Fatih-Harbiye
+Dev Şeftali,Dahl,READ,,Dev Şeftali,Roald Dahl,James and the Giant Peach
+Çizgili Pijamalı,Boyne,READ,3,Çizgili Pijamalı Çocuk,John Boyne,The Boy in the Striped Pyjamas
+Harikalar Diyarında,Carroll,READ,1,Alice Harikalar Diyarında,Lewis Carroll,Alice's Adventures in Wonderland
+Tom Amca,Stowe,READ,3,Tom Amca'nın Kulübesi,Harriet Beecher Stowe,Uncle Tom's Cabin
+Bin Dokuz Yüz Seksen Dört,Orwell,READ,5,Bin Dokuz Yüz Seksen Dört,George Orwell,Nineteen Eighty-Four
+Çikolata Fabrikası,Dahl,READ,3,Charlie'nin Çikolata Fabrikası,Roald Dahl,Charlie and the Chocolate Factory
+Cesur Yeni Dünya,Huxley,READ,4,Cesur Yeni Dünya,Aldous Huxley,Brave New World
+Cam Asansör,Dahl,READ,2,Charlie'nin Büyük Cam Asansörü,Roald Dahl,Charlie and the Great Glass Elevator
+Ucube,Pratchett,NOT_INTERESTED,,Ucube,Terry Pratchett,
+En Uzak Sahil,Guin,NOT_INTERESTED,,En Uzak Sahil,Ursula K. Le Guin,The Farthest Shore
+Oz,Baum,NOT_INTERESTED,,Oz Büyücüsü,L. Frank Baum,The Wonderful Wizard of Oz
+Asteriks,Goscinny,NOT_INTERESTED,,Asteriks,René Goscinny,Asterix
+Yıldız Tozu,Gaiman,NOT_INTERESTED,,Yıldız Tozu,Neil Gaiman,Stardust
+Hırçın Kız,Shakespeare,NOT_INTERESTED,,Hırçın Kız,William Shakespeare,The Taming of the Shrew
+Kent ve Köpekler,Llosa,NOT_INTERESTED,,Kent ve Köpekler,Mario Vargas Llosa,La ciudad y los perros
+Düşükdon,Pilkey,NOT_INTERESTED,,Kaptan Düşükdon,Dav Pilkey,The Adventures of Captain Underpants
+Beni Asla Bırakma,Ishiguro,NOT_INTERESTED,,Beni Asla Bırakma,Kazuo Ishiguro,Never Let Me Go
+Macbeth,Shakespeare,NOT_INTERESTED,,Macbeth,William Shakespeare,Macbeth
+Aura,Fuentes,NOT_INTERESTED,,Aura,Carlos Fuentes,Aura
+Mary Poppins,Travers,NOT_INTERESTED,,Mary Poppins,P. L. Travers,Mary Poppins
+Otomatik Piyano,Vonnegut,NOT_INTERESTED,,Otomatik Piyano,Kurt Vonnegut,Player Piano
+Saftirik,Kinney,NOT_INTERESTED,,Saftirik Greg'in Günlüğü,Jeff Kinney,Diary of a Wimpy Kid
+Dune Mesihi,Herbert,NOT_INTERESTED,,Dune Mesihi,Frank Herbert,Dune Messiah
+Shannara,Brooks,NOT_INTERESTED,,Shannara'nın Kılıcı,Terry Brooks,The Sword of Shannara
+Solaris,Lem,NOT_INTERESTED,,Solaris,Stanisław Lem,Solaris
+Kuzey Rüzgar,MacDonald,NOT_INTERESTED,,Kuzey Rüzgârının Ardında,George MacDonald,At the Back of the North Wind
+Özel Bir Barış,Knowles,NOT_INTERESTED,,Özel Bir Barış,John Knowles,A Separate Peace
+Ağızdaki Kuşlar,Schweblin,NOT_INTERESTED,,Ağızdaki Kuşlar,Samanta Schweblin,Pájaros en la boca

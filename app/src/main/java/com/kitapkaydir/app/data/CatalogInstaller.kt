@@ -72,6 +72,12 @@ object CatalogInstaller {
                 popularity = o.optInt("popularity", 0),
                 isbns = isbnList.takeIf { it.isNotEmpty() }?.joinToString(","),
                 source = SOURCE_CATALOG,
+                audience = o.optStringOrNull("audience"),
+                minAge = o.optIntOrNull("minAge"),
+                adult = o.optBoolean("adult", false),
+                aliases = o.optJSONArray("aliases")?.let { a ->
+                    (0 until a.length()).map { a.getString(it) }.joinToString("|").takeIf { it.isNotBlank() }
+                },
                 themes = o.optJSONArray("themes")?.let { a -> (0 until a.length()).joinToString("|") { a.getString(it) } },
             )
         }

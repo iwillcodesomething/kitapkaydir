@@ -51,7 +51,7 @@ class CatalogTest {
     @Test
     fun `gomulu katalog varsa gecerlidir`() {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val catalog = CatalogInstaller.readAsset(context) ?: return // katalog henüz üretilmediyse atlanır
+        val catalog = requireNotNull(CatalogInstaller.readAsset(context)) { "Gömülü katalog bulunamadı" }
         assertTrue("Katalog boş olmamalı", catalog.books.size > 100)
         assertEquals(catalog.books.size, catalog.books.map { it.id }.toSet().size)
         val ids = Category.entries.map { it.id }.toSet()

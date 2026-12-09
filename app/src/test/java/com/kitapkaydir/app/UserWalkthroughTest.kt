@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.kitapkaydir.app.data.AppDatabase
@@ -100,84 +101,138 @@ class UserWalkthroughTest {
         runBlocking { repo.installCatalog { catalog } }
         val books = catalog.books
         val read = reader(books, Random(4242))
-        val titles = books.associate { it.id to it.title }
         val vm = AppViewModel(repo)
-
-        compose.setContent {
-            KitapKaydirTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { DiscoverScreen(vm, onOpenBook = {}, onGoRead = {}) } }
-        }
-        compose.onNodeWithText("Okuduklarımı ekle").performClick()
-        compose.waitForIdle()
 
         val log = StringBuilder()
         var screens = 0
         var shownBooks = 0
         var viaPrompt = 0
         var prompts = 0
-        val checkpoints = mapOf(10 to 0, 25 to 0, 50 to 0).toMutableMap()
+        val checkpoints = mutableMapOf<Int, Int>()
         val found = HashSet<String>()
         val answered = HashSet<String>()
-        while (screens < 50) {
-            compose.waitUntil(30_000) { compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().isNotEmpty() || vm.related.value != null }
-            // Seri/yazar sorusu açıksa: okuduklarını işaretle, kaydet.
-            val r = vm.related.value
-            if (r != null) {
-                prompts++
-                if (prompts == 1) save("21-seri-sorusu")
-                val mine = r.books.filter { it.id in read }
-                mine.forEach { compose.onNodeWithTag("rel-" + it.id).performClick() }
-                compose.waitForIdle()
-                // Ekranda gerçekten işaretlenenler (dokunuş kaçtıysa sayılmaz).
-                val sel = vm.related.value?.selected.orEmpty()
-                if (sel.size != mine.size) log.appendLine("  ! soruda ${mine.size - sel.size} dokunuş kayboldu")
-                viaPrompt += sel.size
-                found += sel
-                // İşaretlenmeyenler "okumadım" kaydedilir.
-                answered += r.books.map { it.id }
-                log.appendLine("  · soru \"${r.title}\": ${mine.size}/${r.books.size} işaretlendi")
-                compose.onNodeWithTag("rel-done").performClick()
-                compose.waitForIdle()
-                continue
+        var failure: Throwable? = null
+        try {
+            compose.setContent {
+                KitapKaydirTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { DiscoverScreen(vm, onOpenBook = {}, onGoRead = {}) } }
             }
-            // Deste kaydedilen yanıtlarla yenilenene kadar bekle (kullanıcı da yeni ekranı görünce dokunur).
-            try {
-                compose.waitUntil(30_000) { vm.archivePage(vm.discover.value.deck).let { p -> p.isNotEmpty() && p.none { it.id in answered } } }
-            } catch (e: Throwable) {
-                val statuses = runBlocking { repo.snapshot().second }
-                val deck = vm.archivePage(vm.discover.value.deck)
-                throw AssertionError(
-                    "Deste yenilenmedi. ekran=$screens mod=${vm.discover.value.mode} kayıtlı yanıt=${statuses.size} " +
-                        "deste=${deck.map { it.id + ":" + (statuses[it.id]?.status ?: "-") }} cevaplanan=${answered.size}",
-                    e,
-                )
-            }
-            val page = vm.archivePage(vm.discover.value.deck)
-            if (page.isEmpty()) break
-            answered += page.map { it.id }
-            val mine = page.filter { it.id in read }
-            mine.forEach { compose.onNodeWithTag("grid-" + it.id).performClick() }
-            found += mine.map { it.id }
-            screens++
-            shownBooks += page.size
-            if (screens == 1) save("20-hizli-tarama")
-            if (screens <= 5 || screens % 10 == 0) {
-                log.appendLine("Ekran $screens: ${page.joinToString(" | ") { (if (it.id in read) "✓ " else "") + it.title }}")
-            }
-            compose.onNodeWithTag("grid-next").performClick()
+            compose.onNodeWithText("Okuduklarımı ekle").performClick()
             compose.waitForIdle()
-            if (screens in checkpoints) checkpoints[screens] = found.size
+    
+            while (screens < 50) {
+                compose.waitUntil(30_000) {
+                    val gridVisible = compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().size == 1
+                    val promptVisible = compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
+                    !vm.archiveBusy.value && (if (vm.related.value != null) promptVisible else gridVisible)
+                }
+                // Seri/yazar sorusu açıksa: okuduklarını işaretle, kaydet.
+                val r = vm.related.value
+                if (r != null) {
+                    prompts++
+                    if (prompts == 1) save("21-seri-sorusu")
+                    val mine = r.books.filter { it.id in read }
+                    mine.forEach {
+                        compose.onNodeWithTag("rel-" + it.id).performScrollTo().performClick()
+                        compose.waitForIdle()
+                    }
+                    compose.waitForIdle()
+                    // Ekranda gerçekten işaretlenenler (dokunuş kaçtıysa sayılmaz).
+                    val sel = vm.related.value?.selected.orEmpty()
+                    if (sel.size != mine.size) log.appendLine("  ! soruda ${mine.size - sel.size} dokunuş kayboldu")
+                    viaPrompt += sel.size
+                    found += sel
+                    // İşaretlenmeyenler "okumadım" kaydedilir.
+                    answered += r.books.map { it.id }
+                    log.appendLine("  · soru \"${r.title}\": ${mine.size}/${r.books.size} işaretlendi")
+                    compose.onNodeWithTag("rel-done").performClick()
+                    compose.waitForIdle()
+                    continue
+                }
+                // Deste kaydedilen yanıtlarla yenilenene kadar bekle (kullanıcı da yeni ekranı görünce dokunur).
+                try {
+                    compose.waitUntil(30_000) {
+                        // ViewModel akışı Compose'a yansımadan önce yeni deste görünmüş olabilir.
+                        // Gerçek ekrandaki her kartın oluşmasını bekle; okur seçimi ve eşikler aynıdır.
+                        // Semantik sorgu Compose/Android ana döngüsünü senkronize eder.
+                        compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes()
+                        if (vm.archiveBusy.value) false
+                        else if (vm.related.value != null) {
+                            compose.onAllNodesWithTag("rel-done").fetchSemanticsNodes().size == 1
+                        } else {
+                            val p = vm.archivePage(vm.discover.value.deck)
+                            p.isNotEmpty() && p.none { it.id in answered } &&
+                                compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes().size == 1 &&
+                                p.all { compose.onAllNodesWithTag("grid-" + it.id).fetchSemanticsNodes().size == 1 }
+                        }
+                    }
+                } catch (e: Throwable) {
+                    val statuses = runBlocking { repo.snapshot().second }
+                    val deck = vm.archivePage(vm.discover.value.deck)
+                    throw AssertionError(
+                        "Deste yenilenmedi. ekran=$screens mod=${vm.discover.value.mode} kayıtlı yanıt=${statuses.size} " +
+                            "deste=${deck.map { it.id + ":" + (statuses[it.id]?.status ?: "-") }} cevaplanan=${answered.size}",
+                        e,
+                    )
+                }
+                // Bekleme sırasında seri/yazar sorusu açılmışsa önce o gerçek ekranı işle.
+                if (vm.related.value != null) continue
+                val page = vm.archivePage(vm.discover.value.deck)
+                assertTrue("Görünen sayfa boş olmamalı", page.isNotEmpty())
+                answered += page.map { it.id }
+                val mine = page.filter { it.id in read }
+                mine.forEach {
+                    compose.onNodeWithTag("grid-" + it.id).performClick()
+                    compose.waitForIdle()
+                }
+                val selected = vm.gridSelected.value
+                assertTrue("Grid dokunuşları gerçek seçimlere yansımalı", selected == mine.map { it.id }.toSet())
+                found += selected
+                screens++
+                shownBooks += page.size
+                if (screens == 1) save("20-hizli-tarama")
+                if (screens <= 5 || screens % 10 == 0) {
+                    log.appendLine("Ekran $screens: ${page.joinToString(" | ") { (if (it.id in read) "✓ " else "") + it.title }}")
+                }
+                compose.onNodeWithTag("grid-next").performClick()
+                compose.waitForIdle()
+                if (screens in setOf(10, 25, 50)) {
+                    // Related prompts after this screen are part of subsequent screens, as in the original test.
+                    compose.waitUntil(30_000) {
+                        compose.onAllNodesWithTag("grid-next").fetchSemanticsNodes()
+                        !vm.archiveBusy.value
+                    }
+                    val recorded = runBlocking { repo.snapshot().second }
+                    assertTrue("Ölçülen kitaplar veritabanına READ olarak yazılmalı",
+                        found.all { recorded[it]?.status == ReadingStatus.READ.name })
+                    checkpoints[screens] = found.size
+                }
+            }
+            save("22-hizli-tarama-50-ekran")
+            assertTrue("50 ekranda okunanların en az %55'i bulunmalı", (checkpoints[50] ?: 0) >= 55)
+            assertTrue("V1 kabul: 50 ekranda en az 70/100", (checkpoints[50] ?: 0) >= 70)
+        } catch (t: Throwable) {
+            failure = t
+            throw t
+        } finally {
+            val report = StringBuilder("# Kullanıcı gibi deneme: 6'lı hızlı tarama\n\n")
+            report.appendLine("Durum: ${if (failure == null) "BAŞARILI" else "BAŞARISIZ"}; tamamlanan ekran: $screens/50.")
+            report.appendLine("Okur: gerçekçi okur, 100 kitap okumuş.")
+            report.appendLine("| Ekran | Gösterilen kitap | Bulunan okunmuş kitap |")
+            report.appendLine("|---:|---:|---:|")
+            for (checkpoint in listOf(10, 25, 50)) {
+                val result = checkpoints[checkpoint]
+                report.appendLine("| $checkpoint | ${if (result == null) "—" else (checkpoint * 6).toString()} | ${result?.let { "**$it / 100**" } ?: "ölçülemedi"} |")
+            }
+            report.appendLine("\nSeri/yazar sorusu: $prompts kez çıktı, $viaPrompt kitap bu sorularla eklendi.")
+            if (failure != null) {
+                report.appendLine("## Hata")
+                report.appendLine(failure.toString())
+                report.appendLine("Mod=${vm.discover.value.mode}, kaydediliyor=${vm.archiveBusy.value}, ilgili soru=${vm.related.value?.title}, deste=${vm.archivePage(vm.discover.value.deck).map { it.id }}, bulunan=${found.size}, gösterilen=$shownBooks.")
+            }
+            report.appendLine("## Ekranlar")
+            report.append(log)
+            File("build/outputs/screenshots/kullanici-denemesi.md").apply { parentFile?.mkdirs() }.writeText(report.toString())
+            println(report)
         }
-        save("22-hizli-tarama-50-ekran")
-        val report = StringBuilder("# Kullanıcı gibi deneme: 6'lı hızlı tarama\n\n")
-        report.appendLine("Okur: gerçekçi okur, 100 kitap okumuş (ör. ${read.take(8).joinToString { titles.getValue(it) }} …).\n")
-        report.appendLine("| Ekran | Gösterilen kitap | Bulunan okunmuş kitap |")
-        report.appendLine("|---:|---:|---:|")
-        checkpoints.toSortedMap().forEach { (s, f) -> report.appendLine("| $s | ${s * 6} | **$f / 100** |") }
-        report.appendLine("\nSeri/yazar sorusu: $prompts kez çıktı, $viaPrompt kitap bu sorularla eklendi.\n")
-        report.appendLine("## Ekranlar\n")
-        report.append(log)
-        File("build/outputs/screenshots/kullanici-denemesi.md").writeText(report.toString())
-        println(report)
-        assertTrue("50 ekranda okunanların en az %55'i bulunmalı", (checkpoints[50] ?: 0) >= 55)
     }
 }

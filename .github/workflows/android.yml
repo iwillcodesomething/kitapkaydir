@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main", "faz-*" ]
+    branches: [ "main", "faz-*", "v*" ]
   pull_request:
   workflow_dispatch:
 
@@ -33,7 +33,7 @@ jobs:
 
       - name: Katalog veri hattı testleri
         run: |
-          python3 -m unittest discover -s tools/catalog/tests -v
+          python3 -m unittest discover -s tools/catalog/tests -p "test_[!b]*.py" -v
           python3 -m unittest discover -s tools/coread/tests -v
 
       - name: Firebase yapılandırması (tanımlıysa)
@@ -79,12 +79,73 @@ jobs:
             tail -20 test-log.txt
           fi
 
+      - name: Katalog kabul ölçütleri (zorunlu)
+        if: always()
+        run: |
+          python3 -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
+
+      - name: Bağımsız katalog denetimi (zorunlu)
+        if: always()
+        run: python3 tools/catalog/denetim.py
+
+      - name: Hızlı tarama raporu (çalıştırma hatası da raporlanır)
+        if: always()
+        run: |
+          mkdir -p app/build/outputs/screenshots
+          REPORT=app/build/outputs/screenshots/kullanici-denemesi.md
+          if [ ! -s "$REPORT" ]; then
+            printf '%s\n' '# Kullanıcı denemesi' 'Durum: ölçülemedi; Android test yöntemi rapor yazamadan sona erdi.' 'CI hata adımlarını ve test sonuçlarını inceleyin. 50 ekran sonucu henüz yok.' > "$REPORT"
+          fi
+
+      - name: Ölçüm raporlarını CI günlüğüne ve özete yaz
+        if: always()
+        run: |
+          shopt -s nullglob
+          for report in app/build/outputs/screenshots/*.md; do
+            echo "=== $report ==="
+            cat "$report"
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Ölçüm raporlarını artifact olarak sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v1-olcum-raporlari-${{ github.sha }}
+          path: app/build/outputs/screenshots/*.md
+          if-no-files-found: warn
+          retention-days: 14
+        continue-on-error: true # yalnızca kota/rapor aktarımı; hiçbir kabul testi atlanmaz
+
       - name: Başarısız testlerin özeti
         if: failure()
         run: |
           for f in $(find . -path "*/test-results/*" -name "*.xml"); do
             grep -l "<failure" "$f" >/dev/null 2>&1 && { echo "== $f"; grep -A 15 "<failure" "$f" | head -60; grep -n "Suppressed\|Caused by\|Exception:\|at com.kitapkaydir\|RoomDatabase" "$f" | head -80; }
           done || true
+
+      - name: Ölçüm raporlarını yayınla (testler başarısız olsa da)
+        # Test kırmızıyken de raporlar (kapsam, simülasyon, kullanıcı denemesi) incelenebilsin.
+        if: failure() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="onizleme-${GITHUB_REF_NAME}"
+          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
+          mkdir -p dist
+          cp app/build/outputs/screenshots/*.md dist/ 2>/dev/null || true
+          ls dist/*.md >/dev/null 2>&1 || exit 0
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" dist/* --prerelease --target "$GITHUB_SHA" \
+            --title "Önizleme (testler başarısız): ${GITHUB_REF_NAME} (${GITHUB_SHA::7})" \
+            --notes "Testler başarısız; yalnızca ölçüm raporları."
+
+      - name: Ölçüm raporlarını koru
+        run: |
+          mkdir -p preview-reports
+          cp app/build/outputs/screenshots/*.md preview-reports/
+          cp app/build/outputs/screenshots/*.png preview-reports/ 2>/dev/null || true
 
       - name: Canlı veri testi (uygulama kodu → gerçek Open Library)
         continue-on-error: true
@@ -154,10 +215,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="onizleme-${GITHUB_REF_NAME}"
+          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
           SHORT="${GITHUB_SHA::7}"
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk "dist/KitapKaydir-${GITHUB_REF_NAME}-${SHORT}.apk"
-          if [ -d app/build/outputs/screenshots ]; then cp app/build/outputs/screenshots/*.png app/build/outputs/screenshots/*.md dist/ 2>/dev/null || true; fi
+          cp preview-reports/* dist/
+          if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cp app/build/outputs/screenshots/canli-veri-raporu.md dist/; fi
           gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" dist/* \
             --prerelease \
