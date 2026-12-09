@@ -30,6 +30,12 @@ object ReadPredictor {
 
     private const val ALPHA = 4.0
     private const val UCB = 1.0
+    /** Seri/yazar sorusunun beklenen değer katkısı (altılı tarama). */
+    private const val GROUP_VALUE = 0.6
+    /** Aynı sayfada aynı kategoriden ikinci kart için ceza: ilk ekranlarda türler hızlı yoklanır. */
+    private const val PAGE_CATEGORY_PENALTY = 2.0
+    /** Okunan kitaplara tema/yazar/tür benzerliği (komşuluk) ağırlığı. */
+    private const val NEIGHBOR_WEIGHT = 2.0
 
     private fun logit(p: Double): Double {
         val q = p.coerceIn(1e-3, 0.999)
@@ -65,7 +71,25 @@ object ReadPredictor {
         add(Feat("e:" + era(b), 0.6))
         if (school) add(Feat("school", 1.0))
         b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
+        add(Feat("a:" + (b.audience ?: "-"), AUDIENCE_WEIGHT))
     }
+    /** Kitle (çocuk/genç/yetişkin/bilinmiyor) özelliğinin ağırlığı: kategori gibi okur başına öğrenilir. */
+    private const val AUDIENCE_WEIGHT = 1.0
+
+    /** Yaş bandına göre kitle önseli (log-odds). Yaş bilinmiyorsa yoktur. */
+    fun audiencePrior(b: Book, ageRange: String?): Double {
+        val a = b.audience
+        return when (ageRange) {
+            "7–12" -> when (a) { "cocuk" -> 1.5; "genc" -> 0.5; null -> -0.5; else -> -3.0 }
+            "13–17" -> when (a) { "genc" -> 1.0; "cocuk" -> 0.3; "yetiskin" -> -0.3; else -> 0.0 }
+            null -> 0.0
+            else -> when (a) { "cocuk" -> -0.5; else -> 0.0 }
+        }
+    }
+
+    /** 13 yaş altı okura yetişkin kitlesi/yetişkin içerik işaretli kitap hiç gösterilmez. */
+    fun allowedFor(b: Book, ageRange: String?): Boolean =
+        ageRange != "7–12" || (!b.adult && b.audience != "yetiskin" && (b.minAge ?: 0) < 13)
 
 
     // Tek kartta tür/popülerlik/tema birlikte öğrenilir; ayrı oranların birbirini
@@ -162,6 +186,7 @@ object ReadPredictor {
             }
         }
         val authorSizes = books.groupingBy { it.author }.eachCount()
+        val seriesSizes = books.mapNotNull { it.series }.groupingBy { it }.eachCount()
         val authorHit = hits.groupingBy { it.author }.eachCount()
         val seriesHit = hits.mapNotNull { it.series }.groupingBy { it }.eachCount()
         // Okunmadığı söylenen serinin sonraki kitapları gösterilmez.
@@ -174,15 +199,32 @@ object ReadPredictor {
                 rejectedSeries[s] = minOf(rejectedSeries[s] ?: Int.MAX_VALUE, i)
             }
         }
+        // Komşuluk: aday, okunan kitaplara tema/yazar/tür bakımından ne kadar benziyor (okunmayanlara göre).
+        val misses = shown.filter { !isHit(user.getValue(it.id)) }
+        fun sim(a: Book, h: Book): Double {
+            val ta = a.themeIds.take(4); val th = h.themeIds.take(4)
+            var x = 0.0
+            for ((i, t) in ta.withIndex()) { val j = th.indexOf(t); if (j >= 0) x += (1.0 - 0.15 * i) * (1.0 - 0.15 * j) }
+            if (ta.isNotEmpty() && th.isNotEmpty()) x /= sqrt(ta.size.toDouble() * th.size)
+            if (a.author == h.author) x += 0.6
+            if (a.category == h.category) x += 0.15
+            return x
+        }
+        fun knn(b: Book): Double {
+            if (hits.isEmpty()) return 0.0
+            val hs = hits.map { sim(b, it) }.sortedDescending().take(5).sum() / 5.0
+            val ms = if (misses.isEmpty()) 0.0 else misses.map { sim(b, it) }.sortedDescending().take(5).sum() / 5.0
+            return hs - 0.5 * ms
+        }
         val coread = HashMap<String, Double>()
         for (h in hits) CoReadingModel.neighbors[h.id]?.forEach { (t, sc) -> coread[t] = (coread[t] ?: 0.0) + sc }
         // Geniş katalogda az sayıdaki yanıtla önsel bilinirliği kaybetme; kişisel sinyal birikirken
         // tür ve popülerlik dilimi gözlemlerini ayrı ağırlıklandır.
         val priorScale = maxOf(0.8, 1.0 - n / 200.0)
 
-        val coefficients = if (!quickScan) fitModel(shown, user, school, authorSeen, seriesSeen, base) else emptyMap()
+        val coefficients = fitModel(shown, user, school, authorSeen, seriesSeen, base)
         return books.asSequence()
-            .filter { user[it.id] == null }
+            .filter { user[it.id] == null && Ages.suitable(it, ageRange) }
             .filterNot { b ->
                 val s = b.series
                 val i = b.seriesIndex
@@ -193,6 +235,7 @@ object ReadPredictor {
                 val isSchool = school[b.id] == true
                 var s = 0.9 * (ln(1.0 + b.popularity) - 2.5) + (if (isSchool) schoolPrior else 0.0) +
                     (if (b.category in preferred) 1.0 else 0.0)
+                s += audiencePrior(b, ageRange)
                 s *= priorScale
                 for (f in features(b, isSchool, quickScan)) {
                     val sh = seen[f.key] ?: continue
@@ -200,12 +243,11 @@ object ReadPredictor {
                     if (f.key.startsWith("c:")) rate += UCB * sqrt(rate * (1 - rate) / (sh + ALPHA))
                     s += f.weight * (logit(rate) - lb)
                 }
-                if (!quickScan) {
-                    val learned = modelPrior(b, isSchool) + modelFeatures(b, isSchool).sumOf { (key, x) ->
-                        (coefficients[key] ?: 0.0) * x
-                    } - lb
-                    s = (1.0 - 0.6) * s + 0.6 * learned
-                }
+                // Düzenlileştirilmiş lojistik model (tür, popülerlik, dönem, okul, tema) her iki kipte de karışır.
+                val learned = modelPrior(b, isSchool) + modelFeatures(b, isSchool).sumOf { (key, x) ->
+                    (coefficients[key] ?: 0.0) * x
+                } - lb
+                s = (1.0 - 0.6) * s + 0.6 * learned
                 val ah = authorHit[b.author] ?: 0
                 val asn = authorSeen[b.author] ?: 0
                 // Yazarın az bilinen eserleri (Kafka'nın kısa öyküleri, Shakespeare'in az okunan oyunları) aynı
@@ -239,13 +281,43 @@ object ReadPredictor {
                 if (!quickScan && asn < 2) {
                     s += 0.4 * ln((authorSizes[b.author] ?: 1).toDouble()) / sqrt(1.0 + asn)
                 }
+                if (quickScan) {
+                    // Altılı taramada okunan bir kitap seri/yazar sorusunu açar: o sorudaki kitaplar da tek
+                    // dokunuşla kaydedilir. Kartın beklenen değeri = isabet olasılığı × (1 + sorudaki kitaplar).
+                    val ser2 = b.series
+                    val g = if (ser2 != null) (seriesSizes[ser2] ?: 1) - 1 else (authorSizes[b.author] ?: 1) - 1
+                    if (ser2 != null || g >= 2) s += GROUP_VALUE * ln(1.0 + minOf(g, 12))
+                }
                 s += (coread[b.id] ?: 0.0) * 6.0
                 // Gün içinde sabit, çok küçük bir çeşitlilik.
                 s += ((b.id.hashCode().toLong() * 31 + seed).mod(1000L)) / 1000.0 * 0.05
                 b to s
             }
             .sortedByDescending { it.second }
-            .map { it.first }
             .toList()
+            .let { l ->
+                // Komşuluk yalnızca ayrıntılı sıralamada ve en iyi 400 adayda uygulanır (hız).
+                if (quickScan) l else (l.take(400).map { (b, sc) -> b to sc + NEIGHBOR_WEIGHT * knn(b) } + l.drop(400)).sortedByDescending { it.second }
+            }
+            .let { if (quickScan) diversePage(it) else it.map { p -> p.first } }
+    }
+
+    /** Altılı taramanın ilk sayfası: puan sırasıyla, aynı kategoriden kartlar cezalandırılarak seçilir. */
+    private fun diversePage(sorted: List<Pair<Book, Double>>): List<Book> {
+        if (sorted.size <= 6) return sorted.map { it.first }
+        val window = sorted.take(80).toMutableList()
+        val page = ArrayList<Book>(6)
+        while (page.size < 6 && window.isNotEmpty()) {
+            var best = 0
+            var bestScore = Double.NEGATIVE_INFINITY
+            for (k in window.indices) {
+                val (b, sc) = window[k]
+                val adj = sc - PAGE_CATEGORY_PENALTY * page.count { it.category == b.category }
+                if (adj > bestScore) { bestScore = adj; best = k }
+            }
+            page += window.removeAt(best).first
+        }
+        val used = page.map { it.id }.toHashSet()
+        return page + sorted.asSequence().map { it.first }.filter { it.id !in used }
     }
 }

@@ -15,6 +15,7 @@ import com.kitapkaydir.app.data.UserBook
 import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.domain.Recommendation
 import com.kitapkaydir.app.domain.Recommender
+import com.kitapkaydir.app.domain.ScanCoverage
 import com.kitapkaydir.habit.HabitSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -116,6 +117,11 @@ class AppViewModel(
     private val repo: LibraryRepository,
     /** Firebase yapılandırılmış ve başlatılmışsa true (gruplar ve anonim katkı). */
     val cloudAvailable: Boolean = false,
+    /**
+     * Sıralamadaki günlük çeşitlilik tohumu. Uygulamada günün tarihidir; ölçüm testleri sabit bir değer verir
+     * (aksi hâlde aynı okur farklı günlerde farklı sonuç alır — V2 bulgusu).
+     */
+    private val fixedSeed: Long? = null,
 ) : ViewModel() {
 
     /** Ayarlar'daki elle katalog denetimi için. */
@@ -124,7 +130,7 @@ class AppViewModel(
     fun catalogVersion(): Long = repo.prefs.catalogVersion
 
 
-    private val seed: Long get() = LocalDate.now().toEpochDay()
+    private val seed: Long get() = fixedSeed ?: LocalDate.now().toEpochDay()
 
     val library: StateFlow<List<BookWithStatus>> =
         repo.library.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -333,6 +339,25 @@ class AppViewModel(
             if (cloudAvailable) runCatching { com.kitapkaydir.app.cloud.Cloud.deleteEverything() }
             repo.deleteAllPersonalData()
             onDone()
+        }
+    }
+
+    /** Soğuk başlangıç (V2): "En sevdiğin 1–3 kitabı ara" adımı için yerel katalog araması. */
+    fun searchFavorites(query: String): List<Book> {
+        if (query.isBlank()) return emptyList()
+        return com.kitapkaydir.app.domain.Search.rank(library.value.map { it.book }, query) { it }.take(8)
+    }
+
+    /** Sevilen kitap: okudum + 5 yıldız (öneri ve tahmin motorunda en güçlü olumlu sinyal). */
+    fun markFavorite(book: Book, on: Boolean) {
+        viewModelScope.launch {
+            if (on) {
+                repo.setStatus(book.id, ReadingStatus.READ)
+                repo.setRating(book.id, 5)
+            } else {
+                repo.clearStatus(book.id)
+            }
+            analyzeLibrary()
         }
     }
 
@@ -622,6 +647,28 @@ class AppViewModel(
                     overridePage: List<Book>? = _archiveOverride.value): List<Book> =
         (overridePage ?: deck).asSequence().filter { it.id !in hidden }.take(6).toList()
 
+    private val scanTallies = ArrayList<ScanCoverage.Tally>()
+
+    data class ScanProgress(val screens: Int, val found: Int, val coveragePercent: Int?, val suggestStop: Boolean)
+
+    private val _scanProgress = MutableStateFlow(ScanProgress(0, 0, null, false))
+    /** 6'lı taramada "≈ %X bulundu" göstergesi ve durma önerisi (bu oturumdaki tarama ekranlarından). */
+    val scanProgress: StateFlow<ScanProgress> = _scanProgress.asStateFlow()
+    private val _stopDismissedAt = MutableStateFlow(-1)
+    val stopDismissedAt: StateFlow<Int> = _stopDismissedAt.asStateFlow()
+
+    /** Durma kartı kapatıldı: aynı ekrana kadar yeniden gösterilmez (sonraki 3 ekranda yeniden değerlendirilir). */
+    fun dismissStopSuggestion() { _stopDismissedAt.value = scanTallies.size }
+
+    private fun updateScanProgress() {
+        _scanProgress.value = ScanProgress(
+            screens = scanTallies.size,
+            found = scanTallies.sumOf { it.found },
+            coveragePercent = ScanCoverage.estimate(scanTallies),
+            suggestStop = ScanCoverage.suggestStop(scanTallies) && scanTallies.size >= _stopDismissedAt.value + 3,
+        )
+    }
+
     /** Ekrandaki 6 kitabı kaydeder: seçilenler okudum, diğerleri okumadım. */
     fun submitArchivePage(page: List<Book>) {
         if (_archiveBusy.value || _related.value != null || page.isEmpty()) return
@@ -631,6 +678,9 @@ class AppViewModel(
         viewModelScope.launch {
             try {
                 val snapshot = repo.recordArchivePage(page, selected)
+                val hits = page.count { it.id in selected }
+                scanTallies += ScanCoverage.Tally(hits, hits)
+                updateScanProgress()
                 _gridSelected.value = emptySet()
                 _gridHidden.value = _gridHidden.value + ids
                 _undoAvailable.value = true
@@ -692,8 +742,11 @@ class AppViewModel(
         return null
     }
 
+    /**
+     * Soru listesindeki işaretleme yalnızca ekrandaki seçimi değiştirir; kayıt "Kaydet" ile yapılır. Bu yüzden
+     * arka plandaki bir kayıt sürerken bile dokunuş yok sayılmaz (V2: "soruda dokunuş kayboldu" kök nedeni).
+     */
     fun toggleRelated(book: Book) {
-        if (_archiveBusy.value) return
         val r = _related.value ?: return
         _related.value = r.copy(selected = if (book.id in r.selected) r.selected - book.id else r.selected + book.id)
     }
@@ -718,6 +771,11 @@ class AppViewModel(
         viewModelScope.launch {
             try {
                 val snapshot = repo.recordArchivePage(r.books, r.selected)
+                if (scanTallies.isNotEmpty() && r.selected.isNotEmpty()) {
+                    val last = scanTallies.removeAt(scanTallies.lastIndex)
+                    scanTallies += last.copy(found = last.found + r.books.count { it.id in r.selected })
+                    updateScanProgress()
+                }
                 _gridHidden.value = _gridHidden.value + ids
                 r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
                 refreshArchivePage(snapshot)

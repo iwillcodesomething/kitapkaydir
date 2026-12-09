@@ -9,7 +9,40 @@ import com.kitapkaydir.app.data.categoryEnum
 import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.data.themeIds
 
-data class Recommendation(val book: Book, val score: Double, val reason: String)
+/**
+ * Bir öneri. [terms] skoru oluşturan katkı terimleridir (toplamları = [score]); [reasonTerm] gösterilen açıklamanın
+ * dayandığı terimdir. Açıklama her zaman skorun en büyük iki katkısından birinden üretilir (V2, uydurma neden yok).
+ */
+data class Recommendation(
+    val book: Book,
+    val score: Double,
+    val reason: String,
+    val reasonTerm: String = "",
+    val terms: Map<String, Double> = emptyMap(),
+)
+
+/** Yaş bandı yardımcıları (onboarding'deki aralıklar). */
+object Ages {
+    /** Aralığın üst sınırı (yaş uygunluğu için); bilinmiyorsa null. */
+    fun upper(ageRange: String?): Int? = when (ageRange) {
+        null -> null
+        "55+" -> 120
+        else -> ageRange.substringAfter("–", "").toIntOrNull()
+    }
+
+    /** 13 yaş altı: kişiselleştirilmiş reklam, satın alma bağlantısı ve yetişkin içerik yok. */
+    fun isChild(ageRange: String?): Boolean = ageRange == "7–12"
+
+    /** Reşit olmayan (reklamda yaşa uygun içerik etiketi). */
+    fun isMinor(ageRange: String?): Boolean = ageRange == "7–12" || ageRange == "13–17"
+
+    /** Kitap bu yaş bandına uygun mu: `minAge` üst sınırı aşmamalı; çocuklara yetişkin kitlesi gösterilmez. */
+    fun suitable(book: Book, ageRange: String?): Boolean {
+        val upper = upper(ageRange)
+        if (upper != null && (book.minAge ?: 0) > upper) return false
+        return ReadPredictor.allowedFor(book, ageRange)
+    }
+}
 
 /**
  * Anonim eş-okuma modeli (Faz 4c). Sunucuda en az [MIN_READERS] farklı okuyucunun birlikte okuduğu
@@ -47,7 +80,12 @@ object Recommender {
     /** Ekranda gösterilen okur profili. */
     fun taste(books: List<Book>, user: Map<String, UserBook>): TasteProfile = Taste.build(books, user)
 
-    private data class Fit(val theme: Double, val themes: List<String>, val length: Double, val era: Double, val total: Double)
+    private data class Fit(
+        val theme: Double, val themes: List<String>, val length: Double, val era: Double,
+        val themeScore: Double, val lengthAdj: Double, val drop: Double,
+    ) {
+        val total: Double get() = themeScore + lengthAdj + era + drop
+    }
 
     private fun fit(book: Book, t: TasteProfile): Fit {
         val (tm, ids) = Taste.themeMatch(book, t)
@@ -55,7 +93,7 @@ object Recommender {
         val length = Taste.lengthFit(book, t)
         val lengthAdj = if (t.pageCenter != null && book.pages != null) (length - 0.5) * 0.8 else 0.0
         val eraAdj = Taste.eraFit(book, t) * 0.6
-        return Fit(tm, ids, length, eraAdj, theme + lengthAdj + eraAdj + Taste.dropAdjust(book, t))
+        return Fit(tm, ids, length, eraAdj, theme, lengthAdj, Taste.dropAdjust(book, t))
     }
 
     private fun themeReason(ids: List<String>): String {
@@ -123,6 +161,22 @@ object Recommender {
     private fun jitter(id: String, seed: Long): Double =
         ((id.hashCode().toLong() * 31 + seed).mod(1000L)) / 1000.0 * 0.3
 
+    /** "İlgimi çekmedi" soğuması: son 7 günde aynı temada 3 ret, o temayı 7 gün geri iter. */
+    const val COOLDOWN_DAYS = 7L
+    const val COOLDOWN_REJECTS = 3
+
+    /** Son [COOLDOWN_DAYS] günde en az [COOLDOWN_REJECTS] kez "ilgimi çekmedi" denen temalar. */
+    fun cooledThemes(books: List<Book>, user: Map<String, UserBook>, now: Long): Set<String> {
+        val since = now - COOLDOWN_DAYS * 86_400_000L
+        val count = HashMap<String, Int>()
+        for (b in books) {
+            val u = user[b.id] ?: continue
+            if (u.statusEnum != ReadingStatus.NOT_INTERESTED || u.updatedAt < since) continue
+            b.themeIds.take(2).forEach { count[it] = (count[it] ?: 0) + 1 }
+        }
+        return count.filterValues { it >= COOLDOWN_REJECTS }.keys
+    }
+
     /** Önerilenler: okunmamış, okuma listesinde olmayan, bırakılmamış eserler. */
     fun recommend(
         books: List<Book>,
@@ -133,15 +187,25 @@ object Recommender {
         /** İlk açılışta seçilen kategoriler: profil zayıfken yön verir, okudukça etkisi azalır. */
         preferred: Set<String> = emptySet(),
         ageRange: String? = null,
+        now: Long = System.currentTimeMillis(),
     ): List<Recommendation> {
         val p = profile(books, user)
         val coldness = 1.0 - (p.taste.signalCount / 8.0).coerceIn(0.0, 1.0) * 0.6
         // Yetişkin okura çocuk kitapları, kendisi seçmedikçe öne çıkmaz.
-        val teen = ageRange == "13–17"
-        val kidsWanted = Category.COCUK.id in preferred || teen
+        val young = Ages.isMinor(ageRange)
+        val kidsWanted = Category.COCUK.id in preferred || young
         val excluded = setOf(ReadingStatus.READ, ReadingStatus.READING, ReadingStatus.WANT, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
+        // "İlgimi çekmedi" öğrenmesi: aynı yazar/kategoriye her ret biraz daha az ekler (azalan ağırlık).
+        val niAuthor = HashMap<String, Int>()
+        val niCat = HashMap<String, Int>()
+        for (b in books) {
+            if (user[b.id]?.statusEnum != ReadingStatus.NOT_INTERESTED) continue
+            niAuthor[b.author] = (niAuthor[b.author] ?: 0) + 1
+            niCat[b.category] = (niCat[b.category] ?: 0) + 1
+        }
+        val cooled = cooledThemes(books, user, now)
         val scored = books
-            .filter { user[it.id]?.statusEnum !in excluded }
+            .filter { user[it.id]?.statusEnum !in excluded && Ages.suitable(it, ageRange) }
             .map { book ->
                 // Logaritmik ölçek: tek bir seriden okunan 6 kitap (Harry Potter) bir kategoriyi ezici biçimde
                 // öne çıkarmasın; 1 → 0.69, 3 → 1.39, 6 → 1.95.
@@ -149,32 +213,78 @@ object Recommender {
                 val author = damp(p.author[book.author] ?: 0.0)
                 val nextInSeries = book.series != null && book.seriesIndex != null &&
                     (p.readSeries[book.series] ?: -1) == book.seriesIndex - 1
-                val easy = if (earlyHabit && book.easyEntry) 1.2 else 0.0
-                val co = p.coread[book.id] ?: 0.0
                 val f = fit(book, p.taste)
-                val prefPrior = if (book.category in preferred) 1.2 * coldness else 0.0
-                val kidPenalty = if (book.category == Category.COCUK.id && !kidsWanted) -1.0 else 0.0
-                val score = prefPrior + kidPenalty + cat * 0.8 + author * 0.8 + easy + (if (nextInSeries) 2.5 else 0.0) + co * 2.0 + f.total +
-                    pop(book) * 0.5 + jitter(book.id, seed)
-                val coSource = p.coreadSource[book.id]
-                val reason = when {
-                    nextInSeries -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
-                    co >= 0.4 && coSource != null -> L.t("$coSource okuyanlar bunu da okudu", "Readers of $coSource also read this")
-                    f.theme >= 0.45 && f.themes.isNotEmpty() -> themeReason(f.themes)
-                    author >= 0.69 -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
-                    f.theme >= 0.25 && f.themes.isNotEmpty() -> themeReason(f.themes)
-                    cat >= 0.69 -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
-                    prefPrior > 0 && p.taste.signalCount < 3 ->
-                        L.t("Seçtiğin ${book.categoryEnum.label} türünden", "From the ${book.categoryEnum.label} genre you picked")
-                    f.length >= 0.85 && p.taste.pageRange != null && book.pages != null ->
-                        L.t("Rahat bitirdiğin uzunlukta: ${book.pages} sayfa", "A length you finish comfortably: ${book.pages} pages")
-                    easy > 0 -> L.t("Akıcı ve giriş kolay bir kitap", "An easy, gripping read")
-                    else -> L.t("Keşfetmeye değer", "Worth discovering")
-                }
-                Recommendation(book, score, reason)
+                val nA = niAuthor[book.author] ?: 0
+                val nC = niCat[book.category] ?: 0
+                val coolHit = book.themeIds.take(2).any { it in cooled }
+                val terms = linkedMapOf(
+                    T_PREF to if (book.category in preferred) 1.2 * coldness else 0.0,
+                    T_KID to if (book.category == Category.COCUK.id && !kidsWanted) -1.0 else 0.0,
+                    T_AGE to if (young) ReadPredictor.audiencePrior(book, ageRange) * 0.5 else 0.0,
+                    T_CAT to cat * 0.8,
+                    T_AUTHOR to author * 0.8,
+                    T_EASY to if (earlyHabit && book.easyEntry) 1.2 else 0.0,
+                    T_SERIES to if (nextInSeries) 2.5 else 0.0,
+                    T_CO to (p.coread[book.id] ?: 0.0) * 2.0,
+                    T_THEME to f.themeScore,
+                    T_LENGTH to f.lengthAdj,
+                    T_ERA to f.era,
+                    T_DROP to f.drop,
+                    T_NI to -(1.2 * (1.0 - 0.5.pow(nA)) + 0.6 * (1.0 - 0.5.pow(nC))),
+                    T_COOL to if (coolHit) -3.0 else 0.0,
+                    T_POP to pop(book) * 0.5,
+                    T_JITTER to jitter(book.id, seed),
+                )
+                val score = terms.values.sum()
+                val (term, reason) = explain(book, terms, f, p)
+                Recommendation(book, score, reason, term, terms)
             }
             .sortedByDescending { it.score }
         return diversify(scored, limit)
+    }
+
+    const val T_PREF = "pref"; const val T_KID = "kid"; const val T_AGE = "age"; const val T_CAT = "category"
+    const val T_AUTHOR = "author"; const val T_EASY = "easy"; const val T_SERIES = "series"; const val T_CO = "coread"
+    const val T_THEME = "theme"; const val T_LENGTH = "length"; const val T_ERA = "era"; const val T_DROP = "drop"
+    const val T_NI = "notInterested"; const val T_COOL = "cooldown"; const val T_POP = "popularity"; const val T_JITTER = "explore"
+
+    private val REASON_PRIORITY = listOf(
+        T_SERIES, T_CO, T_THEME, T_AUTHOR, T_CAT, T_PREF, T_LENGTH, T_ERA, T_EASY, T_AGE, T_POP, T_JITTER,
+    )
+
+    private fun Double.pow(n: Int): Double = Math.pow(this, n.toDouble())
+
+    /**
+     * Açıklama: skorun en büyük iki pozitif katkısından metni olan ilki. Böylece gösterilen neden her zaman
+     * motorun gerçekten en çok tarttığı terimlerden biridir.
+     */
+    private fun explain(book: Book, terms: Map<String, Double>, f: Fit, p: Profile): Pair<String, String> {
+        // İlk iki katkı içinden daha özgül olan neden seçilir (seri > eş-okuma > tema > yazar > tür > …).
+        val top = terms.entries.filter { it.value > 0.0 }.sortedByDescending { it.value }.take(2)
+            .sortedBy { REASON_PRIORITY.indexOf(it.key).let { i -> if (i < 0) Int.MAX_VALUE else i } }
+        for ((key, _) in top) {
+            val text = reasonText(key, book, f, p) ?: continue
+            return key to text
+        }
+        // Pozitif katkı yoksa (ya da metni yoksa) en büyük katkı açıklanır; keşif terimi her zaman metinlidir.
+        val best = terms.entries.maxBy { it.value }.key
+        return best to (reasonText(best, book, f, p) ?: L.t("Keşfetmeye değer", "Worth discovering"))
+    }
+
+    private fun reasonText(key: String, book: Book, f: Fit, p: Profile): String? = when (key) {
+        T_SERIES -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
+        T_CO -> p.coreadSource[book.id]?.let { L.t("$it okuyanlar bunu da okudu", "Readers of $it also read this") }
+        T_THEME -> if (f.themes.isNotEmpty()) themeReason(f.themes) else null
+        T_AUTHOR -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
+        T_CAT -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
+        T_PREF -> L.t("Seçtiğin ${book.categoryEnum.label} türünden", "From the ${book.categoryEnum.label} genre you picked")
+        T_LENGTH -> if (book.pages != null) L.t("Rahat bitirdiğin uzunlukta: ${book.pages} sayfa", "A length you finish comfortably: ${book.pages} pages") else null
+        T_ERA -> L.t("Sevdiğin dönemden bir eser", "From an era you enjoy")
+        T_EASY -> L.t("Akıcı ve giriş kolay bir kitap", "An easy, gripping read")
+        T_AGE -> L.t("Yaşına uygun bir kitap", "A good fit for your age")
+        T_POP -> L.t("Çok okunan bir eser", "A widely read book")
+        T_JITTER -> L.t("Keşfetmeye değer", "Worth discovering")
+        else -> null
     }
 
     /**
@@ -243,9 +353,9 @@ object Recommender {
         preferred: Set<String> = emptySet(),
         ageRange: String? = null,
     ): List<Recommendation> {
-        val kidsWanted = Category.COCUK.id in preferred || ageRange == "13–17"
+        val kidsWanted = Category.COCUK.id in preferred || Ages.isMinor(ageRange)
         val p = if (user.isEmpty()) null else Taste.build(books, user)
-        return books.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
+        return books.filter { Ages.suitable(it, ageRange) }.filter { it.easyEntry && user[it.id]?.statusEnum.let { s -> s == null || s == ReadingStatus.NOT_READ || s == ReadingStatus.UNSURE } }
             .filter { kidsWanted || it.category != Category.COCUK.id }
             .sortedByDescending {
                 pop(it) * 0.4 + jitter(it.id, seed) * 3 +

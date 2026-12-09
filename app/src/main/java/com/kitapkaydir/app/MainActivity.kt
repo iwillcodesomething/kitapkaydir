@@ -66,7 +66,11 @@ class MainActivity : ComponentActivity() {
         val repository = (application as KitapKaydirApp).repository
         // Reklam onayı ve SDK yalnızca ilk açılış rehberi bittikten sonra (rehberin üstüne form açılmasın).
         if (repository.prefs.settings.value.onboarded) {
-            com.kitapkaydir.app.ads.Ads.start(this, teen = repository.prefs.settings.value.ageRange == "13–17")
+            // 13 yaş altı (7–12): reklam SDK'sı hiç başlatılmaz (kişiselleştirilmiş reklam yok); 13–17: "T" sınırı.
+            val age = repository.prefs.settings.value.ageRange
+            if (!com.kitapkaydir.app.domain.Ages.isChild(age)) {
+                com.kitapkaydir.app.ads.Ads.start(this, teen = com.kitapkaydir.app.domain.Ages.isMinor(age))
+            }
         }
         setContent {
             val vm: AppViewModel = viewModel(
