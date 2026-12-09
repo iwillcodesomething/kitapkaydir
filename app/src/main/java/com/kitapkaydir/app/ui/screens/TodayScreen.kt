@@ -53,6 +53,15 @@ import com.kitapkaydir.app.ui.AppViewModel
 import com.kitapkaydir.app.ui.components.BookCover
 import com.kitapkaydir.app.ui.components.CoverSize
 import com.kitapkaydir.app.ui.components.WeekStrip
+import com.kitapkaydir.app.ui.components.DailyGoalChooser
+import com.kitapkaydir.app.ui.components.GoalRingCard
+import com.kitapkaydir.app.ui.components.GraduationCard
+import com.kitapkaydir.app.ui.components.WeeklySummaryCard
+import com.kitapkaydir.app.ui.components.WelcomeBackCard
+import com.kitapkaydir.app.share.SummaryImage
+import com.kitapkaydir.habit.FinishEstimate
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.platform.LocalContext
 import com.kitapkaydir.habit.HabitSnapshot
 import com.kitapkaydir.habit.HabitState
 import java.time.LocalDate
@@ -68,7 +77,10 @@ fun TodayScreen(
     onFindBook: () -> Unit,
 ) {
     val state by vm.today.collectAsStateWithLifecycle()
+    val loop by vm.habitLoop.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var goalDialog by remember { mutableStateOf(false) }
+    var dailyGoalDialog by remember { mutableStateOf(false) }
     var quickLogFor by remember { mutableStateOf<BookWithStatus?>(null) }
     var quickLogOpen by remember { mutableStateOf(false) }
 
@@ -81,15 +93,44 @@ fun TodayScreen(
         Header(onOpenSettings, onOpenGroups)
 
         val habit = state.habit
+        // V3: pazartesi haftalık özet, 66. gün mezuniyeti, 7+ gün sonra suçlamasız dönüş.
+        loop.weekly?.let { report ->
+            WeeklySummaryCard(
+                report = report,
+                onShare = { runCatching { context.startActivity(SummaryImage.shareIntent(context, report)) } },
+                onDismiss = { vm.dismissWeeklySummary() },
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+        if (loop.showGraduation && habit != null) {
+            GraduationCard(totalDays = habit.totalReadingDays, onClose = { vm.celebrateGraduation() })
+            Spacer(Modifier.height(16.dp))
+        }
+        if (loop.showWelcomeBack && habit != null) {
+            val current = state.reading.firstOrNull()
+            WelcomeBackCard(
+                days = habit.daysSinceLastRead ?: 0,
+                bookTitle = current?.book?.title,
+                onContinue = { onStartSession(current?.book?.id) },
+                onShortBook = onFindBook,
+                onNewWeek = { vm.startFreshWeek() },
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         if (!state.goalChosen) {
             GoalChooserCard(onChoose = { vm.setWeeklyGoal(it) })
             Spacer(Modifier.height(16.dp))
         }
         if (habit != null) {
-            HabitCard(habit, onClick = { goalDialog = true })
+            HabitCard(habit, freshWeek = loop.freshWeek, today = vm.todayDate(), onClick = { goalDialog = true })
             Spacer(Modifier.height(16.dp))
-            MessageCard(habit)
-            if (habit.state == HabitState.LONG_BREAK) {
+            GoalRingCard(loop, onEdit = { dailyGoalDialog = true })
+            // Geri dönüş kartı açıksa aynı "tekrar hoş geldin" mesajı ikinci kez gösterilmez.
+            if (!loop.showWelcomeBack) {
+                Spacer(Modifier.height(16.dp))
+                MessageCard(habit)
+            }
+            if (habit.state == HabitState.LONG_BREAK && !loop.showWelcomeBack) {
                 LongBreakOptions(
                     current = state.reading.firstOrNull(),
                     onContinue = { id -> onStartSession(id) },
@@ -113,6 +154,7 @@ fun TodayScreen(
             state.reading.forEach { item ->
                 ReadingCard(
                     item = item,
+                    estimate = loop.estimates[item.book.id],
                     lastNote = state.lastNotes[item.book.id],
                     onStart = { onStartSession(item.book.id) },
                     onQuickLog = {
@@ -147,6 +189,22 @@ fun TodayScreen(
         )
     }
 
+    if (dailyGoalDialog) {
+        val goal by vm.dailyGoal.collectAsStateWithLifecycle()
+        AlertDialog(
+            onDismissRequest = { dailyGoalDialog = false },
+            title = { Text(L.t("Günlük hedef", "Daily goal")) },
+            text = {
+                Column {
+                    Text(L.t("Günde ne kadar okumak istersin? Seri yine 5 dakika ya da 1 sayfayla sayılır; hedef günü görünür kılar.", "How much would you like to read each day? Your streak still counts 5 minutes or 1 page; the goal just makes the day visible."))
+                    Spacer(Modifier.height(12.dp))
+                    DailyGoalChooser(goal, onChoose = { vm.setDailyGoal(it) })
+                }
+            },
+            confirmButton = { TextButton(onClick = { dailyGoalDialog = false }) { Text(L.t("Tamam", "Done")) } },
+        )
+    }
+
     if (quickLogOpen) {
         QuickLogDialog(
             item = quickLogFor,
@@ -178,7 +236,7 @@ private fun Header(onOpenSettings: () -> Unit, onOpenGroups: () -> Unit) {
 }
 
 @Composable
-private fun HabitCard(habit: HabitSnapshot, onClick: () -> Unit) {
+private fun HabitCard(habit: HabitSnapshot, freshWeek: Boolean, today: LocalDate, onClick: () -> Unit) {
     val on = MaterialTheme.colorScheme.onPrimaryContainer
     Card(
         modifier = Modifier
@@ -192,6 +250,9 @@ private fun HabitCard(habit: HabitSnapshot, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.Bottom) {
                 if (habit.graduated) {
                     BigNumber(habit.totalReadingDays.toString(), L.t("okuma günü", "reading days"))
+                } else if (freshWeek) {
+                    // Seri 0 iken sıfır gösterilmez: toplam okuma günü (hiç sıfırlanmaz) ve "yeni hafta".
+                    BigNumber(habit.totalReadingDays.toString(), L.t("okuma günü · yeni hafta", "reading days · new week"))
                 } else {
                     BigNumber(habit.streakWeeks.toString(), L.t("haftalık seri", "week streak"))
                 }
@@ -212,7 +273,7 @@ private fun HabitCard(habit: HabitSnapshot, onClick: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             WeekStrip(
                 readDates = habit.currentWeekReadDates,
-                today = LocalDate.now(),
+                today = today,
                 onColor = on,
                 fillColor = MaterialTheme.colorScheme.tertiary,
             )
@@ -295,6 +356,7 @@ private fun LongBreakOptions(
 @Composable
 private fun ReadingCard(
     item: BookWithStatus,
+    estimate: FinishEstimate.Result?,
     lastNote: String?,
     onStart: () -> Unit,
     onQuickLog: () -> Unit,
@@ -315,9 +377,28 @@ private fun ReadingCard(
                 Column(Modifier.weight(1f)) {
                     Text(item.book.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(item.book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    item.user?.currentPage?.let {
+                    if (estimate != null) {
                         Spacer(Modifier.height(6.dp))
-                        Text(L.t("Sayfa $it", "Page $it"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            L.t("Sayfa ${estimate.currentPage}/${estimate.totalPages} · %${estimate.percent}", "Page ${estimate.currentPage}/${estimate.totalPages} · ${estimate.percent}%"),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        LinearProgressIndicator(progress = { estimate.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                        estimate.daysLeft?.takeIf { it > 0 }?.let { d ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                L.t("Bu hızla $d günde biter", if (d == 1) "At this pace, done in 1 day" else "At this pace, done in $d days"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        item.user?.currentPage?.let {
+                            Spacer(Modifier.height(6.dp))
+                            Text(L.t("Sayfa $it", "Page $it"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     if (lastNote != null) {
                         Spacer(Modifier.height(8.dp))

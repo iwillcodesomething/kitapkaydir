@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KitapKaydır</string>
+    <string name="widget_small_label">KitapKaydır · Seri</string>
+    <string name="widget_small_description">Haftalık serin ve bugünkü hedefin</string>
+    <string name="widget_medium_label">KitapKaydır · Okuduğum kitap</string>
+    <string name="widget_medium_description">Okuduğun kitap, ilerlemen ve tek dokunuşla okuma oturumu</string>
 </resources>

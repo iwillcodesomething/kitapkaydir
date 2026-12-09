@@ -44,6 +44,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -127,9 +132,11 @@ fun SessionScreen(
             .safeDrawingPadding(),
     ) {
         when {
-            saved -> SavedView(onClose)
+            saved -> SavedView(vm, bookId, onClose)
             finishing -> FinishView(
                 title = item?.book?.title,
+                hasBook = item != null,
+                totalPages = item?.book?.pages,
                 startPage = item?.user?.currentPage,
                 minutes = (elapsedMs / 60_000).toInt(),
                 onResume = {
@@ -258,6 +265,8 @@ private fun TimerView(
 @Composable
 private fun FinishView(
     title: String?,
+    hasBook: Boolean,
+    totalPages: Int?,
     startPage: Int?,
     minutes: Int,
     onResume: () -> Unit,
@@ -268,8 +277,11 @@ private fun FinishView(
     var pages by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var mood by rememberSaveable { mutableIntStateOf(0) }
+    // V3: kitap biliniyorsa sayfa hızlı sayı tekerleğiyle seçilir.
+    var wheelPage by rememberSaveable { mutableIntStateOf(startPage ?: 0) }
+    val wheelMax = totalPages?.takeIf { it > 0 } ?: ((startPage ?: 0) + 500)
 
-    val endPageInt = endPage.toIntOrNull()
+    val endPageInt = if (hasBook) (if (startPage == null && wheelPage == 0) null else wheelPage) else endPage.toIntOrNull()
     val derivedPages = if (startPage != null && endPageInt != null && endPageInt > startPage) endPageInt - startPage else null
     val pagesInt = derivedPages ?: pages.toIntOrNull() ?: 0
 
@@ -301,15 +313,25 @@ private fun FinishView(
         )
         Spacer(Modifier.height(24.dp))
 
-        OutlinedTextField(
-            value = endPage,
-            onValueChange = { endPage = it.filter(Char::isDigit).take(5) },
-            label = { Text(if (startPage != null) L.t("Şimdi kaçıncı sayfadasın? (önceki: $startPage)", "Which page are you on now? (before: $startPage)") else L.t("Şimdi kaçıncı sayfadasın?", "Which page are you on now?")) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            colors = fieldColors,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (hasBook) {
+            Text(
+                if (startPage != null) L.t("Şimdi kaçıncı sayfadasın? (önceki: $startPage)", "Which page are you on now? (before: $startPage)") else L.t("Şimdi kaçıncı sayfadasın?", "Which page are you on now?"),
+                color = SessionMuted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(6.dp))
+            PageWheel(range = 0..wheelMax, value = wheelPage, onValue = { wheelPage = it })
+        } else {
+            OutlinedTextField(
+                value = endPage,
+                onValueChange = { endPage = it.filter(Char::isDigit).take(5) },
+                label = { Text(if (startPage != null) L.t("Şimdi kaçıncı sayfadasın? (önceki: $startPage)", "Which page are you on now? (before: $startPage)") else L.t("Şimdi kaçıncı sayfadasın?", "Which page are you on now?")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (derivedPages == null) {
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
@@ -375,10 +397,59 @@ private fun FinishView(
     }
 }
 
+/**
+ * Hızlı sayı tekerleği (V3, madde 4): kaydırıp bırakınca ortadaki sayfaya oturur.
+ */
 @Composable
-private fun SavedView(onClose: () -> Unit) {
+internal fun PageWheel(range: IntRange, value: Int, onValue: (Int) -> Unit) {
+    val itemHeight = 48.dp
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (value - range.first).coerceIn(0, range.last - range.first))
+    val fling = rememberSnapFlingBehavior(lazyListState = state)
+    val itemPx = with(androidx.compose.ui.platform.LocalDensity.current) { itemHeight.roundToPx() }
+    val centered by remember {
+        derivedStateOf { range.first + state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > itemPx / 2) 1 else 0 }
+    }
+    LaunchedEffect(centered) { if (centered != value) onValue(centered.coerceIn(range.first, range.last)) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(itemHeight * 3),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(itemHeight)
+                .background(SessionFg.copy(alpha = 0.08f), MaterialTheme.shapes.medium),
+        )
+        LazyColumn(
+            state = state,
+            flingBehavior = fling,
+            contentPadding = PaddingValues(vertical = itemHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth().height(itemHeight * 3),
+        ) {
+            items(range.last - range.first + 1) { i ->
+                val page = range.first + i
+                Box(Modifier.height(itemHeight).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "$page",
+                        color = if (page == centered) SessionAccent else SessionMuted,
+                        fontSize = if (page == centered) 30.sp else 22.sp,
+                        fontWeight = if (page == centered) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedView(vm: AppViewModel, bookId: String?, onClose: () -> Unit) {
+    val loop by vm.habitLoop.collectAsStateWithLifecycle()
+    val estimate = bookId?.let { loop.estimates[it] }
     LaunchedEffect(Unit) {
-        delay(1_800)
+        delay(if (estimate != null) 3_200 else 1_800)
         onClose()
     }
     Column(
@@ -397,5 +468,20 @@ private fun SavedView(onClose: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Text(L.t("Kaydedildi", "Saved"), color = SessionFg, style = MaterialTheme.typography.headlineSmall)
         Text(L.t("Her sayfa alışkanlığına bir tuğla daha.", "Every page is another brick in your habit."), color = SessionMuted, style = MaterialTheme.typography.bodyMedium)
+        if (estimate != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                L.t("Sayfa ${estimate.currentPage}/${estimate.totalPages} · %${estimate.percent}", "Page ${estimate.currentPage}/${estimate.totalPages} · ${estimate.percent}%"),
+                color = SessionFg,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            estimate.daysLeft?.takeIf { it > 0 }?.let { d ->
+                Text(
+                    L.t("Bu hızla $d günde biter.", if (d == 1) "At this pace, you'll finish in 1 day." else "At this pace, you'll finish in $d days."),
+                    color = SessionAccent,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
     }
 }

@@ -33,8 +33,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
-        versionCode = cfg("versionCode", "6").toInt()
-        versionName = "0.12.0-v2"
+        versionCode = cfg("versionCode", "7").toInt()
+        versionName = "0.13.0-v3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.
@@ -130,6 +130,8 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.androidx.work.runtime)
+    // V3: ana ekran widget'ı (Jetpack Glance). Ağ kullanmaz.
+    implementation(libs.glance.appwidget)
     implementation(libs.play.services.code.scanner)
 
     implementation(platform(libs.firebase.bom))
@@ -150,5 +152,6 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.glance.appwidget.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

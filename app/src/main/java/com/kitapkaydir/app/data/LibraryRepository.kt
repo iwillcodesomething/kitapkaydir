@@ -15,8 +15,10 @@ enum class SwipeMode(val key: String) { DISCOVER("discover"), ARCHIVE("archive")
 class LibraryRepository(
     private val db: AppDatabase,
     val prefs: Prefs,
+    /** V3: tarih hesapları için saat (testlerde sabit). */
+    val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
 ) {
-    private val zone: ZoneId get() = ZoneId.systemDefault()
+    private val zone: ZoneId get() = clock.zone
 
     val books: Flow<List<Book>> = db.bookDao().observeAll()
 
@@ -33,8 +35,8 @@ class LibraryRepository(
             HabitEngine.compute(
                 readingDays = readingDays(list),
                 weeklyGoal = goal,
-                startDate = prefs.startDate,
-                today = LocalDate.now(zone),
+                startDate = minOf(prefs.startDate, LocalDate.now(clock)),
+                today = LocalDate.now(clock),
             )
         }
 
@@ -359,6 +361,30 @@ class LibraryRepository(
     suspend fun hasReadToday(): Boolean {
         val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
         return db.sessionDao().countReadingSince(since) > 0
+    }
+
+    // ---- V3: widget ve hatırlatma için tek seferlik okumalar (ağ yok) ----
+
+    suspend fun allSessions(): List<ReadingSession> = db.sessionDao().all()
+
+    /** Şu an okunan kitaplar, en son güncellenen önce. */
+    suspend fun readingBooks(): List<BookWithStatus> =
+        allBooksWithStatus()
+            .filter { it.second.statusEnum == ReadingStatus.READING }
+            .sortedByDescending { it.second.updatedAt }
+            .map { BookWithStatus(it.first, it.second) }
+
+    /** Widget'ın gösterdiği durum; [today] dışarıdan verilir (test için sabit saat). */
+    suspend fun widgetState(today: LocalDate, zone: ZoneId = this.zone): com.kitapkaydir.app.domain.WidgetState {
+        val sessions = allSessions()
+        val days = readingDays(sessions)
+        val habit = HabitEngine.compute(days, prefs.weeklyGoal.value, minOf(prefs.startDate, today), today)
+        val reading = readingBooks()
+        val loop = com.kitapkaydir.app.domain.HabitLoop.state(
+            sessions, days, habit, prefs.weeklyGoal.value, prefs.dailyGoal.value, prefs.moments.value,
+            reading.take(1), minOf(prefs.startDate, today), today, zone,
+        )
+        return com.kitapkaydir.app.domain.HabitLoop.widget(habit, loop, reading.firstOrNull())
     }
 
     private suspend fun upsertStatus(bookId: String, status: ReadingStatus, current: UserBook?) {
