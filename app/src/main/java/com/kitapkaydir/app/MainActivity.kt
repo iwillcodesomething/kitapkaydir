@@ -41,6 +41,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.flow.first
 import com.kitapkaydir.app.ui.AppViewModel
 import com.kitapkaydir.app.ui.screens.AddBookScreen
 import com.kitapkaydir.app.ui.screens.OnboardingScreen
@@ -144,6 +145,8 @@ internal fun AppRoot(
     // V3: widget'taki "Oku" doğrudan okuma oturumunu açar (ilk açılış rehberi bitmişse).
     androidx.compose.runtime.LaunchedEffect(pendingRoute) {
         if (pendingRoute != null && !startOnboarding) {
+            // Soğuk açılışta NavHost grafiği henüz kurulmamış olabilir: ilk ekran oluşana kadar bekle.
+            nav.currentBackStackEntryFlow.first()
             nav.navigate(pendingRoute) { launchSingleTop = true }
             onRouteHandled()
         }

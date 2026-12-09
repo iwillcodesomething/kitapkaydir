@@ -31,7 +31,9 @@
 - Ağ kapalı testi, ekran görüntüleri 30–33 (+EN/koyu), versionName 0.13.0-v3, belgeler, PR.
 
 ## İşe yaramayanlar
-- (henüz yok)
+- 5b5f666 CI: 96 testten 1'i düştü — widget'tan soğuk açılışta `nav.navigate` NavHost grafiği kurulmadan
+  çalışıyordu (gerçek hata). Düzeltme: `currentBackStackEntryFlow.first()` beklenip sonra gidiliyor.
+  Aynı turda widget raporu: 8 görüntü ✅ (koyu zemin parlaklığı 0.12, açık 0.97); ağ kapalı: 8 özellik ✅, 0 deneme.
 
 ## Sıradaki adım
 - Commit 2'nin CI sonucunu oku (derleme hataları, Glance render, testler), düzelt.

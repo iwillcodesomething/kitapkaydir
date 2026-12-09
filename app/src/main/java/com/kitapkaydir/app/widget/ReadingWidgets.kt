@@ -169,7 +169,7 @@ fun MediumWidgetContent(state: WidgetState, read: Action, open: Action) {
             Spacer(GlanceModifier.height(6.dp))
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    WidgetTexts.progress(state) + (state.bookPercent?.let { " · %$it" } ?: ""),
+                    WidgetTexts.progress(state) + (state.bookPercent?.let { L.t(" · %$it", " · $it%") } ?: ""),
                     style = TextStyle(color = WidgetColors.muted, fontSize = 12.sp),
                     maxLines = 1,
                     modifier = GlanceModifier.defaultWeight(),
