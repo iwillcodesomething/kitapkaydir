@@ -37,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   (AdMob politikası).
  * - Önce Google UMP onay formu (AB/İngiltere'de zorunlu), onay izin verirse SDK başlatılır.
  * - 13–17 yaş aralığı seçildiyse reklam içerik sınırı "T" ve reşit olmayan etiketi uygulanır.
+ * - 7–12 yaş aralığında reklam hiç başlatılmaz (MainActivity; V2 çocuk güvenliği).
  * - Yayın sürümünde gerçek reklam birimi tanımlı değilse reklam hiç gösterilmez.
  */
 object Ads {

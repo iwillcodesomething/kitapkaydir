@@ -95,6 +95,10 @@ class RealUserEvalTest {
             ranks += "${books.first { it.id == id }.title}: ${if (r < 0) "yok" else (r + 1).toString()}"
         }
         out.appendLine("## Okumuş olabileceklerin isabeti\n\nGizlenen okunmuş kitabın ilk 30 kartta çıkma oranı: **$hit30/${readIds.size}**\n")
+        val v2Target = kotlin.math.ceil(0.81 * readIds.size).toInt()
+        out.appendLine("V2 ölçüt 5 hedefi: ≥ %81 (≥ $v2Target/${readIds.size}). Durum: " +
+            (if (hit30 >= v2Target) "KARŞILANDI" else "**KARŞILANAMADI** (gerekçe: docs/KARARLAR.md, 2026-12-09)") +
+            ". V1 değeri: 10/19.\n")
         ranks.forEach { out.appendLine("- $it") }
 
         // 2) Keşfet: ilgi çekmeyenler ve okunanlar (gizlenerek) destede nerede?
@@ -120,5 +124,7 @@ class RealUserEvalTest {
         println(out)
         // Asgari beklentiler (regresyon koruması).
         assertTrue("okunan kitaplar ilgi çekmeyenlerden üstte olmalı", readP.average() < niP.average())
+        // V2 ölçüt 5 (≥ %81) karşılanamadı (KARARLAR.md); V1 değerinin altına düşülmemesi zorunludur.
+        assertTrue("gerçek kullanıcı isabeti V1 değerinin (10/19) altına düşmemeli: $hit30/${readIds.size}", hit30 >= 10)
     }
 }

@@ -2,6 +2,8 @@ package com.kitapkaydir.app.ui.screens
 
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -217,12 +219,45 @@ fun DiscoverScreen(
                 }
                 state.mode == SwipeMode.ARCHIVE && archiveGrid -> {
                     val page = vm.archivePage(state.deck, gridHidden, archiveOverride)
-                    com.kitapkaydir.app.ui.components.ArchiveGrid(
-                        page = page,
-                        selected = gridSelected,
-                        onToggle = vm::toggleGrid,
-                        onNext = { vm.submitArchivePage(page) },
-                    )
+                    val progress by vm.scanProgress.collectAsStateWithLifecycle()
+                    Column(Modifier.fillMaxSize()) {
+                        progress.coveragePercent?.let { pct ->
+                            Text(
+                                L.t("${progress.found} kitap · okuduklarının ≈ %$pct'i bulundu", "${progress.found} books · ≈ $pct% of your reads found"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("coverage"),
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
+                        if (progress.suggestStop) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
+                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .testTag("stop-card"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    L.t("Okuduklarının büyük kısmını bulduk gibi — istersen Keşfet'e geç.", "Looks like we found most of your reads — switch to Discover if you like."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                androidx.compose.material3.TextButton(onClick = { vm.setMode(SwipeMode.DISCOVER) }) { Text(L.t("Keşfet", "Discover")) }
+                                androidx.compose.material3.TextButton(onClick = { vm.dismissStopSuggestion() }, modifier = Modifier.testTag("stop-dismiss")) { Text(L.t("Devam", "Keep going")) }
+                            }
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            com.kitapkaydir.app.ui.components.ArchiveGrid(
+                                page = page,
+                                selected = gridSelected,
+                                onToggle = vm::toggleGrid,
+                                onNext = { vm.submitArchivePage(page) },
+                            )
+                        }
+                    }
                 }
                 else -> SwipeDeck(
                     books = state.deck,
