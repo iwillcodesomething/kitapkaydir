@@ -125,8 +125,11 @@ fun TodayScreen(
             HabitCard(habit, freshWeek = loop.freshWeek, today = vm.todayDate(), onClick = { goalDialog = true })
             Spacer(Modifier.height(16.dp))
             GoalRingCard(loop, onEdit = { dailyGoalDialog = true })
-            Spacer(Modifier.height(16.dp))
-            MessageCard(habit)
+            // Geri dönüş kartı açıksa aynı "tekrar hoş geldin" mesajı ikinci kez gösterilmez.
+            if (!loop.showWelcomeBack) {
+                Spacer(Modifier.height(16.dp))
+                MessageCard(habit)
+            }
             if (habit.state == HabitState.LONG_BREAK && !loop.showWelcomeBack) {
                 LongBreakOptions(
                     current = state.reading.firstOrNull(),

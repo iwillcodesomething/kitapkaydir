@@ -1,7 +1,7 @@
 # V3 — İlerleme notu (devir için; her commit'te güncellenir)
 
 **Dal:** v3 (taban `v2`; PR #15 birleşmedi → yığılmış PR, base=v2).
-**Durum:** SÜRÜYOR.
+**Durum:** TAMAMLANDI (2026-12-09). Ölçüm commit'i 08f524f (CI 48266217132 success); belge commit'i bu nottan sonraki ilk commit. Ayrıntı: `docs/surumler/V3.md`.
 
 ## Yapılanlar
 - Commit 1 (core/habit): `DailyGoal` (5/10/20 dk|sayfa, varsayılan 10 dk), `GoalWeek`, `FinishEstimate`,
@@ -41,3 +41,13 @@
 ## Yorum kararı (KARARLAR'a yazılacak)
 - "Okunan günde 0 bildirim" = bildirim anında o gün okuma kaydı varsa gönderilmez (V3.md: "o gün okunduysa
   gönderilmez"). Okumadan önce giden hatırlatma, okumayı tetikleyen olaydır; geleceği bilemez.
+
+- Commit 4 (belgeler): `docs/surumler/V3.md`, DURUM.md (V3 sütunu, açık işler), KARARLAR #25–#29; Bugün ekranında
+  geri dönüş kartı açıkken aynı "tekrar hoş geldin" mesajı ikinci kez gösterilmez.
+
+## Son ölçümler (08f524f, onizleme-v3)
+7/7 ölçüt + ek ölçüt ✅; V2 taban değerleri birebir (40/90; 94/90/74; %84/%78; hit@20 %100/%100/%100/%90; 800/800;
+yetişkin kart 0; kapsam 12; dokunuş kaybı 0; gerçek kullanıcı 10/19; V1 kapıları ✅).
+
+## Sıradaki adım
+Yok — V3 TAMAMLANDI. PR (v3 → v2) moderatör kararını bekliyor; sıradaki sürüm V4.
