@@ -14,6 +14,7 @@ V7 derlemesiyle başlar; V8–V9 bu sürede geliştirilir, V10 test geri bildiri
 | V1 | Katalog kapsamı ve arama | Modern çocuk/genç + Türk okur listesi | 200 kitaplık Türk okur listesinin ≥ %90'ı katalogda; Ekrem'in 39 seçiminden ≥ 35 |
 | V2 | Öneri ve tahmin motoru v3 | Yaşa duyarlı, açıklamalı öneri | 50 ekranda ≥ 80/100; 3 yaş personasının her biri ≥ 70/100 |
 | V3 | Alışkanlık döngüsü | Hedef, ana ekran widget'ı, akıllı hatırlatma | 60 günlük senaryo testleri; günde en fazla 1 bildirim |
+| V3.5 | Motor v4: kuyruk keşfi | Kanon/liste sinyali, yazar doygunluğu, seri, tekrar oynatma | Gerçek profil-2'de 30. okunan ≤ 250. kart (taban 365) |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | Play zorunluluğu + Tab S10+ | targetSdk 36; yazı ölçeği %200'de kesilme yok; tüm dokunma hedefleri ≥ 48dp |
 | V5 | Veri güvenliği ve yedekleme | Hiçbir okuma kaydı kaybolmaz | Tüm şema sürümlerinden göç testi; içe/dışa aktarma gidiş-dönüş birebir |
 | V6 | Çocuk güvenliği ve gizlilik | Aile politikası uyumu | 13 yaş altı profilde yetişkin içerik / satın alma / kişisel reklam = 0 |
@@ -33,7 +34,7 @@ V7 derlemesiyle başlar; V8–V9 bu sürede geliştirilir, V10 test geri bildiri
 ## Takvim önerisi (her sürüm ~2–4 gün ajan çalışması)
 
 ```
-V1 ── V2 ── V3 ── V4 ── V5 ── V6 ── V7 ──┬── V8 ── V9 ── V10
+V1 ── V2 ── V3 ── V3.5 ── V4 ── V5 ── V6 ── V7 ──┬── V8 ── V9 ── V10
                                           └── kapalı test (≥14 gün, 12 kişi) ──┘
 ```
 
