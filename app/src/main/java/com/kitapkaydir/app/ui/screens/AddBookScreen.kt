@@ -68,6 +68,7 @@ import com.kitapkaydir.app.ui.IsbnLookup
 import com.kitapkaydir.app.ui.components.BookCover
 import com.kitapkaydir.app.ui.components.CoverSize
 import com.kitapkaydir.app.ui.foldForSearch
+import com.kitapkaydir.app.domain.Search as CatalogSearch
 import kotlinx.coroutines.launch
 
 /** Formun başlangıç değerleri (ISBN sorgusundan gelebilir). */
@@ -107,15 +108,7 @@ fun AddBookScreen(
             .take(30)
             .toList()
     } else {
-        library.asSequence()
-            .filter {
-                it.book.title.foldForSearch().contains(q) ||
-                    it.book.author.foldForSearch().contains(q) ||
-                    (it.book.isbns?.contains(q) == true)
-            }
-            .sortedByDescending { it.book.popularity }
-            .take(60)
-            .toList()
+        CatalogSearch.rank(library, query) { it.book }.take(60)
     }
 
     // Katalogda az sonuç varsa internette de ara (yazmayı bırakınca).

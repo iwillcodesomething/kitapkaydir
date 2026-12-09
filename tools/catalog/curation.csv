@@ -1,4 +1,48 @@
-# Editoryal katman (Yönerge v2, 6.1). Boş alanlar otomatik değeri korur.
-# category: turk, klasik, cocuk, roman, bilimkurgu, fantastik, polisiye, tarih, felsefe, bilim, gelisim
-# easy / exclude: 1 veya 0. not: serbest açıklama.
-wikidata_id,category,easy,exclude,not
+# V1 özgün ad istisnaları: doğrulanmış Türkçe yayın adı aynı kaldığında tam başlık ve gerekçe zorunlu.
+wikidata_id,category,easy,exclude,not,title_tr,same_title_ok
+Q1426188,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789750707810",Matilda,1
+Q874381,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789753431293",Momo,1
+Q271697,,,,Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 ol-tr-baski,Heidi,1
+Q2348190,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789756217801",Pollyanna,1
+Q483034,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9786057972705",Robinson Crusoe,1
+Q188574,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789758240777",Winnie-the-Pooh,1
+Q164974,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789752439535",Oliver Twist,1
+Q202009,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789756902219",Fahrenheit 451,1
+Q185449,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789752105034",Eragon,1
+Q475125,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 kiyas, Türkiye ISBN 9789752734463",Coraline,1
+Q182961,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9786059585392",Jane Eyre,1
+Q150827,,,,Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr,Frankenstein,1
+Q1478870,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789750825910",Kar,1
+ol:OL22443756W,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 kiyas, Türkiye ISBN 9786050900286",Serenad,1
+Q1532788,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789751409003",Mutluluk,1
+Q118955818,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9786050939828",Huzursuzluk,1
+Q6085196,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789756827369",Patasana,1
+Q4658280,,,,Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr,Huzur,1
+Q7857065,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789754700114",Tutunamayanlar,1
+Q6068479,,,,Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr,Anayurt Oteli,1
+Q6065887,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789754471144",Sinekli Bakkal,1
+Q8046351,,,,Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 ol-tr-baski,Yaban.,1
+Q6043023,,,,Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 ol-tr-baski,Fatih harbiye,1
+Q1317839,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789752208278",Martin Eden,1
+Q2005693,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9789751601407",Nutuk,1
+Q625645,,,,"Kıyas listesinde aynı Türkçe yayın adı ve yazar; f3c3336 wikidata-tr, Türkiye ISBN 9786056180187",Steve Jobs,1
+Q41567,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9789751407139,Hamlet,1
+Q74287,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9789752733732,Hobbit,1
+Q147787,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9786050811773,Anna Karenina,1
+Q130283,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9789750763083,Macbeth,1
+Q174596,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9789750741388,Moby-Dick,1
+Q26833,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9786057972361,Othello,1
+Q6511,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9789753860086,Ulysses,1
+Q8065468,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9786059734592,Pinokyo,1
+Q189811,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9789759181253,David Copperfield,1
+Q223880,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9789750738180,Emma,1
+Q215894,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9786054439775,Candide,1
+Q137869,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9786054836628,Germinal,1
+Q3435337,,,,f3c3336 tr etiketinde korunmuş özel ad/başlık; katalog Türkiye ISBN 9786052302101,Peter Pan,1
+Q98178602,,,,Kıyas listesinde James Clear ile doğrulanmış Türkçe ad; f3c3336 takma adı ve Türkiye ISBN 9786052998380,Atomik Alışkanlıklar,
+Q180736,,,,f3c3336 kaydında yazar ve Türkçe yayın adı mevcut; Türkiye ISBN 9789753853385. Türkçe baskı adı özgün dildeki ad değildir.,Sefiller,
+Q261281,,,,f3c3336 kaydında yazar ve Türkçe yayın adı mevcut; Türkiye ISBN 9789754706253. Özgün ad Türkçe baskıda korunmuştur.,Solaris,1
+Q463108,,,,f3c3336 kaydında yazar ve Türkçe yayın adı mevcut; Türkiye ISBN 9786052993125. Türkçe baskı adı özgün dildeki ad değildir.,Bitmeyecek Öykü,
+Q816016,,,,f3c3336 kaydında yazar ve Türkçe yayın adı mevcut; Türkiye ISBN 9789752790117. Türkçe baskı adı özgün dildeki ad değildir.,Ender'in Oyunu,
+Q1142693,,,,f3c3336 kaydında yazar ve Türkçe yayın adı mevcut; Türkiye ISBN 9789752733534. Türkçe baskı adı özgün dildeki ad değildir.,Aslan Yürekli Kardeşler,
+ol:OL872225W,,,,f3c3336 kaydında yazar ve Türkçe yayın adı mevcut; Türkiye ISBN 9789750704918. Özgün ad Türkçe baskıda korunmuştur.,Aura,1

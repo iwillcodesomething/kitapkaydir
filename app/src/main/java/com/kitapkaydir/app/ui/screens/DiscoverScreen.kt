@@ -115,11 +115,13 @@ fun DiscoverScreen(
             }
         }
 
+        val archiveBusy by vm.archiveBusy.collectAsStateWithLifecycle()
+        val archiveOverride by vm.archiveOverride.collectAsStateWithLifecycle()
         val archiveGrid by vm.archiveGrid.collectAsStateWithLifecycle()
         val gridSelected by vm.gridSelected.collectAsStateWithLifecycle()
         val gridHidden by vm.gridHidden.collectAsStateWithLifecycle()
         val related by vm.related.collectAsStateWithLifecycle()
-        related?.let { r ->
+        if (!archiveBusy) related?.let { r ->
             com.kitapkaydir.app.ui.components.RelatedPrompt(
                 title = r.title,
                 books = r.books,
@@ -200,15 +202,21 @@ fun DiscoverScreen(
                         { OutlinedButton(onClick = { vm.fetchMore() }) { Text(L.t("Yeniden dene", "Try again")) } }
                     } else null,
                 )
-                state.deck.isEmpty() -> EmptyState(
+                state.deck.isEmpty() && (state.mode != SwipeMode.ARCHIVE || archiveOverride.isNullOrEmpty()) -> EmptyState(
                     icon = Icons.Filled.DoneAll,
                     title = L.t("Bu raftaki tüm kitaplara baktın", "You've seen every book on this shelf"),
                     body = L.t("Başka bir kategori seçebilir ya da okuma listendeki bir kitaba başlayabilirsin.", "Pick another category or start a book from your reading list."),
                     modifier = Modifier.align(Alignment.Center),
                     action = { OutlinedButton(onClick = { vm.setCategory(null) }) { Text(L.t("Tüm kategoriler", "All categories")) } },
                 )
+                state.mode == SwipeMode.ARCHIVE && archiveBusy -> {
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                        Text(L.t("Kitaplar kaydediliyor…", "Saving books…"))
+                    }
+                }
                 state.mode == SwipeMode.ARCHIVE && archiveGrid -> {
-                    val page = vm.archivePage(state.deck, gridHidden)
+                    val page = vm.archivePage(state.deck, gridHidden, archiveOverride)
                     com.kitapkaydir.app.ui.components.ArchiveGrid(
                         page = page,
                         selected = gridSelected,

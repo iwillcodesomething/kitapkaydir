@@ -212,6 +212,10 @@ class AppViewModel(
     fun updateSettings(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) =
         repo.prefs.updateSettings(transform)
 
+    private val _archiveGrid = MutableStateFlow(true)
+    /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
+    val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
+
     private val mode = MutableStateFlow(SwipeMode.DISCOVER)
     private val category = MutableStateFlow<Category?>(null)
     private val extraCards = MutableStateFlow(repo.prefs.extraCardsToday())
@@ -219,11 +223,11 @@ class AppViewModel(
     val discover: StateFlow<DiscoverState> =
         combine(
             combine(repo.books, userBooks) { b, u -> b to u },
-            combine(mode, category) { m, c -> m to c },
+            combine(mode, category, _archiveGrid) { m, c, quick -> Triple(m, c, quick) },
             repo.discoverCountToday(),
             combine(extraCards, repo.prefs.settings) { e, st -> e to st.cardBreak },
             habit,
-        ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
+        ) { (books, user), (m, c, quick), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
             val st = repo.prefs.settings.value
             val recs = if (m == SwipeMode.DISCOVER) {
@@ -239,6 +243,7 @@ class AppViewModel(
                     seed,
                     repo.prefs.settings.value.ageRange,
                     repo.prefs.settings.value.categories,
+                    quickScan = quick,
                 )
             }
             DiscoverState(
@@ -544,8 +549,15 @@ class AppViewModel(
         viewModelScope.launch { runCatching { com.kitapkaydir.app.cloud.Groups.publishProgress(repo.weekProgress()) } }
     }
 
-    fun setMode(m: SwipeMode) { mode.value = m }
+    fun setMode(m: SwipeMode) {
+        if (_archiveBusy.value) return
+        if (mode.value != m) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
+        mode.value = m
+    }
     fun setCategory(c: Category?) {
+        if (_archiveBusy.value) return
+        _archiveOverride.value = null
+        _gridSelected.value = emptySet()
         category.value = c
         if (_online.value.error) _online.value = _online.value.copy(error = false)
     }
@@ -571,14 +583,33 @@ class AppViewModel(
 
     // ---- Okuduklarını hızlı ekleme: 6'lı ekran ve seri/yazar sorusu (Faz 10) ----
 
-    private val _archiveGrid = MutableStateFlow(true)
-    /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
-    val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
-    fun setArchiveGrid(on: Boolean) { _archiveGrid.value = on }
+    fun setArchiveGrid(on: Boolean) {
+        if (_archiveBusy.value) return
+        if (_archiveGrid.value != on) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
+        _archiveGrid.value = on
+    }
+
+    private val _archiveBusy = MutableStateFlow(false)
+    val archiveBusy: StateFlow<Boolean> = _archiveBusy.asStateFlow()
+    private val _archiveOverride = MutableStateFlow<List<Book>?>(null)
+    val archiveOverride: StateFlow<List<Book>?> = _archiveOverride.asStateFlow()
+
+    /** Kaydedilen yanıtların aynı DB anlık görüntüsünden yeni sabit sayfayı çıkar.
+     * Compose/Flow yenilemesini bekleyerek ana iş akışını kilitlemez. */
+    private fun refreshArchivePage(snapshot: Pair<List<Book>, Map<String, UserBook>>) {
+        val (books, statuses) = snapshot
+        val c = category.value
+        val st = repo.prefs.settings.value
+        _archiveOverride.value = Recommender.archiveDeck(
+            if (c == null) books else books.filter { it.category == c.id },
+            statuses, seed, st.ageRange, st.categories, quickScan = _archiveGrid.value,
+        ).filter { it.id !in _gridHidden.value }.take(6)
+    }
 
     private val _gridSelected = MutableStateFlow<Set<String>>(emptySet())
     val gridSelected: StateFlow<Set<String>> = _gridSelected.asStateFlow()
     fun toggleGrid(book: Book) {
+        if (_archiveBusy.value) return
         _gridSelected.value = _gridSelected.value.let { if (book.id in it) it - book.id else it + book.id }
     }
 
@@ -587,21 +618,29 @@ class AppViewModel(
     val gridHidden: StateFlow<Set<String>> = _gridHidden.asStateFlow()
 
     /** 6'lı ekranda gösterilecek kitaplar. */
-    fun archivePage(deck: List<Book>, hidden: Set<String> = _gridHidden.value): List<Book> =
-        deck.asSequence().filter { it.id !in hidden }.take(6).toList()
+    fun archivePage(deck: List<Book>, hidden: Set<String> = _gridHidden.value,
+                    overridePage: List<Book>? = _archiveOverride.value): List<Book> =
+        (overridePage ?: deck).asSequence().filter { it.id !in hidden }.take(6).toList()
 
     /** Ekrandaki 6 kitabı kaydeder: seçilenler okudum, diğerleri okumadım. */
     fun submitArchivePage(page: List<Book>) {
+        if (_archiveBusy.value || _related.value != null || page.isEmpty()) return
+        _archiveBusy.value = true
         val selected = _gridSelected.value
-        _gridSelected.value = emptySet()
-        _gridHidden.value = _gridHidden.value + page.map { it.id }
+        val ids = page.map { it.id }.toSet()
         viewModelScope.launch {
-            for (b in page) {
-                repo.recordSwipe(b.id, if (b.id in selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            try {
+                val snapshot = repo.recordArchivePage(page, selected)
+                _gridSelected.value = emptySet()
+                _gridHidden.value = _gridHidden.value + ids
+                _undoAvailable.value = true
+                // Soru ve deste aynı atomik veriye dayanır; ikinci asenkron DB isteği yoktur.
+                refreshArchivePage(snapshot)
+                queueRelated(page.filter { it.id in selected }, snapshot)
+                analyzeLibrary()
+            } finally {
+                _archiveBusy.value = false
             }
-            _undoAvailable.value = true
-            queueRelated(page.filter { it.id in selected })
-            analyzeLibrary()
         }
     }
 
@@ -614,8 +653,12 @@ class AppViewModel(
     private val askedGroups = HashSet<String>()
 
     private suspend fun queueRelated(readBooks: List<Book>) {
+        if (readBooks.isNotEmpty()) queueRelated(readBooks, repo.snapshot())
+    }
+
+    private fun queueRelated(readBooks: List<Book>, snapshot: Pair<List<Book>, Map<String, UserBook>>) {
         if (readBooks.isEmpty()) return
-        val (all, status) = repo.snapshot()
+        val (all, status) = snapshot
         for (b in readBooks) {
             val series = b.series
             val group: Pair<String, List<Book>>? = if (series != null) {
@@ -637,15 +680,26 @@ class AppViewModel(
             }
             relatedQueue.addLast(RelatedPromptState(title, group.second))
         }
-        if (_related.value == null) _related.value = relatedQueue.removeFirstOrNull()
+        if (_related.value == null) _related.value = nextRelated()
+    }
+
+    private fun nextRelated(): RelatedPromptState? {
+        while (relatedQueue.isNotEmpty()) {
+            val next = relatedQueue.removeFirst()
+            val pending = next.books.filter { it.id !in _gridHidden.value }
+            if (pending.isNotEmpty()) return next.copy(books = pending)
+        }
+        return null
     }
 
     fun toggleRelated(book: Book) {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
         _related.value = r.copy(selected = if (book.id in r.selected) r.selected - book.id else r.selected + book.id)
     }
 
     fun relatedAll() {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
         _related.value = r.copy(selected = r.books.map { it.id }.toSet())
         relatedDone()
@@ -657,16 +711,20 @@ class AppViewModel(
      * işaretlemediklerini okumamıştır.)
      */
     fun relatedDone() {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
-        _related.value = relatedQueue.removeFirstOrNull()
-        _gridHidden.value = _gridHidden.value + r.books.map { it.id }
+        _archiveBusy.value = true
+        val ids = r.books.map { it.id }.toSet()
         viewModelScope.launch {
-            val chosen = r.books.filter { it.id in r.selected }
-            for (b in r.books) {
-                repo.recordSwipe(b.id, if (b.id in r.selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            try {
+                val snapshot = repo.recordArchivePage(r.books, r.selected)
+                _gridHidden.value = _gridHidden.value + ids
+                r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
+                refreshArchivePage(snapshot)
+                _related.value = nextRelated()
+            } finally {
+                _archiveBusy.value = false
             }
-            // Seri içinde işaretlenen kitapların yazarı için ayrıca sorulmaz.
-            chosen.forEach { askedGroups += "a:${it.author}" }
         }
     }
 

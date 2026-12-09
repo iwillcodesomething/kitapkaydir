@@ -70,6 +70,11 @@ data class Book(
      * null: henüz analiz edilmedi; "": analiz edildi, tema bulunamadı.
      */
     val themes: String? = null,
+    val audience: String? = null,
+    val minAge: Int? = null,
+    @ColumnInfo(defaultValue = "0") val adult: Boolean = false,
+    /** "|" ile ayrılmış doğrulanmış başlık ve seri takma adları. */
+    val aliases: String? = null,
 )
 
 /** Kitabın tema kimlikleri (güçlüden zayıfa). */
