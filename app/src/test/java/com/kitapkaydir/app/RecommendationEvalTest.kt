@@ -143,8 +143,10 @@ class RecommendationEvalTest {
         val ab = books.filter { it.author == author }
         fun niPenalty(n: Int): Double {
             val u = ab.take(n).associate { it.id to UserBook(bookId = it.id, status = ReadingStatus.NOT_INTERESTED.name, updatedAt = 0) }
+            // Ceza yazara ve kategoriye bağlıdır: yazarın reddedilmemiş herhangi bir kitabında ölçülür
+            // (Önerilenler'de aynı yazardan en fazla 2 kitap kalır).
             return Recommender.recommend(books, u, earlyHabit = false, seed = 1, limit = Int.MAX_VALUE, now = now)
-                .first { it.book.id == ab.last().id }.terms.getValue(Recommender.T_NI)
+                .first { it.book.author == author && it.book.id !in u.keys }.terms.getValue(Recommender.T_NI)
         }
         val p1 = niPenalty(1); val p2 = niPenalty(2); val p3 = niPenalty(3)
         assertTrue("ret cezası artmalı ama azalarak: $p1 $p2 $p3", p1 < 0 && p2 < p1 && p3 < p2 && (p1 - p2) > (p2 - p3))

@@ -1,8 +1,10 @@
 # V2 — İlerleme notu (devir için; her commit'te güncellenir)
 
 **Dal:** v2 (taban v1 / 8384f5a; PR #14 birleşmedi → yığılmış PR, taban dalı `v1`).
-**Durum:** DEVAM EDİYOR — 9e28f46 CI'ında tüm ölçüm raporları beklendiği gibi; tek kırmızı
-`RecommendationEvalTest` yaş testi (minAge üst sınırla karşılaştırılıyordu) → alt sınıra çevrildi, ikinci CI turu.
+**Durum:** DEVAM EDİYOR — ölçüm raporları 9e28f46 ve 6ca107d'de beklendiği gibi. Kırmızılar yalnızca yeni
+`RecommendationEvalTest` yaş/soğuma testinde: (1) minAge üst sınırla karşılaştırılıyordu → alt sınır (6ca107d);
+(2) test, Önerilenler'in yazar başına 2 kitap sınırını hesaba katmıyordu → test düzeltildi (bu commit, yerelde koşturuldu).
+Belgeler yazıldı: docs/surumler/V2.md, DURUM.md, KARARLAR.md #17–#24.
 
 ## Yapılanlar
 - fbe7809: personalar.md + `app/src/test/.../Personas.kt` (SABİT, bir daha değiştirilmez).
@@ -47,7 +49,11 @@ Fatih-Harbiye (popülerlik 3, tema yok), Çizgili Pijamalı Çocuk, Tom Amca'nı
 Eşiğe dokunulmadı; KARARLAR.md'ye gerekçe yazılacak, PR'da "KARŞILANAMADI".
 
 ## Kalan işler
-İkinci CI turu (yaş alt sınırı düzeltmesi) yeşil → → raporları indir → tablo; docs/surumler/V2.md, DURUM.md, KARARLAR.md; PR (head v2, base v1).
+Bu commit'in CI'ı yeşil → onizleme-v2 raporlarıyla tablo denetimi → PR (head v2, base v1) → not "TAMAMLANDI" commit'i (CI yeşil).
+
+## Denenip işe yaramayanlar (genel)
+- Kapsam tahmininde model tabanlı kalan-okunmuş toplamı (popülerlik/kategori oranlarıyla): kalanı 2–3 kat fazla tahmin etti.
+- Leslie (yakalama–azalma) regresyonu: 25. ekranda hata 50+ puan. Seçilen: derinlik + son 8 ekran bulma hızı regresyonu.
 
 ## Sıradaki adım
 Push sonrası `gh api "repos/iwillcodesomething/kitapkaydir/actions/runs?branch=v2&per_page=3"` ile CI izle;
