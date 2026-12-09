@@ -15,7 +15,7 @@ import com.kitapkaydir.app.data.UserBook
 import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.domain.Recommendation
 import com.kitapkaydir.app.domain.Recommender
-import com.kitapkaydir.app.domain.ScanCoverage
+import com.kitapkaydir.app.domain.ScanSession
 import com.kitapkaydir.habit.HabitSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -687,7 +687,8 @@ class AppViewModel(
                     overridePage: List<Book>? = _archiveOverride.value): List<Book> =
         (overridePage ?: deck).asSequence().filter { it.id !in hidden }.take(6).toList()
 
-    private val scanTallies = ArrayList<ScanCoverage.Tally>()
+    /** Tarama oturumu (yanıtlananlar, seri/yazar soruları, kapsam): testlerle ortak saf sınıf (V3.5). */
+    private val scan = ScanSession()
 
     data class ScanProgress(val screens: Int, val found: Int, val coveragePercent: Int?, val suggestStop: Boolean)
 
@@ -698,14 +699,14 @@ class AppViewModel(
     val stopDismissedAt: StateFlow<Int> = _stopDismissedAt.asStateFlow()
 
     /** Durma kartı kapatıldı: aynı ekrana kadar yeniden gösterilmez (sonraki 3 ekranda yeniden değerlendirilir). */
-    fun dismissStopSuggestion() { _stopDismissedAt.value = scanTallies.size }
+    fun dismissStopSuggestion() { scan.dismissStop(); _stopDismissedAt.value = scan.stopDismissedAt; updateScanProgress() }
 
     private fun updateScanProgress() {
         _scanProgress.value = ScanProgress(
-            screens = scanTallies.size,
-            found = scanTallies.sumOf { it.found },
-            coveragePercent = ScanCoverage.estimate(scanTallies),
-            suggestStop = ScanCoverage.suggestStop(scanTallies) && scanTallies.size >= _stopDismissedAt.value + 3,
+            screens = scan.screens,
+            found = scan.found,
+            coveragePercent = scan.coveragePercent,
+            suggestStop = scan.suggestStop,
         )
     }
 
@@ -714,19 +715,17 @@ class AppViewModel(
         if (_archiveBusy.value || _related.value != null || page.isEmpty()) return
         _archiveBusy.value = true
         val selected = _gridSelected.value
-        val ids = page.map { it.id }.toSet()
         viewModelScope.launch {
             try {
                 val snapshot = repo.recordArchivePage(page, selected)
-                val hits = page.count { it.id in selected }
-                scanTallies += ScanCoverage.Tally(hits, hits)
+                // Soru ve deste aynı atomik veriye dayanır; ikinci asenkron DB isteği yoktur.
+                scan.pageSaved(page, selected, snapshot.first, snapshot.second)
                 updateScanProgress()
                 _gridSelected.value = emptySet()
-                _gridHidden.value = _gridHidden.value + ids
+                _gridHidden.value = scan.hidden.toSet()
                 _undoAvailable.value = true
-                // Soru ve deste aynı atomik veriye dayanır; ikinci asenkron DB isteği yoktur.
                 refreshArchivePage(snapshot)
-                queueRelated(page.filter { it.id in selected }, snapshot)
+                if (_related.value == null) _related.value = nextRelated()
                 analyzeLibrary()
             } finally {
                 _archiveBusy.value = false
@@ -739,8 +738,7 @@ class AppViewModel(
     private val _related = MutableStateFlow<RelatedPromptState?>(null)
     /** "Bu seriden/yazardan başka hangilerini okudun?" sorusu. */
     val related: StateFlow<RelatedPromptState?> = _related.asStateFlow()
-    private val relatedQueue = ArrayDeque<RelatedPromptState>()
-    private val askedGroups = HashSet<String>()
+    private var currentQuestion: ScanSession.Question? = null
 
     private suspend fun queueRelated(readBooks: List<Book>) {
         if (readBooks.isNotEmpty()) queueRelated(readBooks, repo.snapshot())
@@ -748,38 +746,14 @@ class AppViewModel(
 
     private fun queueRelated(readBooks: List<Book>, snapshot: Pair<List<Book>, Map<String, UserBook>>) {
         if (readBooks.isEmpty()) return
-        val (all, status) = snapshot
-        for (b in readBooks) {
-            val series = b.series
-            val group: Pair<String, List<Book>>? = if (series != null) {
-                val others = all.filter { it.series == series && it.id != b.id && status[it.id] == null }
-                    .sortedBy { it.seriesIndex ?: Int.MAX_VALUE }.take(12)
-                if (others.isNotEmpty()) ("s:$series" to others) else null
-            } else {
-                // Yazarın en bilinen, henüz yanıtlanmamış diğer kitapları (en az 2 tane varsa sor).
-                val others = all.filter { it.author == b.author && it.id != b.id && status[it.id] == null }
-                    .sortedByDescending { it.popularity }.take(8)
-                if (others.size >= 2) ("a:${b.author}" to others) else null
-            }
-            if (group == null || !askedGroups.add(group.first)) continue
-            val title = if (series != null) {
-                val name = series.removeSuffix(" serisi").removeSuffix(" Serisi")
-                L.t("$name serisinden başka hangilerini okudun?", "Which other books of $name have you read?")
-            } else {
-                L.t("${b.author.substringBefore(",")} kitaplarından başka hangilerini okudun?", "Which other books by ${b.author.substringBefore(",")} have you read?")
-            }
-            relatedQueue.addLast(RelatedPromptState(title, group.second))
-        }
+        scan.enqueue(readBooks, snapshot.first, snapshot.second)
         if (_related.value == null) _related.value = nextRelated()
     }
 
     private fun nextRelated(): RelatedPromptState? {
-        while (relatedQueue.isNotEmpty()) {
-            val next = relatedQueue.removeFirst()
-            val pending = next.books.filter { it.id !in _gridHidden.value }
-            if (pending.isNotEmpty()) return next.copy(books = pending)
-        }
-        return null
+        val q = scan.next()
+        currentQuestion = q
+        return q?.let { RelatedPromptState(it.title, it.books) }
     }
 
     /**
@@ -807,17 +781,13 @@ class AppViewModel(
         if (_archiveBusy.value) return
         val r = _related.value ?: return
         _archiveBusy.value = true
-        val ids = r.books.map { it.id }.toSet()
         viewModelScope.launch {
             try {
                 val snapshot = repo.recordArchivePage(r.books, r.selected)
-                if (scanTallies.isNotEmpty() && r.selected.isNotEmpty()) {
-                    val last = scanTallies.removeAt(scanTallies.lastIndex)
-                    scanTallies += last.copy(found = last.found + r.books.count { it.id in r.selected })
-                    updateScanProgress()
-                }
-                _gridHidden.value = _gridHidden.value + ids
-                r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
+                val q = currentQuestion?.copy(books = r.books) ?: ScanSession.Question("", r.title, r.books)
+                scan.questionSaved(q, r.selected)
+                updateScanProgress()
+                _gridHidden.value = scan.hidden.toSet()
                 refreshArchivePage(snapshot)
                 _related.value = nextRelated()
             } finally {
