@@ -102,6 +102,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var draft by remember { mutableStateOf(current) }
     var goal by rememberSaveable { mutableIntStateOf(0) }
+    var dailyGoal by remember { mutableStateOf(com.kitapkaydir.habit.DailyGoal.DEFAULT) }
 
     fun next() {
         step = Step.entries[(step.ordinal + 1).coerceAtMost(Step.entries.lastIndex)]
@@ -111,6 +112,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
 
     fun finish() {
         if (goal > 0) vm.setWeeklyGoal(goal)
+        vm.setDailyGoal(dailyGoal)
         vm.setMode(SwipeMode.DISCOVER)
         vm.completeOnboarding { draft }
         onDone()
@@ -197,6 +199,11 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    // V3: günlük hedef (varsayılan 10 dakika); Bugün ekranında halka olarak görünür.
+                    Spacer(Modifier.height(20.dp))
+                    Text(L.t("Okuduğun günlerde ne kadar?", "How much on reading days?"), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    com.kitapkaydir.app.ui.components.DailyGoalChooser(dailyGoal, onChoose = { dailyGoal = it })
                 }
                 Step.MOMENT -> MomentStep(draft, onChange = { draft = it }, onNext = ::next)
                 Step.CONSENT -> Page(

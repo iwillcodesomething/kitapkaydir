@@ -124,6 +124,9 @@ class AppViewModel(
     private val fixedSeed: Long? = null,
 ) : ViewModel() {
 
+    /** V3: bugünün tarihi depo saatinden gelir (testlerde sabit saat). */
+    private val clock: java.time.Clock get() = repo.clock
+
     /** Ayarlar'daki elle katalog denetimi için. */
     val repository: LibraryRepository get() = repo
 
@@ -202,8 +205,8 @@ class AppViewModel(
                 val n = s.note ?: continue
                 if (id !in notes) notes[id] = n
             }
-            val weekStart = com.kitapkaydir.habit.HabitEngine.weekStart(LocalDate.now())
-                .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val weekStart = com.kitapkaydir.habit.HabitEngine.weekStart(LocalDate.now(clock))
+                .atStartOfDay(clock.zone).toInstant().toEpochMilli()
             TodayState(
                 habit = h,
                 reading = reading,
@@ -214,6 +217,43 @@ class AppViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState())
 
     val settings: StateFlow<com.kitapkaydir.app.data.Settings> = repo.prefs.settings
+
+    // ---- V3: alışkanlık döngüsü (günlük hedef, haftalık özet, mezuniyet, geri dönüş, tahmini bitiş) ----
+
+    val dailyGoal: StateFlow<com.kitapkaydir.habit.DailyGoal> = repo.prefs.dailyGoal
+
+    val habitLoop: StateFlow<com.kitapkaydir.app.domain.HabitLoopState> =
+        combine(
+            combine(sessions, habit, library) { s, h, l -> Triple(s, h, l) },
+            combine(repo.prefs.weeklyGoal, repo.prefs.dailyGoal, repo.prefs.moments) { w, d, m -> Triple(w, d, m) },
+        ) { (s, h, l), (w, d, m) ->
+            val today = LocalDate.now(clock)
+            com.kitapkaydir.app.domain.HabitLoop.state(
+                sessions = s,
+                readingDays = repo.readingDays(s),
+                habit = h,
+                weeklyGoal = w,
+                dailyGoal = d,
+                moments = m,
+                reading = l.filter { it.status == ReadingStatus.READING },
+                startDate = minOf(repo.prefs.startDate, today),
+                today = today,
+                zone = clock.zone,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.kitapkaydir.app.domain.HabitLoopState())
+
+    fun todayDate(): LocalDate = LocalDate.now(clock)
+
+    fun setDailyGoal(goal: com.kitapkaydir.habit.DailyGoal) = repo.prefs.setDailyGoal(goal)
+
+    fun dismissWeeklySummary() = repo.prefs.updateMoments {
+        it.copy(summaryDismissedWeek = com.kitapkaydir.habit.HabitEngine.weekStart(LocalDate.now(clock)))
+    }
+
+    fun celebrateGraduation() = repo.prefs.updateMoments { it.copy(graduationCelebrated = true) }
+
+    /** "Yeni hafta" seçildi: geri dönüş ekranı bugün bir daha gösterilmez. */
+    fun startFreshWeek() = repo.prefs.updateMoments { it.copy(welcomeBackDismissedOn = LocalDate.now(clock)) }
 
     fun updateSettings(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) =
         repo.prefs.updateSettings(transform)

@@ -10,6 +10,14 @@
   Testler: `Scenarios60` (4 senaryo, beklenen seri gün gün elle), `HabitScenarioTest` (ölçüt 1),
   `ReminderSimulationTest` (ölçüt 2–3, rapor `aliskanlik-raporu.md`), `DailyGoalTest`. Yerelde 39/39 yeşil.
 
+- Commit 2 (uygulama): Prefs (günlük hedef, gönderim günlüğü, anlar), `domain/HabitLoop` (+ WidgetState),
+  `reminder/Reminders` → ReminderPolicy + Clock (`runNow`, `schedule`), `ReminderTexts` (12 kitaplı + 12 genel,
+  TR/EN), Glance widget'ları (`widget/ReadingWidgets.kt`, `MidnightWorker`), `AppLinks` ("Oku" → `session/<id>`),
+  MainActivity yönlendirme (`AppRoot(pendingRoute)`), Bugün: hedef halkası, haftalık özet + PNG paylaşım
+  (`share/SummaryImage`, FileProvider), mezuniyet, tekrar hoş geldin, "yeni hafta"; oturum sonu sayfa tekerleği +
+  tahmini bitiş; onboarding/Ayarlar günlük hedef; versionName 0.13.0-v3.
+  Testler: `ReminderTextsTest`, `WidgetTest` (8 görüntü + Oku), `HabitLoopScreenshotTest` (32–36), `OfflineV3Test`.
+
 ## Son ölçümler
 - Yerel (habitlab): 4 senaryo 60/60 gün birebir; bildirim: günde en çok 1, okunmuş günde 0, sessiz saatte 0,
   azaltmada 7 günde en çok 3. CI henüz yok.
@@ -26,7 +34,7 @@
 - (henüz yok)
 
 ## Sıradaki adım
-- Uygulama katmanı (yukarıdaki liste), sonra CI.
+- Commit 2'nin CI sonucunu oku (derleme hataları, Glance render, testler), düzelt.
 
 ## Yorum kararı (KARARLAR'a yazılacak)
 - "Okunan günde 0 bildirim" = bildirim anında o gün okuma kaydı varsa gönderilmez (V3.md: "o gün okunduysa

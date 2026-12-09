@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KitapKaydır</string>
+    <string name="widget_small_label">KitapKaydır · Streak</string>
+    <string name="widget_small_description">Your weekly streak and today\'s goal</string>
+    <string name="widget_medium_label">KitapKaydır · Current book</string>
+    <string name="widget_medium_description">Your current book, progress and a one-tap reading session</string>
+</resources>

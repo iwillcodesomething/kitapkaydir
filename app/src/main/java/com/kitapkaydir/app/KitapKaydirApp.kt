@@ -9,11 +9,14 @@ import com.kitapkaydir.app.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.kitapkaydir.app.reminder.Reminders
 
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class KitapKaydirApp : Application() {
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -44,12 +47,23 @@ class KitapKaydirApp : Application() {
                 .distinctUntilChanged()
                 .collect { runCatching { com.kitapkaydir.app.cloud.CoReading.sync(this@KitapKaydirApp, repository) } }
         }
-        // Okuma anı veya hatırlatma ayarı değiştikçe hatırlatmayı yeniden kur.
+        // Okuma anı, yaş, hatırlatma ayarı ya da oturumlar değiştikçe hatırlatmayı yeniden kur (V3: medyan saat).
         appScope.launch {
-            repository.prefs.settings
-                .map { Triple(it.onboarded, it.remindersEnabled, it.momentMinutes) }
-                .distinctUntilChanged()
-                .collect { Reminders.schedule(this@KitapKaydirApp, repository.prefs.settings.value) }
+            combine(
+                repository.prefs.settings.map { listOf(it.onboarded, it.remindersEnabled, it.momentMinutes, it.ageRange) }.distinctUntilChanged(),
+                repository.sessions.map { it.size }.distinctUntilChanged(),
+            ) { a, b -> a to b }
+                .collect { runCatching { Reminders.schedule(this@KitapKaydirApp, repository) } }
         }
+        // V3: widget'lar oturum, kitap durumu ve hedef değişince güncellenir; gece yarısı işi günü çevirir.
+        appScope.launch {
+            combine(repository.sessions, repository.userBooks, repository.prefs.dailyGoal, repository.prefs.weeklyGoal) { s, u, d, w ->
+                listOf(s.size, s.firstOrNull()?.id, u.hashCode(), d, w)
+            }
+                .distinctUntilChanged()
+                .debounce(500)
+                .collect { com.kitapkaydir.app.widget.Widgets.refresh(this@KitapKaydirApp) }
+        }
+        runCatching { com.kitapkaydir.app.widget.MidnightWorker.schedule(this) }
     }
 }
