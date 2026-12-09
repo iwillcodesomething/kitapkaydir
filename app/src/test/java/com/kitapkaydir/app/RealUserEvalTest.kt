@@ -74,7 +74,9 @@ class RealUserEvalTest {
         val user = HashMap<String, UserBook>()
         val missing = ArrayList<String>()
         for (p in picks) {
-            val b = books.filter { n(it.author).contains(n(p.author)) && n(it.title).contains(n(p.title)) }.maxByOrNull { it.popularity }
+            // V3.5: kartta tanınır başlık gösterilir ("1984"); seçimin yazıldığı biçim takma adlarda kalır.
+            val b = books.filter { bk -> n(bk.author).contains(n(p.author)) &&
+                (listOf(bk.title) + bk.aliases.orEmpty().split('|')).any { n(it).contains(n(p.title)) } }.maxByOrNull { it.popularity }
             if (b == null) { missing += "${p.title} (${p.author})"; continue }
             user[b.id] = UserBook(bookId = b.id, status = p.status.name, rating = p.rating, updatedAt = 0)
         }
