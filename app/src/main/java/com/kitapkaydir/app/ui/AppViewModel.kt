@@ -785,7 +785,7 @@ class AppViewModel(
             try {
                 val snapshot = repo.recordArchivePage(r.books, r.selected)
                 val q = currentQuestion?.copy(books = r.books) ?: ScanSession.Question("", r.title, r.books)
-                scan.questionSaved(q, r.selected)
+                scan.questionSaved(q, r.selected, snapshot.first, snapshot.second)
                 updateScanProgress()
                 _gridHidden.value = scan.hidden.toSet()
                 refreshArchivePage(snapshot)

@@ -155,6 +155,8 @@ object ReadPredictor {
         preferred: Set<String> = emptySet(),
         quickScan: Boolean = false,
     ): List<Book> {
+        // V3.5: 6'lı hızlı tarama Motor v4 ile sıralanır (kuyruk keşfi); ayrıntılı sıralama bu motorda kalır.
+        if (quickScan) return ScanRanker.rank(books, user, seed, ageRange, preferred)
         val young = ageRange == "13–17" || ageRange == "18–24"
         val schoolPrior = if (young) 1.8 else 1.2
         val school = HashMap<String, Boolean>(books.size)

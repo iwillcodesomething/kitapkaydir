@@ -97,7 +97,7 @@ object ScanReplay {
                 val sel = q.books.filter { it.id in read }.map { it.id }.toSet()
                 record(q.books, sel)
                 q.books.forEach { cards += Card(it, it.id in sel, true, screen) }
-                session.questionSaved(q, sel)
+                session.questionSaved(q, sel, books, status)
                 checkStop()
                 q = session.next()
             }

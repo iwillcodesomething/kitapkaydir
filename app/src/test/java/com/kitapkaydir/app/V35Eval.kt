@@ -246,7 +246,7 @@ class V35Eval(private val books: List<Book>) {
 
     // ---------------------------------------------------------------- Personalar (ölçüt 7, 8, 10, 11)
 
-    private data class Walk(val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int)
+    data class Walk(val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int)
 
     private fun walk(name: String, age: String?, read: Set<String>): Walk {
         val r = ScanReplay.run(books, read, Int.MAX_VALUE, age, maxScreens = 50)
@@ -254,9 +254,15 @@ class V35Eval(private val books: List<Book>) {
         return Walk(name, r.foundAtScreen(10), r.foundAtScreen(50), r.longestDryScreens(50), grid.count { Personas.schoolOrigin(it.book) }, grid.size)
     }
 
+    /** Gerçekçi okur, V2 ve V3.5 personalarının 50 ekranlık yürüyüşleri. */
+    fun personaWalks(): List<Walk> = listOf(walk("gercekci", null, Personas.realistic(books, Random(4242)))) +
+        (Personas.ALL + Personas.V35).map { walk(it.id, it.ageRange, Personas.read(it, books)) }
+
+    /** Genel kural oranları: yazar, liste, seri (temiz), tema. */
+    fun ruleRates(): List<Double> = listOf(authorRule(), listRule(), seriesRule(), themeRule()).map { it.pct }
+
     fun personas() {
-        val walks = listOf(walk("gercekci", null, Personas.realistic(books, Random(4242)))) +
-            (Personas.ALL + Personas.V35).map { walk(it.id, it.ageRange, Personas.read(it, books)) }
+        val walks = personaWalks()
         val w = walks.associateBy { it.name }
         val sb = StringBuilder("# V3.5 personaları (ölçüt 7, 8, 10, 11)\n\n6'lı hızlı tarama, 50 ekran, ekransız tekrar oynatma " +
             "(ekranla birebir aynı; UserWalkthroughTest doğrular). Tohum $MEASURE_SEED.\n\n")

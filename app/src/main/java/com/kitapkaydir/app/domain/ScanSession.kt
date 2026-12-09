@@ -33,14 +33,23 @@ class ScanSession {
         enqueue(page.filter { it.id in selected }, all, status)
     }
 
-    /** Soru kaydedildi: seçilenler okudum, listede gösterilip seçilmeyenler okumadım. */
-    fun questionSaved(q: Question, selected: Set<String>) {
+    /**
+     * Soru kaydedildi: seçilenler okudum, listede gösterilip seçilmeyenler okumadım. Serinin sıradaki cildi okunduysa
+     * bir sonraki cilt hemen sorulur (seri zinciri); okunmadıysa seri orada kapanır.
+     */
+    fun questionSaved(q: Question, selected: Set<String>, all: List<Book>, status: Map<String, UserBook>) {
         if (tallies.isNotEmpty() && selected.isNotEmpty()) {
             val last = tallies.removeAt(tallies.lastIndex)
             tallies += last.copy(found = last.found + q.books.count { it.id in selected })
         }
         hidden += q.books.map { it.id }
         q.books.filter { it.id in selected }.forEach { asked += "a:${it.author}" }
+        if (q.key.startsWith("s:")) {
+            for (b in q.books.filter { it.id in selected }) {
+                val next = questionFor(b, all, status) ?: continue
+                if (asked.add(next.key)) queue.addFirst(next)
+            }
+        }
     }
 
     /** Okunan kitaplar için seri ya da yazar sorusunu kuyruğa ekler (aynı grup bir kez sorulur). */
@@ -70,10 +79,31 @@ class ScanSession {
     val suggestStop: Boolean get() = ScanCoverage.suggestStop(tallies) && tallies.size >= stopDismissedAt + 3
 
     companion object {
-        /** Okunan bir kitap için sorulacak grup: serinin yanıtlanmamış kitapları ya da yazarın en bilinen eserleri. */
+        /**
+         * Okunan bir kitap için sorulacak grup (V3.5):
+         * - sıralı seri (≤ [ScanRanker.MAX_SEQUENTIAL_SERIES] cilt): yalnızca **sıradaki cilt** (okunan en büyük
+         *   sıranın bir sonrakisi); okurun izlediği seride bir cilt "okumadım" denmişse seri kapanır, soru yok;
+         * - sırasız seri: serinin yanıtlanmamış kitapları (en çok 12);
+         * - diğer (uzun "seriler" dahil): yazarın **tanınmış** eserleri — yanıtlanmamışlardan yazar içi popülerlikte
+         *   ilk 3 (en az 2 tane varsa).
+         */
         fun questionFor(b: Book, all: List<Book>, status: Map<String, UserBook>): Question? {
             val series = b.series
-            return if (series != null) {
+            val seriesSize = if (series == null) 0 else all.count { it.series == series }
+            if (series != null && b.seriesIndex != null && seriesSize <= ScanRanker.MAX_SEQUENTIAL_SERIES) {
+                val vols = all.filter { it.series == series && it.seriesIndex != null }
+                fun read(x: Book) = x.id == b.id || status[x.id]?.let { ReadPredictor.isHit(it) } == true
+                val lastRead = vols.filter { read(it) }.maxOf { it.seriesIndex!! }
+                val firstRead = vols.filter { read(it) }.minOf { it.seriesIndex!! }
+                val closed = vols.any { !read(it) && status[it.id] != null && it.seriesIndex!! > firstRead }
+                if (closed) return null
+                val next = vols.filter { status[it.id] == null && it.id != b.id && it.seriesIndex!! > lastRead }
+                    .minByOrNull { it.seriesIndex!! } ?: return null
+                val name = series.removeSuffix(" serisi").removeSuffix(" Serisi")
+                return Question("s:$series:${next.seriesIndex}",
+                    L.t("$name serisinin sıradaki kitabını da okudun mu?", "Have you also read the next book of $name?"), listOf(next))
+            }
+            return if (series != null && seriesSize <= ScanRanker.MAX_SEQUENTIAL_SERIES) {
                 val others = all.filter { it.series == series && it.id != b.id && status[it.id] == null }
                     .sortedBy { it.seriesIndex ?: Int.MAX_VALUE }.take(12)
                 if (others.isEmpty()) return null
@@ -82,7 +112,7 @@ class ScanSession {
             } else {
                 // Yazarın en bilinen, henüz yanıtlanmamış diğer kitapları (en az 2 tane varsa sor).
                 val others = all.filter { it.author == b.author && it.id != b.id && status[it.id] == null }
-                    .sortedByDescending { it.popularity }.take(8)
+                    .sortedByDescending { it.popularity }.take(3)
                 if (others.size < 2) return null
                 val a = b.author.substringBefore(",")
                 Question("a:${b.author}", L.t("$a kitaplarından başka hangilerini okudun?", "Which other books by $a have you read?"), others)
