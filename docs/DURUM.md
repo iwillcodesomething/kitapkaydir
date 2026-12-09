@@ -2,9 +2,9 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-09 — V3 tamamlandı: 7/7 ölçüt + ek ölçüt CI'da yeşil, V2 taban değerleri birebir korundu.
-**Şu anki sürüm:** V3 = `0.13.0-v3` (v3, PR → v2; V2 = `0.12.0-v2` PR #15 → v1 açık; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
-**Sıradaki:** V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
+**Son güncelleme:** 2026-12-09 — V3.5 (Motor v4, kuyruk keşfi) tamamlandı: yazar/liste/seri kuralları, gerçekçi okur ve yaş personaları hedefte; profil-2 dosyası gelmediği için ölçüt 1, 2, 3, 5 ölçülemedi; ölçüt 6, 7 (kuyruk, kuru seriler), 10 (tursever 50 ekran/kuru seri) ve simülasyon iddiası KARŞILANAMADI (KARARLAR #35, #36).
+**Şu anki sürüm:** V3.5 = `0.13.5-v3.5` (v3-5, PR → v3; V3 = `0.13.0-v3` PR #16 → v2; V2 = `0.12.0-v2` PR #15 → v1; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
+**Sıradaki:** profil-2 dosyası gelince V3.5 ölçüt 1, 2, 3, 5 ölçümü (CI kendiliğinden); ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -14,7 +14,8 @@
 | V0 | Faz 1–10 (alışkanlık çekirdeği, katalog, öneri, tahmin motoru, 6'lı tarama) | main | ✅ |
 | V1 | Katalog kapsamı ve arama | v1 / PR #14 | ✅ PR #14 `yol-haritasi`'na birleşti (2026-12-09) |
 | V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | v2 / PR #15 (→ v1) | ✅ 9/10 ölçüt; ölçüt 5 KARŞILANAMADI; moderatör kabulü bekliyor |
-| V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | v3 / PR (→ v2) | ✅ 7/7 ölçüt; moderatör kabulü bekliyor |
+| V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | v3 / PR #16 (→ v2) | ✅ 7/7 ölçüt; moderatör kabulü bekliyor |
+| V3.5 | Motor v4: kuyruk keşfi, kanon katmanı, tanınır başlık | v3-5 / PR (→ v3) | ⚠️ ölçüt 4, 8 (persona), 9, 11 ✅; 1, 2, 3, 5 ölçülemedi (profil-2 yok); 6, 7, 10, simülasyon KARŞILANAMADI |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | — | ⬜ |
 | V5 | Veri güvenliği, yedekleme, isteğe bağlı senkron | — | ⬜ |
 | V6 | Çocuk güvenliği, içerik uygunluğu, gizlilik | — | ⬜ |
@@ -25,33 +26,45 @@
 
 ## Ölçüm geçmişi
 
-| Ölçüt | V0 | V1 | V2 | V3 | V4 | V5 | V6 | V7 | V8 | V9 | V10 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Katalog eser sayısı | 1748 | 3458 (7674611) | 3458 (değişmedi) | 3458 (değişmedi) | | | | | | | |
-| Ekrem'in 39 seçiminden katalogda olan | 23/39 | 39/39 (7674611) | | 39/39 | | | | | | | |
-| Türk okur kıyas listesi (200) kapsamı | ölçülmedi | 194/200 (7674611) | | 194/200 | | | | | | | |
-| Gelişim eser sayısı | ölçülmedi | 107 (7674611) | | 107 | | | | | | | |
-| Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız | ölçülmedi | 0 / 0 / 0 (7674611) | | 0 / 0 / 0 | | | | | | | |
-| Aramanın ilk sonuç isabeti | ölçülmedi | 84/84 (%100) (7674611) | | 84/84 (%100) | | | | | | | |
-| Room 3→4 göçü | — | başarılı (7674611) | | başarılı (şema değişmedi, v4) | | | | | | | |
-| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 20 / 54 / 82 (7674611) | 40 / 76 / 90 (4e7f14f, tohum 20793) | 40 / 76 / 90 (08f524f) | | | | | | | |
-| Persona denemesi 50 ekran: cocuk_11 / genc_16 / yetiskin_35 | — | — | 94 / 90 / 74 | 94 / 90 / 74 | | | | | | | |
-| 12 yaş persona ilk 300 kartta yetişkin kart | — | — | 0/300 | 0/300 | | | | | | | |
-| Önerilenler hit@20 (gerçekçi / cocuk / genç / yetişkin) | — | — | %100 / %100 / %100 / %90 | %100 / %100 / %100 / %90 | | | | | | | |
-| Açıklama doğruluğu | — | — | 800/800 | 800/800 | | | | | | | |
-| Kapsam göstergesi en büyük hata | — | — | 12 puan | 12 puan | | | | | | | |
-| Soru ekranında dokunuş kaybı | — | — | 0 | 0 | | | | | | | |
-| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %77 / %86 (7674611) | %78 / %84 | %78 / %84 | | | | | | | |
-| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 10/19 (7674611) | 10/19 — hedef ≥ 16/19 KARŞILANAMADI | 10/19 (açık iş) | | | | | | | |
-| V3: 60 günlük seri senaryoları (birebir) | — | — | — | 4/4 senaryo, 60/60 gün (08f524f) | | | | | | | |
-| V3: bildirim simülasyonu günde en çok / okunmuş günde / sessiz saatte | — | — | — | 1 / 0 / 0 (4 senaryo) | | | | | | | |
-| V3: yok saymada 7 günde en çok bildirim | — | — | — | 3 | | | | | | | |
-| V3: widget önizleme (2 boyut × açık/koyu × TR/EN) | — | — | — | 8/8 | | | | | | | |
-| V3: ağ kapalıyken V3 özellikleri / ağ denemesi | — | — | — | 8/8 / 0 | | | | | | | |
-| V3: hatırlatma metni TR / EN (yasaklı kelime) | — | — | — | 24 / 24 (0) | | | | | | | |
-| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.27 (7674611) | | | | | | | | | |
+| Ölçüt | V0 | V1 | V2 | V3 | V3.5 | V4 | V5 | V6 | V7 | V8 | V9 | V10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Katalog eser sayısı | 1748 | 3458 (7674611) | 3458 (değişmedi) | 3458 (değişmedi) | 3458 (kanon: 36 başlık, 22 kitle düzeltmesi) | | | | | | | |
+| Ekrem'in 39 seçiminden katalogda olan | 23/39 | 39/39 (7674611) | | 39/39 |  | | | | | | | |
+| Türk okur kıyas listesi (200) kapsamı | ölçülmedi | 194/200 (7674611) | | 194/200 |  | | | | | | | |
+| Gelişim eser sayısı | ölçülmedi | 107 (7674611) | | 107 |  | | | | | | | |
+| Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız | ölçülmedi | 0 / 0 / 0 (7674611) | | 0 / 0 / 0 |  | | | | | | | |
+| Aramanın ilk sonuç isabeti | ölçülmedi | 84/84 (%100) (7674611) | | 84/84 (%100) | 88/88 (%100) | | | | | | | |
+| Room 3→4 göçü | — | başarılı (7674611) | | başarılı (şema değişmedi, v4) |  | | | | | | | |
+| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 20 / 54 / 82 (7674611) | 40 / 76 / 90 (4e7f14f, tohum 20793) | 40 / 76 / 90 (08f524f) | 77 / 84 / 93 (taban 28 / 74 / 80) | | | | | | | |
+| Persona denemesi 50 ekran: cocuk_11 / genc_16 / yetiskin_35 | — | — | 94 / 90 / 74 | 94 / 90 / 74 | 85 / 82 / 83 (taban 92 / 69 / 76) | | | | | | | |
+| 12 yaş persona ilk 300 kartta yetişkin kart | — | — | 0/300 | 0/300 | 0/300 | | | | | | | |
+| Önerilenler hit@20 (gerçekçi / cocuk / genç / yetişkin) | — | — | %100 / %100 / %100 / %90 | %100 / %100 / %100 / %90 | %100 / %100 / %100 / %90 | | | | | | | |
+| Açıklama doğruluğu | — | — | 800/800 | 800/800 | 800/800 | | | | | | | |
+| Kapsam göstergesi en büyük hata | — | — | 12 puan | 12 puan | 11 puan (eğri yeniden kestirildi) | | | | | | | |
+| Soru ekranında dokunuş kaybı | — | — | 0 | 0 | 0 | | | | | | | |
+| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %77 / %86 (7674611) | %78 / %84 | %78 / %84 | %73 / %76 — katalog kaynaklı okur kayması (KARARLAR #36) | | | | | | | |
+| Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 10/19 (7674611) | 10/19 — hedef ≥ 16/19 KARŞILANAMADI | 10/19 (açık iş) | 12/19 — hedef ≥ 13/19 KARŞILANAMADI | | | | | | | |
+| V3: 60 günlük seri senaryoları (birebir) | — | — | — | 4/4 senaryo, 60/60 gün (08f524f) |  | | | | | | | |
+| V3: bildirim simülasyonu günde en çok / okunmuş günde / sessiz saatte | — | — | — | 1 / 0 / 0 (4 senaryo) |  | | | | | | | |
+| V3: yok saymada 7 günde en çok bildirim | — | — | — | 3 |  | | | | | | | |
+| V3: widget önizleme (2 boyut × açık/koyu × TR/EN) | — | — | — | 8/8 |  | | | | | | | |
+| V3: ağ kapalıyken V3 özellikleri / ağ denemesi | — | — | — | 8/8 / 0 |  | | | | | | | |
+| V3: hatırlatma metni TR / EN (yasaklı kelime) | — | — | — | 24 / 24 (0) |  | | | | | | | |
+| Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.27 (7674611) | | |  | | | | | | | |
+| V3.5: genel kurallar yazar / liste / seri (3.+ cilt görünme) | — | — | — | — | %96 / %90 / %0 (taban %62 / %20 / %100) | | | | | | | |
+| V3.5: kanon_okuru / kuyruk_okuru / tursever 50 ekran (kuru seri) | — | — | — | — | 76 (9) / 36 (11) / 63 (6) | | | | | | | |
+| V3.5: profil-2 25. / 30. okunan kartı | — | — | — | — | ölçülemedi (dosya yok) | | | | | | | |
 
 ## Açık işler / bilinen sorunlar
+
+- V3.5: profil-2 (`app/src/test/resources/gercek/profil-2.json`) yok → ölçüt 1, 2, 3, 5 ve aşırı uyum raporu
+  ölçülemedi; `KuyrukKesfiTest`'in iki testi dosya gelene kadar kırmızı (koşullu atlama yasak).
+- V3.5: simülasyon iddiası (V2 ölçüt 4) kanon katmanından sonra kanonik 10 okurda %76 / %73; bağımsız 30 okurda
+  gerileme yok (KARARLAR #36) — moderatör kararı bekliyor. CI bu yüzden de kırmızı.
+- V3.5: kuyruk_okuru ≥ 70 bu katalogda ulaşılamaz (kahin 21–42); tursever 63; kanon kuru seri 9 (KARARLAR #35).
+- V3.5: haftalık/elle katalog işi (`catalog.yml`) `kanon/kanon.py`'yi çalıştırmıyor → yeni katalogda kanon başlık ve
+  kitle düzeltmeleri kaybolur; iş akışına adım eklenmeli.
+- V3.5: 6'lı ekranın son yuvası kısıtsız; bir ekranda aynı yazardan 2 kart olabilir (KARARLAR #34).
 
 - V1: 194/200 kıyas; altı eksik eser (Gulliver'in Gezileri, Görünmez Adam, Bin Muhteşem Güneş, Devlet, Prens, Steve Jobs) sonraki normal katalog zenginleştirmelerinde araştırılacak. Zorunlu 10 eserin tamamı ve Ekrem'in 39 seçimi mevcut.
 - V2 ölçüt 5: gerçek kullanıcı 10/19 — ikinci gerçek profil (oğlunun listesi) gelince yeniden değerlendirilecek; Fatih-Harbiye vb. eserlerin popülerlik/tema verisi zayıf. (Hedef ≥ 16/19 KARŞILANAMADI; 3 yaklaşım denendi, gerekçe KARARLAR #20 ve docs/surumler/V2.md.)
@@ -66,7 +79,9 @@
 
 ## Ekrem'in yapacakları / kararını bekleyenler
 
-- [ ] PR #13 (yol-haritasi → main), PR #15 (V2, v2 → v1) ve V3 PR'ı (v3 → v2) moderatör incelemesi ve birleştirme kararı (ajan birleştirmez).
+- [ ] PR #13 (yol-haritasi → main), PR #15 (V2, v2 → v1), PR #16 (V3, v3 → v2) ve V3.5 PR'ı (v3-5 → v3) moderatör incelemesi ve birleştirme kararı (ajan birleştirmez).
+- [ ] V3.5: `kitapkaydir-yedek.json` → `app/src/test/resources/gercek/profil-2.json` (profil-2; ölçüt 1, 2, 3, 5).
+- [ ] V3.5: KARARLAR #35 (karşılanamayan ölçütler) ve #36 (simülasyon okurları) için onay/karar.
 - [ ] V3: Galaxy S25+'ta widget'ı (küçük + orta) ana ekrana koyup 2–3 gün kullanmak ve notu buraya düşmek.
 - [ ] İsteğe bağlı (V2.md): oğlunun gerçek okuma listesinden anonim yedek → `RealUserEvalTest`'e ikinci profil.
 
