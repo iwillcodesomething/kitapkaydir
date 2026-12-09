@@ -55,6 +55,40 @@ Mevcut **gerçekçi** okur (`UserWalkthroughTest.reader`, tohum 4242) ve **zevkl
   `pop × (sevilen kategori ise 5) × (tema eşleşirse 2) × (audience=cocuk ise 0,2)`.
 - Genişlemeler tüm katalogda.
 
+## V3.5 personaları (2026-12-09, motor v4 ayarından önce donduruldu)
+
+V2 personalarının ortak kuralları (100 kitap, ağırlıklı seçim, seri sürdürme 0,85/0,8, yazar sadakati 0,35/0,5,
+izinli havuz, `pop = (popularity + 2)^1.5`, tema çarpanı) aynen geçerlidir. Ek tanımlar:
+
+- **Kanon listesi sayısı** `kanon(b)`: eserin `canon_lists.json` içinde geçtiği liste sayısı (tür `kiyas` olan
+  projenin kendi kıyas listesi sayılmaz). Listeler `tools/catalog/kanon/kanon.py` çıktısıdır, kaynaklıdır.
+- **Okul listesi kökenli:** `SchoolClassics.contains` ya da `okul` türündeki bir listede (MEB 100 temel eser).
+- **Popülerliğin alt yarısı:** katalog popülerlik (eşitlikte kimlik) sırasına göre alttaki %50.
+
+### kanon_okuru — kanon/liste okuru (tohum 3551, yaş aralığı "35–44")
+- Havuz L: `kanon(b) > 0` ve `audience ≠ cocuk`.
+- **1. aşama:** L'den ağırlık `pop × (1 + min(3, kanon(b)))`; genişlemeler L içinde; L'den okunan **75** olunca durur.
+- **2. aşama:** kalan kitaplar tüm katalogdan, ağırlık `pop × (audience=cocuk ise 0,2)`.
+
+### kuyruk_okuru — az bilinen eser okuru (tohum 3552, yaş aralığı "25–34")
+- Sevilen kategoriler {bilim, felsefe, fantastik, klasik, polisiye, roman, tarih, turk} içinden 2; sevilen temalar
+  tüm katalog temalarından 3.
+- **1. aşama:** popülerliğin alt yarısından (`audience ≠ cocuk`), ağırlık `(popularity + 2)^0.5 × (sevilen kategori
+  ise 5) × (tema eşleşirse 2)`; genişlemeler aynı havuzda; alt yarıdan okunan **55** olunca durur (okumalarının
+  ≥ %50'si alt yarıda).
+- **2. aşama:** tüm katalogdan `pop × (sevilen kategori ise 5) × (audience=cocuk ise 0,2)`.
+
+### tursever — tek tür tutkunu (tohum 3553, yaş aralığı "25–34")
+- **Okul klasikleri:** okul klasiklerinden **3 + rng(0..5)** eser (en çok 8; okumalarının ≤ %15'i okul kökenli).
+- Tür T: {bilimkurgu, fantastik} karıştırılıp ilki. Sevilen temalar: T'deki temalardan 2.
+- **1. aşama:** T havuzu (`category = T`, `audience ≠ cocuk`, okul kökenli değil), ağırlık
+  `(popularity + 2)^0.5 × (tema eşleşirse 2)` (tür içinde geniş popülerlik yayılımı); genişlemeler T havuzunda;
+  T'den okunan **65** olunca durur (≥ %60 tek tür).
+- **2. aşama:** okul kökenli olmayan tüm katalogdan `pop × (audience=cocuk ise 0,2)`.
+
+Kanonik tohumla ölçülen bileşim (katalog 202612091200): kanon_okuru listelerden 83/100; kuyruk_okuru alt yarıdan
+55/100; tursever fantastik 67/100, okul kökenli 12/100.
+
 ## Ölçümlerde kullanım
 
 - **Kullanıcı denemesi (6'lı hızlı tarama, 50 ekran):** her persona kanonik tohumuyla bir okur; uygulamada
@@ -66,4 +100,6 @@ Mevcut **gerçekçi** okur (`UserWalkthroughTest.reader`, tohum 4242) ve **zevkl
   Gerçekçi okur için aynı ölçüm `walkReader` (tohum 4242 + i) ile yapılır.
 - **Yetişkin kart oranı (cocuk_11):** kullanıcı denemesinde gösterilen ilk 300 karttan `audience = yetiskin`
   ya da `minAge ≥ 16` ya da `adult = true` olanların oranı.
+- **V3.5 (ölçüt 7, 10):** kanon_okuru, kuyruk_okuru ve tursever aynı kullanıcı denemesiyle (50 ekran) ölçülür;
+  tursever için ilk 300 kartın okul listesi kökenli oranı da raporlanır.
 - Bu kurallar ve tohumlar V2 boyunca değişmez. Değişmesi gerekirse yeni persona adıyla eklenir; eskisi silinmez.

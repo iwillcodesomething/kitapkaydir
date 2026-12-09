@@ -35,9 +35,8 @@ object SchoolClassics {
     fun contains(book: Book): Boolean = memo.getOrPut(book.id + "|" + book.title) { compute(book) }
 
     private fun compute(book: Book): Boolean {
-        // V3.5: kartta gösterilen başlık Türk okuma listelerindeki biçime çekildi; listedeki eski yazım takma adda kalır.
-        val titles = (listOf(book.title) + book.aliases.orEmpty().split('|')).map(::norm).filter { it.isNotEmpty() }
+        val t = norm(book.title)
         val a = norm(book.author)
-        return entries.any { e -> e.author in a && titles.any { t -> t == e.title || t.startsWith(e.title + " ") } }
+        return entries.any { e -> (t == e.title || t.startsWith(e.title + " ")) && e.author in a }
     }
 }

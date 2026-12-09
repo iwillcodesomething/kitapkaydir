@@ -35,6 +35,23 @@ object ScanReplay {
         }
 
         fun foundWithin(n: Int): Int = cards.take(n).count { it.hit }
+
+        /**
+         * Kullanıcı denemesindeki "k. ekranda bulunan" ile aynı an: k. ekranın ızgarası kaydedildiğinde bulunanlar
+         * (ilk k ekranın ızgara isabetleri + ilk k−1 ekranın ardından sorulan sorulardaki isabetler).
+         */
+        fun foundAtScreen(k: Int): Int = cards.count { it.hit && (it.screen < k || (it.screen == k && !it.viaQuestion)) }
+
+        /** Ekran başına bulunan (ızgara + ardından gelen sorular). */
+        fun perScreen(): List<Int> = (1..screens).map { s -> cards.count { it.hit && it.screen == s } }
+
+        /** En uzun okunmasız ekran serisi (ızgara + soru); ilk [upToScreens] ekran içinde. */
+        fun longestDryScreens(upToScreens: Int = screens): Int {
+            var best = 0
+            var run = 0
+            for (n in perScreen().take(upToScreens)) { if (n == 0) { run++; best = maxOf(best, run) } else run = 0 }
+            return best
+        }
     }
 
     /**
@@ -49,7 +66,8 @@ object ScanReplay {
         seed: Long = MEASURE_SEED,
         maxScreens: Int = Int.MAX_VALUE,
     ): Result {
-        val status = HashMap<String, UserBook>()
+        // Veritabanındaki gibi ekleme sırası korunur (`SELECT * FROM user_books`): motorun model kurulumu bu sırayı izler.
+        val status = LinkedHashMap<String, UserBook>()
         val session = ScanSession()
         val cards = ArrayList<Card>()
         var stopAtCard: Int? = null

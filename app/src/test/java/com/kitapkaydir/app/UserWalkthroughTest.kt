@@ -70,35 +70,13 @@ class UserWalkthroughTest {
     }
 
     /** Gerçekçi okur: 2–3 sevdiği tür ve tema, bilinen eserlere yönelim, seriyi sürdürme, okul klasikleri. */
-    private fun reader(books: List<Book>, rng: Random): Set<String> {
-        val read = LinkedHashSet<String>()
-        val cats = books.map { it.category }.distinct().sorted().shuffled(rng).take(if (rng.nextBoolean()) 2 else 3)
-        val themes = books.flatMap { it.themeIds }.distinct().sorted().shuffled(rng).take(3)
-        books.filter { SchoolClassics.contains(it) }.shuffled(rng).take(8 + rng.nextInt(11)).forEach { read += it.id }
-        val pool = books.filter { it.id !in read }.toMutableList()
-        val w = pool.map { b ->
-            var x = (b.popularity + 2.0).pow(1.6)
-            if (b.category in cats) x *= 6
-            if (b.themeIds.take(3).any { it in themes }) x *= 3
-            x
-        }.toMutableList()
-        val bySeries = books.filter { it.series != null }.groupBy { it.series!! }
-        val byAuthor = books.groupBy { it.author }
-        while (read.size < 100) {
-            var r = rng.nextDouble() * w.sum()
-            var k = 0
-            while (k < pool.size - 1 && r > w[k]) { r -= w[k]; k++ }
-            val b = pool.removeAt(k); w.removeAt(k)
-            read += b.id
-            b.series?.let { s -> if (rng.nextDouble() < 0.85) bySeries[s].orEmpty().sortedBy { it.seriesIndex ?: 0 }.forEach { if (read.size < 100 && rng.nextDouble() < 0.8) read += it.id } }
-            if (rng.nextDouble() < 0.35) byAuthor[b.author].orEmpty().forEach { if (read.size < 100 && rng.nextDouble() < 0.5) read += it.id }
-        }
-        return read
-    }
+    /** Gerçekçi okur (tohum 4242): kurallar `Personas.realistic` içinde, değişmedi (V3.5'te tekrar oynatmayla ortak). */
+    private fun reader(books: List<Book>, rng: Random): Set<String> = Personas.realistic(books, rng)
 
     @Test
     fun `kullanici gibi hizli tarama`() {
         val r = walk("gercekci", null, "kullanici-denemesi.md", shots = true) { reader(it, Random(4242)) }
+        assertReplayMatches(r, null) { reader(it, Random(4242)) }
         assertTrue("50 ekranda okunanların en az %55'i bulunmalı", (r.checkpoints[50] ?: 0) >= 55)
         assertTrue("V1 kabul: 50 ekranda en az 70/100", (r.checkpoints[50] ?: 0) >= 70)
         assertTrue("V2 ölçüt 1: gerçekçi okur 50 ekranda en az 80/100", (r.checkpoints[50] ?: 0) >= 80)
@@ -116,12 +94,25 @@ class UserWalkthroughTest {
 
     private fun personaWalk(p: Personas.Persona) {
         val r = walk(p.id, p.ageRange, "kullanici-denemesi-${p.id}.md", shots = false) { Personas.read(p, it) }
+        assertReplayMatches(r, p.ageRange) { Personas.read(p, it) }
         assertTrue("V2 ölçüt 3: ${p.id} 50 ekranda en az 70/100 (ölçülen ${r.checkpoints[50]})", (r.checkpoints[50] ?: 0) >= 70)
         if (p == Personas.COCUK_11) {
             val first300 = r.shown.take(300)
             val adult = first300.count { Personas.isAdultCard(it) }
             assertTrue("V2 ölçüt 7: 12 yaş personada ilk 300 kartta yetişkin kart oranı ≤ %5 ($adult/${first300.size})",
                 first300.size == 300 && adult * 100 <= 5 * first300.size)
+        }
+    }
+
+    /**
+     * V3.5: ekransız tekrar oynatma (`ScanReplay`, profil-2 ve genel kural ölçümleri) ekrandaki akışla birebir aynı
+     * sonucu vermeli; aksi hâlde tekrar oynatma ölçümleri ekranı temsil etmez.
+     */
+    private fun assertReplayMatches(r: WalkResult, ageRange: String?, makeReader: (List<Book>) -> Set<String>) {
+        val books = CatalogInstaller.readAsset(ApplicationProvider.getApplicationContext<Application>())!!.books
+        val replay = ScanReplay.run(books, makeReader(books), Int.MAX_VALUE, ageRange, maxScreens = 50)
+        for (k in listOf(10, 25, 50)) {
+            assertEquals("V3.5: tekrar oynatma $k. ekranda ekranla aynı olmalı", r.checkpoints[k], replay.foundAtScreen(k))
         }
     }
 
