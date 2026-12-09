@@ -1,7 +1,8 @@
 # V2 — İlerleme notu (devir için; her commit'te güncellenir)
 
 **Dal:** v2 (taban v1 / 8384f5a; PR #14 birleşmedi → yığılmış PR, taban dalı `v1`).
-**Durum:** DEVAM EDİYOR — motor + arayüz + testler yazıldı, ilk CI turu bekleniyor.
+**Durum:** DEVAM EDİYOR — 9e28f46 CI'ında tüm ölçüm raporları beklendiği gibi; tek kırmızı
+`RecommendationEvalTest` yaş testi (minAge üst sınırla karşılaştırılıyordu) → alt sınıra çevrildi, ikinci CI turu.
 
 ## Yapılanlar
 - fbe7809: personalar.md + `app/src/test/.../Personas.kt` (SABİT, bir daha değiştirilmez).
@@ -32,7 +33,10 @@
 | 7 cocuk_11 yetişkin kart | ≤ %5 | 0/300 |
 | 8 açıklama doğruluğu | %100 | 300/300 |
 | 9 kapsam hatası | ≤ ±15 | en büyük 12 |
-| 10 dokunuş kaybı | 0 | (CI'da ölçülecek) |
+| 10 dokunuş kaybı | 0 | 0 (CI 9e28f46, 4 okur) |
+
+CI 9e28f46 (onizleme-v2) raporları yerel değerlerle birebir: deneme 40/76/90, 94/90/74; kapsam hatası en çok 12;
+hit@20 10/10/10/9; açıklama 800/800; simülasyon %84/%78; gerçek kullanıcı 10/19 (KARŞILANAMADI).
 
 ## Denenip işe yaramayanlar (ölçüt 5 — gerçek kullanıcı)
 1. Yazar etkisini artırmak (×2…×5): en iyi 11/19; Sefiller/Küçük Prens ilk 30'dan düşüyor, simülasyon geriliyor.
@@ -43,7 +47,7 @@ Fatih-Harbiye (popülerlik 3, tema yok), Çizgili Pijamalı Çocuk, Tom Amca'nı
 Eşiğe dokunulmadı; KARARLAR.md'ye gerekçe yazılacak, PR'da "KARŞILANAMADI".
 
 ## Kalan işler
-CI turu → raporları indir → tablo; docs/surumler/V2.md, DURUM.md, KARARLAR.md; PR (head v2, base v1).
+İkinci CI turu (yaş alt sınırı düzeltmesi) yeşil → → raporları indir → tablo; docs/surumler/V2.md, DURUM.md, KARARLAR.md; PR (head v2, base v1).
 
 ## Sıradaki adım
 Push sonrası `gh api "repos/iwillcodesomething/kitapkaydir/actions/runs?branch=v2&per_page=3"` ile CI izle;

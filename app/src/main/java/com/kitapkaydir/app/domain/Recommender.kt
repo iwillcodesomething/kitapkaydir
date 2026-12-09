@@ -23,11 +23,14 @@ data class Recommendation(
 
 /** Yaş bandı yardımcıları (onboarding'deki aralıklar). */
 object Ages {
-    /** Aralığın üst sınırı (yaş uygunluğu için); bilinmiyorsa null. */
-    fun upper(ageRange: String?): Int? = when (ageRange) {
+    /**
+     * Aralığın alt sınırı (yaş uygunluğu için); bilinmiyorsa null. Bandın en küçük okuru korunur: 13–17 seçen
+     * 13 yaşındaki okura `minAge` 16 olan kitap önerilmez.
+     */
+    fun lower(ageRange: String?): Int? = when (ageRange) {
         null -> null
-        "55+" -> 120
-        else -> ageRange.substringAfter("–", "").toIntOrNull()
+        "55+" -> 55
+        else -> ageRange.substringBefore("–").toIntOrNull()
     }
 
     /** 13 yaş altı: kişiselleştirilmiş reklam, satın alma bağlantısı ve yetişkin içerik yok. */
@@ -36,10 +39,10 @@ object Ages {
     /** Reşit olmayan (reklamda yaşa uygun içerik etiketi). */
     fun isMinor(ageRange: String?): Boolean = ageRange == "7–12" || ageRange == "13–17"
 
-    /** Kitap bu yaş bandına uygun mu: `minAge` üst sınırı aşmamalı; çocuklara yetişkin kitlesi gösterilmez. */
+    /** Kitap bu yaş bandına uygun mu: `minAge` bandın alt sınırını aşmamalı; çocuklara yetişkin kitlesi gösterilmez. */
     fun suitable(book: Book, ageRange: String?): Boolean {
-        val upper = upper(ageRange)
-        if (upper != null && (book.minAge ?: 0) > upper) return false
+        val lower = lower(ageRange)
+        if (lower != null && (book.minAge ?: 0) > lower) return false
         return ReadPredictor.allowedFor(book, ageRange)
     }
 }
