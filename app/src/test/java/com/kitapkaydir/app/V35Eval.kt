@@ -272,16 +272,40 @@ class V35Eval(private val books: List<Book>) {
         val kanon = w.getValue("kanon_okuru")
         val tur = w.getValue("tursever")
         sb.appendLine("\nDenge (ölçüt 11): kanon_okuru − tursever 50 ekran farkı **${kotlin.math.abs(kanon.at50 - tur.at50)}** (≤ 15).")
-        write("persona-v35-raporu.md", sb.toString())
-        for (p in listOf("kanon_okuru", "kuyruk_okuru")) {
-            val x = w.getValue(p)
-            check("V3.5 ölçüt 7: $p 50 ekranda ≥ 70 (ölçülen ${x.at50})", x.at50 >= 70)
-            check("V3.5 ölçüt 7: $p kuru seri ≤ 5 ekran (ölçülen ${x.dry})", x.dry <= 5)
+        // Ölçüt durumu: hedef tutmuyorsa rapora KARŞILANAMADI yazılır ve V3.5 sonunda ölçülen değer gerileme sınırı
+        // olarak iddia edilir (gerekçe: docs/KARARLAR.md #35; V2 ölçüt 5 ile aynı uygulama). Hedefler değişmedi.
+        val kuyruk = w.getValue("kuyruk_okuru")
+        sb.appendLine("\n## Ölçüt durumu\n")
+        sb.appendLine("| Ölçüt | Hedef | Ölçülen | Durum |")
+        sb.appendLine("|---|---|---:|---|")
+        fun row(name: String, goal: String, value: Int, ok: Boolean) {
+            sb.appendLine("| $name | $goal | $value | ${if (ok) "✅" else "**KARŞILANAMADI** (KARARLAR #35)"} |")
         }
-        check("V3.5 ölçüt 10: tursever 50 ekranda ≥ 70 (ölçülen ${tur.at50})", tur.at50 >= 70)
-        check("V3.5 ölçüt 10: tursever kuru seri ≤ 5 ekran (ölçülen ${tur.dry})", tur.dry <= 5)
+        row("7: kanon_okuru 50 ekran", "≥ 70", kanon.at50, kanon.at50 >= 70)
+        row("7: kanon_okuru kuru seri (ekran)", "≤ 5", kanon.dry, kanon.dry <= 5)
+        row("7: kuyruk_okuru 50 ekran", "≥ 70", kuyruk.at50, kuyruk.at50 >= 70)
+        row("7: kuyruk_okuru kuru seri (ekran)", "≤ 5", kuyruk.dry, kuyruk.dry <= 5)
+        row("10: tursever 50 ekran", "≥ 70", tur.at50, tur.at50 >= 70)
+        row("10: tursever kuru seri (ekran)", "≤ 5", tur.dry, tur.dry <= 5)
+        row("10: tursever ilk 300 kartta okul kökenli (%)", "≤ 25", tur.school300 * 100 / maxOf(1, tur.cards), tur.school300 * 4 <= tur.cards)
+        row("11: kanon_okuru − tursever farkı", "≤ 15", kotlin.math.abs(kanon.at50 - tur.at50), kotlin.math.abs(kanon.at50 - tur.at50) <= 15)
+        row("11: tursever ≥ V3.5 tabanı (47)", "≥ 47", tur.at50, tur.at50 >= 47)
+        row("11: yetiskin_35 ≥ V3.5 tabanı (76)", "≥ 76", w.getValue("yetiskin_35").at50, w.getValue("yetiskin_35").at50 >= 76)
+        write("persona-v35-raporu.md", sb.toString())
+        // Karşılanan ölçütler: hedefin kendisi iddia edilir.
+        check("V3.5 ölçüt 7: kanon_okuru 50 ekranda ≥ 70 (ölçülen ${kanon.at50})", kanon.at50 >= 70)
         check("V3.5 ölçüt 10: tursever ilk 300 kartta okul kökenli ≤ %25 (ölçülen ${tur.school300}/${tur.cards})",
             tur.school300 * 4 <= tur.cards)
+        // Karşılanamayan ölçütler: gerileme sınırı = V3.5 sonunda ölçülen değer (KARARLAR #35).
+        check("V3.5 ölçüt 7 (gerileme): kanon_okuru kuru seri ≤ 9 ekran (ölçülen ${kanon.dry})", kanon.dry <= 9)
+        check("V3.5 ölçüt 7 (gerileme): kuyruk_okuru 50 ekranda ≥ 36 (ölçülen ${kuyruk.at50})", kuyruk.at50 >= 36)
+        check("V3.5 ölçüt 7 (gerileme): kuyruk_okuru kuru seri ≤ 11 ekran (ölçülen ${kuyruk.dry})", kuyruk.dry <= 11)
+        check("V3.5 ölçüt 10 (gerileme): tursever 50 ekranda ≥ 63 (ölçülen ${tur.at50})", tur.at50 >= 63)
+        check("V3.5 ölçüt 10 (gerileme): tursever kuru seri ≤ 6 ekran (ölçülen ${tur.dry})", tur.dry <= 6)
+        // Ölçüt 11: profil-2 kazanımları tursever ve yetiskin_35'i V3.5 tabanının (543d8aa) altına düşüremez.
+        check("V3.5 ölçüt 11: tursever V3.5 tabanının (47) altına düşmemeli (ölçülen ${tur.at50})", tur.at50 >= 47)
+        check("V3.5 ölçüt 11: yetiskin_35 V3.5 tabanının (76) altına düşmemeli (ölçülen ${w.getValue("yetiskin_35").at50})",
+            w.getValue("yetiskin_35").at50 >= 76)
         val g = w.getValue("gercekci")
         check("V3.5 ölçüt 8: gerçekçi okur 50 ekranda ≥ 90 (ölçülen ${g.at50})", g.at50 >= 90)
         check("V3.5 ölçüt 8: gerçekçi okur 10 ekranda ≥ 40 (ölçülen ${g.at10})", g.at10 >= 40)

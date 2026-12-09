@@ -8,28 +8,26 @@ import com.kitapkaydir.app.data.themeIds
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.sqrt
-import kotlin.random.Random
 
 /**
  * Motor v4 (V3.5): "Okuduklarımı ekle" 6'lı hızlı taramasının sıralayıcısı — kuyruk keşfi.
  *
- * Her kart bir gözlemdir (okudum / okumadım). Motor bu gözlemlerden okur başına bir olasılık modeli kurar ve kalan
- * kataloğu her ekranda yeniden sıralar:
+ * Her kart bir gözlemdir (okudum / okumadım). Motor bu gözlemlerden okur başına bir model kurar ve kalan kataloğu
+ * her ekranda yeniden sıralar:
  *
- * - **Kaynaklar** (aday üretim sinyalleri): popülerlik, tür (kategori), tema, kaynaklı okuma listeleri
- *   (`CanonLists`: okul, dizi, ödül, kanon, çok satan), dönem, kitle. Her kaynağın katsayısı **okur başına**
- *   öğrenilir (düzenlileştirilmiş lojistik model); hiçbir kaynağa sabit üstünlük yoktur. Listeler için önsel 0'dır;
- *   yalnızca popülerlik ve okul klasikleri hiç gözlem yokken başlangıç bilgisi taşır ve önseller gözlem arttıkça
- *   çekilir.
- * - **Thompson örnekleme:** her ekranda katsayılar yaklaşık sonsal dağılımdan (Laplace) örneklenir; az gözlenen
- *   kaynak/özellik doğal olarak denenir, kuruyan kaynak soğur. Tohum (gün, gözlem sayısı) ile deterministiktir.
- * - **Yazar:** okunan yazarın yalnızca tanınmış eserleri (yazar içi popülerlikte ilk 3) güçlü artı alır; yazarın art
- *   arda iki eseri okunmadıysa (son okunandan sonra) yazar soğur.
- * - **Seri:** yalnızca sıradaki cilt gösterilir (okunan son cildin bir sonrakisi ya da serinin ilk cildi); bir cilt
- *   "okumadım" ise sonraki ciltler gelmez (seri kapanır). 12'den uzun "seriler" (ör. Olağanüstü Yolculuklar)
- *   bağımsız eserlerdir, seri kuralına girmez.
- * - **Ekran çeşitliliği:** aynı yazardan ≤ 1, aynı baskın kaynaktan ≤ 3 kart; en az 1 keşif yuvası (az gözlenen
- *   türden en iyi aday).
+ * - **Kaynaklar:** popülerlik, tür, tema, dönem, kitle, okul klasikleri ve kaynaklı okuma listeleri (`CanonLists`:
+ *   okul, dizi, ödül, kanon, çok satan). Her kaynağın ağırlığı **okur başına** öğrenilir: düzenlileştirilmiş
+ *   lojistik model + kaynak başına gözlenen isabet oranı (beta düzeltmeli; aynı yazar/seriden gelen yanıtlar küme
+ *   ağırlığıyla sayılır). Listeler için önsel 0'dır; yalnızca popülerlik ve okul klasikleri başlangıç bilgisi taşır
+ *   ve popülerlik önseli gözlem arttıkça azalır. Hiçbir kaynağa sabit üstünlük yoktur.
+ * - **Yazar:** okunan yazarın tanınmış eserleri (yazar içi popülerlikte ilk 3) tam artı alır, diğerleri azaltılmış;
+ *   son okunandan sonra art arda ≥ 2 eseri okunmadıysa yazar, okunma oranıyla orantılı soğur.
+ * - **Liste komşuluğu:** okurun ≥ 4 eserini okuduğu listenin tanınmış (okunmamışlar içinde ilk 3) üyeleri öne gelir.
+ * - **Seri:** okurun izlediği seride (önceki bir cilt okunmuş) bir cilt "okumadım" ise sonraki ciltler gelmez.
+ *   Seri sorusu yalnızca sıradaki cildi sorar (`ScanSession`).
+ * - **Soru değeri:** okunursa açılan seri/yazar sorusu tek dokunuşla ek kitap kaydettirir.
+ * - **Ekran çeşitliliği:** ilk 5 yuvada aynı yazardan ≤ 1, aynı kaynaktan ≤ 3 kart, aynı türden her ek karta ceza;
+ *   son yuva kısıtsız en yüksek puan.
  *
  * Profil ya da kitap kimliğine bağlı hiçbir özel kural yoktur.
  */
@@ -139,12 +137,12 @@ object ScanRanker {
         seed: Long,
         ageRange: String? = null,
         preferred: Set<String> = emptySet(),
-    ): List<Book> = scored(books, user, seed, ageRange, preferred).let { diversePage(it.first, it.second) }
+    ): List<Book> = diversePage(scored(books, user, seed, ageRange, preferred))
 
     /** Sıralı adaylar (kitap, puan, baskın kaynak) ve gözlem sayısı. */
     private fun scored(
         books: List<Book>, user: Map<String, UserBook>, seed: Long, ageRange: String?, preferred: Set<String>,
-    ): Pair<List<Triple<Book, Double, String>>, Map<String, Int>> {
+    ): List<Triple<Book, Double, String>> {
         val young = ageRange == "13–17" || ageRange == "18–24"
         val schoolPrior = if (young) 1.8 else 1.2
         val school = HashMap<String, Boolean>(books.size)
@@ -165,14 +163,9 @@ object ScanRanker {
         val offsets = DoubleArray(shown.size) { i -> ReadPredictor.audiencePrior(shown[i], ageRange) }
         val model = fit(rows, weights, offsets, schoolPrior, preferred, base)
 
-        // Thompson örnekleme: katsayılar yaklaşık sonsaldan; tohum gün + gözlem sayısı.
-        val rng = Random(seed * 31 + n)
-        val sampled = HashMap<String, Double>()
-        fun coef(key: String): Double = sampled.getOrPut(key) {
-            val m = model.mean[key] ?: priorMean(key, schoolPrior, preferred)
-            val v = model.variance[key] ?: (1.0 / precision(key))
-            m + sqrt(v) * gaussian(rng) * THOMPSON_SCALE
-        }
+        // Kaynak katsayıları: sonsal ortalama (Thompson örneklemesi denendi; tohuma duyarlılığı artırdı, ortalamayı
+        // yükseltmedi — ilerleme notu).
+        fun coef(key: String): Double = model.mean[key] ?: priorMean(key, schoolPrior, preferred)
 
         // Yazar: okunan / okunmayan; son okunandan sonra art arda okunmayan sayısı (gösterim sırasıyla).
         val authorHit = hits.groupingBy { it.author }.eachCount()
@@ -187,13 +180,6 @@ object ScanRanker {
 
         // Seri: sıradaki cilt kuralı.
         val seriesSize = books.mapNotNull { it.series }.groupingBy { it }.eachCount()
-        val seriesState = HashMap<String, Pair<Int, Int>>() // seri → (okunan en büyük sıra, reddedilen en küçük sıra)
-        for (b in shown) {
-            val s = b.series ?: continue
-            val i = b.seriesIndex ?: continue
-            val (r, x) = seriesState[s] ?: (0 to Int.MAX_VALUE)
-            seriesState[s] = if (isHit(user.getValue(b.id))) maxOf(r, i) to x else r to minOf(x, i)
-        }
         // Okur seriyi izliyorken (önceki bir cilt okunmuş) bir cilt "okumadım" dendiyse seri orada kapanır.
         val closedAt = HashMap<String, Int>()
         for (b in shown) {
@@ -204,14 +190,6 @@ object ScanRanker {
             if (readBefore) closedAt[s] = minOf(closedAt[s] ?: Int.MAX_VALUE, i)
         }
         val unanswered = books.filter { user[it.id] == null }
-        val nextVolume = HashMap<String, Int>() // seri → gösterilebilecek tek cilt sırası
-        unanswered.filter { it.series != null && it.seriesIndex != null && (seriesSize[it.series] ?: 0) <= MAX_SEQUENTIAL_SERIES }
-            .groupBy { it.series!! }
-            .forEach { (s, vs) ->
-                val (r, x) = seriesState[s] ?: (0 to Int.MAX_VALUE)
-                val cand = vs.mapNotNull { it.seriesIndex }.filter { it > r }.minOrNull()
-                if (cand != null && cand < x) nextVolume[s] = cand
-            }
         val seriesHit = hits.mapNotNull { it.series }.groupingBy { it }.eachCount()
         // Liste komşuluğu: okurun okuduğu listede (≥ 2 okunan) listenin tanınmış okunmamış üyeleri öne gelir.
         val listHit = HashMap<String, Int>()
@@ -224,7 +202,7 @@ object ScanRanker {
         val listRank = HashMap<Pair<String, String>, Int>() // (liste, kitap) → liste içi okunmamış popülerlik sırası
         val unansweredIds = HashSet<String>()
         books.forEach { if (user[it.id] == null && Ages.suitable(it, ageRange)) unansweredIds += it.id }
-        for (lid in listHit.keys) {
+        for (lid in listHit.filterValues { it >= LIST_MIN }.keys) {
             val l = CanonLists.all.firstOrNull { it.id == lid } ?: continue
             l.members.filter { it in unansweredIds }.mapNotNull { byId[it] }.sortedByDescending { it.popularity }
                 .forEachIndexed { i, b -> listRank[lid to b.id] = i }
@@ -237,7 +215,7 @@ object ScanRanker {
         for (b in shown) {
             val h = isHit(user.getValue(b.id))
             // Aynı yazar/seriden gelen yanıtlar korelasyonlu: oran istatistiğinde küme ağırlığıyla sayılır.
-            val cw = 1.0 / Math.pow((authorSeen[b.author] ?: 1).toDouble() * (seriesSeen[b.series] ?: 1).toDouble(), RATE_CLUSTER)
+            val cw = 1.0 / Math.pow(maxOf(authorSeen[b.author] ?: 1, seriesSeen[b.series] ?: 1).toDouble(), RATE_CLUSTER)
             for ((k, wt) in rateFeatures(b, school[b.id] == true)) {
                 rSeen[k] = (rSeen[k] ?: 0.0) + cw
                 if (h) rHit[k] = (rHit[k] ?: 0.0) + cw
@@ -255,9 +233,8 @@ object ScanRanker {
             if (!Ages.suitable(b, ageRange)) continue
             val s = b.series
             val sequential = s != null && b.seriesIndex != null && (seriesSize[s] ?: 0) <= MAX_SEQUENTIAL_SERIES
-            if (sequential && GATE && nextVolume[s] != b.seriesIndex) continue
             // Seri kapanması: okunmadığı söylenen cildin sonrakiler gelmez.
-            if (CLOSE && sequential && closedAt[s]?.let { it < b.seriesIndex!! } == true) continue
+            if (s != null && b.seriesIndex != null && closedAt[s]?.let { it < b.seriesIndex } == true) continue
             val fs = features(b, school[b.id] == true)
             val contrib = HashMap<String, Double>()
             var learned = model.bias + ReadPredictor.audiencePrior(b, ageRange) - lb
@@ -299,7 +276,7 @@ object ScanRanker {
             var listTerm = 0.0
             for (l in CanonLists.of(b.id)) {
                 val lh = listHit[l.id] ?: 0
-                if (lh < 2) continue
+                if (lh < LIST_MIN) continue
                 val strength = LIST_HOOD * (lh + 1.0) / ((listSeen[l.id] ?: 0) + 2.0)
                 val rk = listRank[l.id to b.id] ?: continue
                 listTerm = maxOf(listTerm, strength * (if (rk < 3) 1.0 else 0.25))
@@ -318,29 +295,35 @@ object ScanRanker {
             score += co
             contrib["es"] = co
             score += ((b.id.hashCode().toLong() * 31 + seed).mod(1000L)) / 1000.0 * 0.05
-            val dominant = contrib.maxByOrNull { it.value }?.key ?: "pop"
-            out += Triple(b, score, dominant)
+            // Kitabı öneren kaynaklar: en güçlü katkının en az yarısını veren kaynaklar (çok kaynaklı aday).
+            val top = contrib.values.maxOrNull() ?: 0.0
+            val sources = contrib.entries.filter { it.value > 0.3 && it.value >= top * SOURCE_SHARE }
+                .sortedByDescending { it.value }.joinToString(",") { it.key }.ifEmpty { "pop" }
+            out += Triple(b, score, sources)
         }
         out.sortByDescending { it.second }
-        val catSeen = shown.groupingBy { it.category }.eachCount()
-        return out to catSeen
+        return out
     }
 
-    var THOMPSON_SCALE = 0.0
-    var MODEL_MIX = 0.6
-    var PRIOR_FLOOR = 0.8
-    var PRIOR_N = 200.0
-    var POP_PREC = 2.0
-    var GROUP_VALUE = 0.8
-    var GROUP_CAP = 12
-    var EXPLORE = false
-    var PER_AUTHOR = 1
-    var ALPHA = 4.0
-    var UCB = 1.0
-    var CAT_RATE = 2.5
-    var LIST_RATE = 1.0
-    var LIST_HOOD = 0.0
-    var RATE_CLUSTER = 0.5
+    // Ayar sabitleri (laboratuvar taraması, ilerleme notu): oran/model karışımı, önsel azalması, soru değeri…
+    private const val MODEL_MIX = 0.8
+    private const val PRIOR_FLOOR = 0.8
+    private const val PRIOR_N = 200.0
+    private const val POP_PREC = 2.0
+    private const val GROUP_VALUE = 0.8
+    private const val GROUP_CAP = 12
+    private const val PER_AUTHOR = 1
+    private const val PER_SOURCE = 3
+    private const val ALPHA = 4.0
+    private const val UCB = 0.3
+    private const val CAT_RATE = 2.5
+    private const val LIST_RATE = 1.0
+    private const val LIST_HOOD = 4.0
+    private const val LIST_MIN = 4
+    private const val RATE_CLUSTER = 0.5
+    private const val CAT_PEN = 1.0
+    private const val SOURCE_SHARE = 0.5
+    private const val SATURATION = 1.5
 
     private fun popBucket(b: Book): Int = minOf(9, (ln(1.0 + b.popularity) / 0.5).toInt())
 
@@ -364,44 +347,35 @@ object ScanRanker {
         CanonLists.of(b.id).filter { it.kind != "kiyas" }.forEach { add("l:" + it.id to LIST_RATE / 2) }
         CanonLists.of(b.id).filter { it.kind != "kiyas" }.map { it.kind }.distinct().forEach { add("lk:$it" to LIST_RATE / 2) }
     }
-    var GATE = false
-    var SATURATION = 1.5
-    var CLOSE = true
-    var DIVERSE = true
-
-    private fun gaussian(rng: Random): Double {
-        // Box–Muller
-        val u1 = rng.nextDouble().coerceAtLeast(1e-12)
-        val u2 = rng.nextDouble()
-        return sqrt(-2.0 * ln(u1)) * kotlin.math.cos(2 * Math.PI * u2)
-    }
-
     /**
-     * Ekran: puan sırasıyla; aynı yazardan ≤ 1, aynı baskın kaynaktan ≤ 3, aynı türden ikinci karta ceza; son yuva
-     * keşif: en az gözlenen türlerden en iyi aday.
+     * Ekran: puan sırasıyla; aynı yazardan ≤ [PER_AUTHOR], aynı kaynaktan ≤ [PER_SOURCE] kart (kitabı birden çok kaynak
+     * öneriyorsa kotası dolmamış olanına sayılır), aynı türden her ek karta [CAT_PEN] ceza ilk 5 yuvada uygulanır.
+     * Son yuva kısıtsız en yüksek puanlı adaydır: okurun en güçlü kaynağı (çoğu zaman okunan yazarın sıradaki tanınmış
+     * eseri) ekranda her zaman yer bulur. Bu yüzden bir ekranda aynı yazardan en çok 2 kart olabilir; son yuvayı da
+     * yazar kuralına bağlamak yetiskin_35'i 83'ten 50'ye düşürdü (ilerleme notu).
      */
-    private fun diversePage(sorted: List<Triple<Book, Double, String>>, catSeen: Map<String, Int>): List<Book> {
+    private fun diversePage(sorted: List<Triple<Book, Double, String>>): List<Book> {
         if (sorted.size <= 6) return sorted.map { it.first }
         val window = sorted.take(120).toMutableList()
         val page = ArrayList<Triple<Book, Double, String>>(6)
+        val quota = HashMap<String, Int>() // kaynak → bu ekranda o kaynağa sayılan kart
+        fun freeSource(src: String): String? = src.split(',').firstOrNull { (quota[it] ?: 0) < PER_SOURCE }
         while (page.size < 5 && window.isNotEmpty()) {
             var best = -1
             var bestScore = Double.NEGATIVE_INFINITY
             for (k in window.indices) {
                 val (b, sc, src) = window[k]
                 if (page.count { it.first.author == b.author } >= PER_AUTHOR) continue
-                if (page.count { it.third == src } >= 3) continue
-                val adj = sc - 1.0 * page.count { it.first.category == b.category }
+                if (freeSource(src) == null) continue
+                val adj = sc - CAT_PEN * page.count { it.first.category == b.category }
                 if (adj > bestScore) { bestScore = adj; best = k }
             }
             if (best < 0) break
-            page += window.removeAt(best)
+            val pick = window.removeAt(best)
+            freeSource(pick.third)?.let { quota[it] = (quota[it] ?: 0) + 1 }
+            page += pick
         }
-        // Keşif yuvası: sayfadaki türler dışında, en az gözlenmiş türlerden en iyi aday.
-        val used = page.map { it.first.category }.toSet()
-        val explore = if (!EXPLORE) null else window.filter { it.first.category !in used && page.none { p -> p.first.author == it.first.author } }
-            .minWithOrNull(compareBy<Triple<Book, Double, String>>({ catSeen[it.first.category] ?: 0 }, { -it.second }))
-        if (explore != null) { page += explore; window.remove(explore) }
+        // Son yuva: kısıtsız en yüksek puanlı aday.
         while (page.size < 6 && window.isNotEmpty()) page += window.removeAt(0)
         val ids = page.map { it.first.id }.toHashSet()
         return page.map { it.first } + sorted.asSequence().map { it.first }.filter { it.id !in ids }

@@ -101,6 +101,9 @@ class RealUserEvalTest {
         out.appendLine("V2 ölçüt 5 hedefi: ≥ %81 (≥ $v2Target/${readIds.size}). Durum: " +
             (if (hit30 >= v2Target) "KARŞILANDI" else "**KARŞILANAMADI** (gerekçe: docs/KARARLAR.md, 2026-12-09)") +
             ". V1 değeri: 10/19.\n")
+        out.appendLine("V3.5 ölçüt 6 hedefi: ≥ 13/19. Durum: " +
+            (if (hit30 >= 13) "KARŞILANDI" else "**KARŞILANAMADI** (gerekçe: docs/KARARLAR.md #35)") +
+            ". V3.5 tabanı (yeni katalog, V3 motoru): 12/19.\n")
         ranks.forEach { out.appendLine("- $it") }
 
         // 2) Keşfet: ilgi çekmeyenler ve okunanlar (gizlenerek) destede nerede?
@@ -126,7 +129,8 @@ class RealUserEvalTest {
         println(out)
         // Asgari beklentiler (regresyon koruması).
         assertTrue("okunan kitaplar ilgi çekmeyenlerden üstte olmalı", readP.average() < niP.average())
-        // V2 ölçüt 5 (≥ %81) karşılanamadı (KARARLAR.md); V1 değerinin altına düşülmemesi zorunludur.
-        assertTrue("gerçek kullanıcı isabeti V1 değerinin (10/19) altına düşmemeli: $hit30/${readIds.size}", hit30 >= 10)
+        // V2 ölçüt 5 (≥ %81) ve V3.5 ölçüt 6 (≥ 13/19) karşılanamadı (KARARLAR.md #35); V3.5 tabanının (12/19)
+        // altına düşülmemesi zorunludur.
+        assertTrue("gerçek kullanıcı isabeti V3.5 tabanının (12/19) altına düşmemeli: $hit30/${readIds.size}", hit30 >= 12)
     }
 }
