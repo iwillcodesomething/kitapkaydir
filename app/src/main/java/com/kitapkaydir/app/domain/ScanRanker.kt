@@ -236,9 +236,11 @@ object ScanRanker {
         val rSeen = HashMap<String, Double>()
         for (b in shown) {
             val h = isHit(user.getValue(b.id))
+            // Aynı yazar/seriden gelen yanıtlar korelasyonlu: oran istatistiğinde küme ağırlığıyla sayılır.
+            val cw = 1.0 / Math.pow((authorSeen[b.author] ?: 1).toDouble() * (seriesSeen[b.series] ?: 1).toDouble(), RATE_CLUSTER)
             for ((k, wt) in rateFeatures(b, school[b.id] == true)) {
-                rSeen[k] = (rSeen[k] ?: 0.0) + 1.0
-                if (h) rHit[k] = (rHit[k] ?: 0.0) + 1.0
+                rSeen[k] = (rSeen[k] ?: 0.0) + cw
+                if (h) rHit[k] = (rHit[k] ?: 0.0) + cw
             }
         }
         val lb = logit(base)
@@ -337,7 +339,8 @@ object ScanRanker {
     var UCB = 1.0
     var CAT_RATE = 2.5
     var LIST_RATE = 1.0
-    var LIST_HOOD = 4.0
+    var LIST_HOOD = 0.0
+    var RATE_CLUSTER = 0.5
 
     private fun popBucket(b: Book): Int = minOf(9, (ln(1.0 + b.popularity) / 0.5).toInt())
 

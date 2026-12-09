@@ -44,11 +44,17 @@ class ScanSession {
         }
         hidden += q.books.map { it.id }
         q.books.filter { it.id in selected }.forEach { asked += "a:${it.author}" }
+        val read = q.books.filter { it.id in selected }
         if (q.key.startsWith("s:")) {
-            for (b in q.books.filter { it.id in selected }) {
+            for (b in read) {
                 val next = questionFor(b, all, status) ?: continue
                 if (asked.add(next.key)) queue.addFirst(next)
             }
+        } else if (q.key.startsWith("a:") && read.isNotEmpty()) {
+            // Yazar zinciri: tanınmış eserlerden en az biri okunduysa sıradaki tanınmış 3 eser sorulur; hiçbiri
+            // okunmadıysa yazar burada kapanır (yazar doygunluğu).
+            val next = authorQuestion(read.first(), all, status, q.key.substringAfterLast('#', "0").toIntOrNull()?.plus(1) ?: 1)
+            if (next != null && asked.add(next.key)) queue.addFirst(next)
         }
     }
 
@@ -109,14 +115,17 @@ class ScanSession {
                 if (others.isEmpty()) return null
                 val name = series.removeSuffix(" serisi").removeSuffix(" Serisi")
                 Question("s:$series", L.t("$name serisinden başka hangilerini okudun?", "Which other books of $name have you read?"), others)
-            } else {
-                // Yazarın en bilinen, henüz yanıtlanmamış diğer kitapları (en az 2 tane varsa sor).
-                val others = all.filter { it.author == b.author && it.id != b.id && status[it.id] == null }
-                    .sortedByDescending { it.popularity }.take(3)
-                if (others.size < 2) return null
-                val a = b.author.substringBefore(",")
-                Question("a:${b.author}", L.t("$a kitaplarından başka hangilerini okudun?", "Which other books by $a have you read?"), others)
-            }
+            } else authorQuestion(b, all, status, 0)
+        }
+
+        /** Yazarın yanıtlanmamış eserlerinden yazar içi popülerlikte ilk 3'ü (en az 2 tane varsa). */
+        fun authorQuestion(b: Book, all: List<Book>, status: Map<String, UserBook>, round: Int): Question? {
+            val others = all.filter { it.author == b.author && it.id != b.id && status[it.id] == null }
+                .sortedByDescending { it.popularity }.take(3)
+            if (others.size < 2) return null
+            val a = b.author.substringBefore(",")
+            return Question("a:${b.author}" + (if (round > 0) "#$round" else ""),
+                L.t("$a kitaplarından başka hangilerini okudun?", "Which other books by $a have you read?"), others)
         }
     }
 }
