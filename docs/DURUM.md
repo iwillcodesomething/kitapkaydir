@@ -3,7 +3,7 @@
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
 **Son güncelleme:** 2026-12-09 — V2 tamamlandı: 10 ölçütten 9'u CI'da yeşil, ölçüt 5 (gerçek kullanıcı) KARŞILANAMADI (KARARLAR #20).
-**Şu anki sürüm:** V2 = `0.12.0-v2` (v2, v1'e yığılmış PR; v1 = PR #14 birleşmedi; main henüz V0 = `0.10.0-faz10`).
+**Şu anki sürüm:** V2 = `0.12.0-v2` (v2, PR #15 → v1; PR #14 `yol-haritasi`'na birleşti, `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
 **Sıradaki:** V3 — Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma (`docs/yol-haritasi/V3.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
@@ -12,8 +12,8 @@
 | Sürüm | Konu | Dal / PR | Durum |
 |---|---|---|---|
 | V0 | Faz 1–10 (alışkanlık çekirdeği, katalog, öneri, tahmin motoru, 6'lı tarama) | main | ✅ |
-| V1 | Katalog kapsamı ve arama | v1 / PR #14 | ✅ CI ölçütleri geçti; moderatör kabulü bekliyor |
-| V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | v2 / PR (v2 → v1) | ✅ 9/10 ölçüt; ölçüt 5 KARŞILANAMADI; moderatör kabulü bekliyor |
+| V1 | Katalog kapsamı ve arama | v1 / PR #14 | ✅ PR #14 `yol-haritasi`'na birleşti (2026-12-09) |
+| V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | v2 / PR #15 (→ v1) | ✅ 9/10 ölçüt; ölçüt 5 KARŞILANAMADI; moderatör kabulü bekliyor |
 | V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | — | ⬜ |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | — | ⬜ |
 | V5 | Veri güvenliği, yedekleme, isteğe bağlı senkron | — | ⬜ |
@@ -34,7 +34,7 @@
 | Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız | ölçülmedi | 0 / 0 / 0 (7674611) | | | | | | | | | |
 | Aramanın ilk sonuç isabeti | ölçülmedi | 84/84 (%100) (7674611) | | | | | | | | | |
 | Room 3→4 göçü | — | başarılı (7674611) | | | | | | | | | |
-| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 20 / 54 / 82 (7674611) | 40 / 76 / 90 (tohum 20793) |
+| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 20 / 54 / 82 (7674611) | 40 / 76 / 90 (4e7f14f, tohum 20793) |
 | Persona denemesi 50 ekran: cocuk_11 / genc_16 / yetiskin_35 | — | — | 94 / 90 / 74 |
 | 12 yaş persona ilk 300 kartta yetişkin kart | — | — | 0/300 |
 | Önerilenler hit@20 (gerçekçi / cocuk / genç / yetişkin) | — | — | %100 / %100 / %100 / %90 |
@@ -58,7 +58,7 @@
 
 ## Ekrem'in yapacakları / kararını bekleyenler
 
-- [ ] PR #13, PR #14 ve V2 PR'ının (v2 → v1) moderatör incelemesi ve birleştirme kararı (ajan birleştirmez).
+- [ ] PR #13 (yol-haritasi → main) ve PR #15 (V2, v2 → v1) moderatör incelemesi ve birleştirme kararı (ajan birleştirmez).
 - [ ] İsteğe bağlı (V2.md): oğlunun gerçek okuma listesinden anonim yedek → `RealUserEvalTest`'e ikinci profil.
 
 - [ ] **Kapak kararı:** Önceden "yalnızca tipografik kapak" (2.B) seçilmişti, uygulamada Open Library kapakları da
