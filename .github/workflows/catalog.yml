@@ -7,7 +7,7 @@ name: Katalog üret
 on:
   push:
     branches: [ "faz-*", "v*" ]
-    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv", "tools/catalog/verified_recovery.json", "tools/catalog/quality_fixtures.json", "tools/catalog/benchmarks/**", ".github/workflows/catalog.yml" ]
+    paths: [ "tools/catalog/*.py", "tools/catalog/curation.csv", "tools/catalog/verified_recovery.json", "tools/catalog/quality_fixtures.json", "tools/catalog/benchmarks/**", "tools/catalog/kanon/**" ]
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
@@ -21,6 +21,10 @@ on:
         type: choice
         options: [full, quality-rebuild]
         default: full
+      refresh_kanon:
+        description: "Kaynaklı kanon listelerini indir ve anlık görüntüleri depoya işle"
+        type: boolean
+        default: false
       deploy:
         description: "Firebase Hosting'e yayınla"
         type: boolean
@@ -46,9 +50,10 @@ jobs:
           python-version: "3.12"
 
       - name: Veri hattı testleri
-        # Kıyas kapsamı testi (test_benchmark.py) üretilen katalogu ölçer; üretimden sonra ayrıca koşar.
+        # Gömülü katalogu ölçen benchmark ve kanon testleri üretim sonrası zorunlu kalite kapısında koşar.
+        # Böylece değişen kaynak anlık görüntüsü, eski katalogu eşleştirme şartıyla üretimi engellemez.
         run: |
-          python -m unittest discover -s tools/catalog/tests -p "test_[!b]*.py" -v
+          python -m unittest discover -s tools/catalog/tests -p "test_[!bk]*.py" -v
           python -m unittest discover -s tools/coread/tests -v
 
       - name: Open Library önbelleğini geri yükle
@@ -57,6 +62,13 @@ jobs:
           path: tools/catalog/.cache
           key: ol-cache-${{ github.run_id }}
           restore-keys: ol-cache-
+
+      # Yeni katalogdan sonra V3 taban ölçümü ve ayrı taban commit'i yapılmadan motor ayarı yapılmaz.
+      # Yeni kanon verisi yalnızca açıkça istenen dal üretiminde indirilir.
+      # Haftalık yayın depodaki dondurulmuş anlık görüntüleri kullanır.
+      - name: Kanon kaynaklarını indir
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_kanon
+        run: python3 tools/catalog/kanon/indir.py
 
       - name: Katalogu üret
         env:
@@ -68,6 +80,9 @@ jobs:
           else
             python tools/catalog/build_catalog.py --limit "$LIMIT"
           fi
+          # Her üretimde kaynaklı liste/başlık/kitle katmanını yeniden uygula.
+          python tools/catalog/kanon/kanon.py
+          python tools/catalog/kanon/kanon.py --check
           python tools/catalog/denetim.py
 
       - name: Open Library önbelleğini kaydet
@@ -81,9 +96,12 @@ jobs:
         run: |
           cat tools/catalog/out/report.md
           cat tools/catalog/out/report.md >> "$GITHUB_STEP_SUMMARY"
+          cat tools/catalog/kanon/out/kanon-raporu.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Katalog kalite kapısı (commit öncesi)
-        run: python -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
+        run: |
+          python -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
+          python -m unittest discover -s tools/catalog/tests -p "test_kanon.py" -v
 
       - name: Firebase Hosting'e yayınla
         if: github.event_name == 'schedule' || inputs.deploy
@@ -111,7 +129,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/assets/catalog.json.gz tools/catalog/out/report.md
+          git add app/src/main/assets/catalog.json.gz tools/catalog/out/report.md app/src/main/resources/canon_lists.json tools/catalog/kanon/kaynak tools/catalog/kanon/out/kanon-raporu.md
           git commit -m "Katalog güncellendi (Wikidata + Open Library)" || echo "Değişiklik yok"
           for i in 1 2 3; do
             if git pull --rebase origin "${GITHUB_REF_NAME}" && git push; then exit 0; fi
@@ -128,3 +146,4 @@ jobs:
 
       - name: Katalog kabul ölçütleri (zorunlu)
         run: python -m unittest discover -s tools/catalog/tests -p "test_benchmark.py" -v
+

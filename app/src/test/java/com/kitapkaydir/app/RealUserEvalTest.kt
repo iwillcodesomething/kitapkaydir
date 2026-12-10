@@ -74,7 +74,9 @@ class RealUserEvalTest {
         val user = HashMap<String, UserBook>()
         val missing = ArrayList<String>()
         for (p in picks) {
-            val b = books.filter { n(it.author).contains(n(p.author)) && n(it.title).contains(n(p.title)) }.maxByOrNull { it.popularity }
+            // V3.5: kartta tanınır başlık gösterilir ("1984"); seçimin yazıldığı biçim takma adlarda kalır.
+            val b = books.filter { bk -> n(bk.author).contains(n(p.author)) &&
+                (listOf(bk.title) + bk.aliases.orEmpty().split('|')).any { n(it).contains(n(p.title)) } }.maxByOrNull { it.popularity }
             if (b == null) { missing += "${p.title} (${p.author})"; continue }
             user[b.id] = UserBook(bookId = b.id, status = p.status.name, rating = p.rating, updatedAt = 0)
         }
@@ -99,6 +101,9 @@ class RealUserEvalTest {
         out.appendLine("V2 ölçüt 5 hedefi: ≥ %81 (≥ $v2Target/${readIds.size}). Durum: " +
             (if (hit30 >= v2Target) "KARŞILANDI" else "**KARŞILANAMADI** (gerekçe: docs/KARARLAR.md, 2026-12-09)") +
             ". V1 değeri: 10/19.\n")
+        out.appendLine("V3.5 ölçüt 6 hedefi: ≥ 13/19. Durum: " +
+            (if (hit30 >= 13) "KARŞILANDI" else "**KARŞILANAMADI** (gerekçe: docs/KARARLAR.md #35)") +
+            ". V3.5 tabanı (yeni katalog, V3 motoru): 12/19.\n")
         ranks.forEach { out.appendLine("- $it") }
 
         // 2) Keşfet: ilgi çekmeyenler ve okunanlar (gizlenerek) destede nerede?
@@ -124,7 +129,7 @@ class RealUserEvalTest {
         println(out)
         // Asgari beklentiler (regresyon koruması).
         assertTrue("okunan kitaplar ilgi çekmeyenlerden üstte olmalı", readP.average() < niP.average())
-        // V2 ölçüt 5 (≥ %81) karşılanamadı (KARARLAR.md); V1 değerinin altına düşülmemesi zorunludur.
-        assertTrue("gerçek kullanıcı isabeti V1 değerinin (10/19) altına düşmemeli: $hit30/${readIds.size}", hit30 >= 10)
+        // V3.5 ölçüt 6 gerçek kabul hedefi; taban sonucu hedef yerine geçmez.
+        assertTrue("V3.5 ölçüt 6: gerçek kullanıcı isabeti ≥ 13/19: $hit30/${readIds.size}", hit30 >= 13)
     }
 }

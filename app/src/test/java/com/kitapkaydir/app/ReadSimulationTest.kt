@@ -128,5 +128,6 @@ class ReadSimulationTest {
         assertTrue("V1 kabul: gerçekçi okur, 500 kartta V0 %79", results.getValue("gercekci").getValue(500) >= 0.79)
         assertTrue("V2 ölçüt 4: gerçekçi okur, 500 kartta ≥ %80", results.getValue("gercekci").getValue(500) >= 0.80)
         assertTrue("V2 ölçüt 4: zevkli okur, 500 kartta ≥ %78", results.getValue("zevkli").getValue(500) >= 0.78)
+        assertTrue("V3.5 ölçüt 8: gerçekçi okur V3 %84 tabanının altına düşmemeli", results.getValue("gercekci").getValue(500) >= 0.84)
     }
 }

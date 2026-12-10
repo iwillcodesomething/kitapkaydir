@@ -78,6 +78,11 @@ class SearchTest {
         Case("açlık oyunları", "Q11678"), Case("açlık oyunlraı", "Q11678"),
         Case("çizgili pijamalı çocuk", "ol:OL5840870W", "john boyne", "Çizgili Pijamalı Çocuk"),
         Case("çizgili pijamlı çocuk", "ol:OL5840870W", "john boyne", "Çizgili Pijamalı Çocuk"),
+        // V3.5 (profil-2): kartta tanınır başlık gösterilir; eski yazımlar takma ad olarak bulunur.
+        Case("uc silahsorler", "Q140527", "dumas", "Üç Silahşörler"),
+        Case("üç silahşorlar", "Q140527", "dumas", "Üç Silahşörler"),
+        Case("1984", "Q208460", "orwell", "1984"),
+        Case("bin dokuz yüz seksen dört", "Q208460", "orwell", "1984"),
     )
 
     @Test

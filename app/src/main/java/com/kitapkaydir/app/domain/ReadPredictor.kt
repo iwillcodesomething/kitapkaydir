@@ -35,7 +35,11 @@ object ReadPredictor {
     /** Aynı sayfada aynı kategoriden ikinci kart için ceza: ilk ekranlarda türler hızlı yoklanır. */
     private const val PAGE_CATEGORY_PENALTY = 2.0
     /** Okunan kitaplara tema/yazar/tür benzerliği (komşuluk) ağırlığı. */
-    private const val NEIGHBOR_WEIGHT = 2.0
+    private const val NEIGHBOR_WEIGHT = 1.0
+
+    /** Keşfet reddi, arşivdeki açık "okumadım" yanıtı kadar kesin bir okuma geçmişi gözlemi değildir. */
+    private fun evidence(u: UserBook): Double =
+        if (u.statusEnum == ReadingStatus.NOT_INTERESTED) 0.3 else 1.0
 
     private fun logit(p: Double): Double {
         val q = p.coerceIn(1e-3, 0.999)
@@ -72,6 +76,9 @@ object ReadPredictor {
         if (school) add(Feat("school", 1.0))
         b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
         add(Feat("a:" + (b.audience ?: "-"), AUDIENCE_WEIGHT))
+        // Kıyas listesi motor girdisi değildir; sadece kaynaklı haricî listeler öğrenilir.
+        val lists = CanonLists.of(b.id).filter { it.kind != "kiyas" }
+        lists.forEach { add(Feat("l:" + it.id, 0.3 / sqrt(lists.size.toDouble()))) }
     }
     /** Kitle (çocuk/genç/yetişkin/bilinmiyor) özelliğinin ağırlığı: kategori gibi okur başına öğrenilir. */
     private const val AUDIENCE_WEIGHT = 1.0
@@ -99,14 +106,17 @@ object ReadPredictor {
     private fun modelFeatures(b: Book, school: Boolean): List<Pair<String, Double>> = buildList {
         add("bias" to 1.0)
         add("cat:" + b.category to 1.0)
+        // Bir okur her türde aynı popülerlik eğilimine sahip olmayabilir.
+        add("cp:" + b.category to ((ln(b.popularity + 2.0) - 3.0) * 0.5))
         add("pop" to (ln(b.popularity + 2.0) - 3.0))
         add("era:" + era(b) to 0.5)
         if (school) add("school" to 1.0)
         b.themeIds.take(3).forEach { add("theme:" + it to 0.7) }
+        CanonLists.of(b.id).filter { it.kind != "kiyas" }.forEach { add("list:" + it.id to 0.3) }
     }
 
     private fun modelPrior(b: Book, school: Boolean): Double =
-        1.3 * (ln(b.popularity + 2.0) - 3.0) + if (school) 2.0 else 0.0
+        1.3 * (ln(b.popularity + 2.0) - 3.0) + if (school) 2.5 else 0.0
 
     private fun fitModel(
         shown: List<Book>, user: Map<String, UserBook>, school: Map<String, Boolean>,
@@ -118,7 +128,7 @@ object ReadPredictor {
         }
         val weights = shown.map { b ->
             1.0 / ((authorSeen[b.author] ?: 1).toDouble().pow(0.4) *
-                (seriesSeen[b.series] ?: 1).toDouble().pow(0.3))
+                (seriesSeen[b.series] ?: 1).toDouble().pow(0.3)) * evidence(user.getValue(b.id))
         }
         val columns = linkedMapOf<String, MutableList<Pair<Int, Double>>>()
         rows.forEachIndexed { i, (fs, _, _) ->
@@ -155,6 +165,8 @@ object ReadPredictor {
         preferred: Set<String> = emptySet(),
         quickScan: Boolean = false,
     ): List<Book> {
+        // V3.5: 6'lı hızlı tarama Motor v4 ile sıralanır (kuyruk keşfi); ayrıntılı sıralama bu motorda kalır.
+        if (quickScan) return ScanRanker.rank(books, user, seed, ageRange, preferred)
         val young = ageRange == "13–17" || ageRange == "18–24"
         val schoolPrior = if (young) 1.8 else 1.2
         val school = HashMap<String, Boolean>(books.size)
@@ -165,7 +177,7 @@ object ReadPredictor {
         val shown = user.keys.mapNotNull { byId[it] }
         val hits = shown.filter { isHit(user.getValue(it.id)) }
         val n = shown.size
-        val base = (hits.size + 1.0) / (n + 12.0)
+        val base = (hits.size + 1.0) / (shown.sumOf { evidence(user.getValue(it.id)) } + 12.0)
         val lb = logit(base)
 
         val hit = HashMap<String, Double>()
@@ -181,7 +193,7 @@ object ReadPredictor {
                 0.3 * ln((seriesSeen[b.series] ?: 1).toDouble())
             )
             for (f in features(b, school[b.id] == true, quickScan)) {
-                seen[f.key] = (seen[f.key] ?: 0.0) + w
+                seen[f.key] = (seen[f.key] ?: 0.0) + w * evidence(user.getValue(b.id))
                 if (h) hit[f.key] = (hit[f.key] ?: 0.0) + w
             }
         }
@@ -201,8 +213,11 @@ object ReadPredictor {
         }
         // Komşuluk: aday, okunan kitaplara tema/yazar/tür bakımından ne kadar benziyor (okunmayanlara göre).
         val misses = shown.filter { !isHit(user.getValue(it.id)) }
+        // Aynı karşılaştırmada temalar ve en iyi beş komşu tekrar tekrar ayrıştırılıp sıralanmaz.
+        val shownThemes = shown.associateWith { it.themeIds.take(4) }
+        val themeCache = HashMap<String, List<String>>()
         fun sim(a: Book, h: Book): Double {
-            val ta = a.themeIds.take(4); val th = h.themeIds.take(4)
+            val ta = themeCache.getOrPut(a.id) { a.themeIds.take(4) }; val th = shownThemes.getValue(h)
             var x = 0.0
             for ((i, t) in ta.withIndex()) { val j = th.indexOf(t); if (j >= 0) x += (1.0 - 0.15 * i) * (1.0 - 0.15 * j) }
             if (ta.isNotEmpty() && th.isNotEmpty()) x /= sqrt(ta.size.toDouble() * th.size)
@@ -212,8 +227,19 @@ object ReadPredictor {
         }
         fun knn(b: Book): Double {
             if (hits.isEmpty()) return 0.0
-            val hs = hits.map { sim(b, it) }.sortedDescending().take(5).sum() / 5.0
-            val ms = if (misses.isEmpty()) 0.0 else misses.map { sim(b, it) }.sortedDescending().take(5).sum() / 5.0
+            fun top5(others: List<Book>): Double {
+                val top = DoubleArray(5)
+                for (other in others) {
+                    val x = sim(b, other) * evidence(user.getValue(other.id))
+                    if (x <= top[4]) continue
+                    var i = 4
+                    while (i > 0 && x > top[i - 1]) { top[i] = top[i - 1]; i-- }
+                    top[i] = x
+                }
+                return top.sum() / 5.0
+            }
+            val hs = top5(hits)
+            val ms = top5(misses)
             return hs - 0.5 * ms
         }
         val coread = HashMap<String, Double>()
@@ -253,7 +279,12 @@ object ReadPredictor {
                 // Yazarın az bilinen eserleri (Kafka'nın kısa öyküleri, Shakespeare'in az okunan oyunları) aynı
                 // yazardan bir kitap okundu diye öne fırlamasın: etki eserin bilinirliğiyle ölçeklenir.
                 val known = 0.4 + 0.6 * minOf(1.0, ln(1.0 + b.popularity) / 3.5)
-                if (ah > 0) s += 0.75 * (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * known else if (asn >= 2) s -= 0.8
+                if (ah > 0) {
+                    // Tek bir okunan eser tüm yazarı kanıtlamaz; en az iki isabet daha güçlü kanıttır.
+                    val strength = if (ah >= 2) 1.5 else 0.75
+                    val familiarity = if (ah >= 2) 1.0 - 0.25 * (1.0 - known) else known
+                    s += strength * (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * familiarity
+                } else if (asn >= 2) s -= 0.8
                 val ser = b.series
                 if (ser != null && (seriesHit[ser] ?: 0) > 0) {
                     s += 4.0
@@ -274,7 +305,7 @@ object ReadPredictor {
                     }
                     // Henüz az örneklenmiş türler için azalan keşif payı; tek tek eser/okur
                     // kimliklerine bağlı hiçbir özel ağırlık yoktur.
-                    s += 2.0 / sqrt((seen["c:" + b.category] ?: 0.0) + 1.0)
+                    s += 4.0 / sqrt((seen["c:" + b.category] ?: 0.0) + 1.0)
                 }
                 // Henüz örneklenmemiş bir yazara ait bir yanıt, birden çok aday
                 // hakkında bilgi verebilir. Sinyal iki gözlemden sonra yerini gerçek yanıtlara bırakır.
