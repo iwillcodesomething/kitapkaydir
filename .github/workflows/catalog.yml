@@ -50,9 +50,10 @@ jobs:
           python-version: "3.12"
 
       - name: Veri hattı testleri
-        # Kıyas kapsamı testi (test_benchmark.py) üretilen katalogu ölçer; üretimden sonra ayrıca koşar.
+        # Gömülü katalogu ölçen benchmark ve kanon testleri üretim sonrası zorunlu kalite kapısında koşar.
+        # Böylece değişen kaynak anlık görüntüsü, eski katalogu eşleştirme şartıyla üretimi engellemez.
         run: |
-          python -m unittest discover -s tools/catalog/tests -p "test_[!b]*.py" -v
+          python -m unittest discover -s tools/catalog/tests -p "test_[!bk]*.py" -v
           python -m unittest discover -s tools/coread/tests -v
 
       - name: Open Library önbelleğini geri yükle
