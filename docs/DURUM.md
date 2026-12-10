@@ -2,7 +2,7 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-10 — V3.5 devam ediyor; moderatör ek talimatı uygulanıyor. Aşağıdaki V3.5 ölçüm değerleri 63b3093 önizlemesinden (tarihsel); yeni commit'in CI sonuçları ayrı doğrulanacak. Profil-2 dosyası henüz yok; hedefler karşılanmadan V4'e geçilmez.
+**Son güncelleme:** 2026-12-10 — V3.5 devam ediyor; moderatör ek talimatı uygulanıyor. Son doğrulanmış Android CI: 9ed80fd, başarısız. Ölçüm geçmişi bu commit'in raporlarından; yeni motor ayarının yerel sonuçları V3.5.md'de ayrı belirtilir, CI kabulü beklenir. Profil-2 dosyası henüz yok; hedefler karşılanmadan V4'e geçilmez.
 **Şu anki sürüm:** V3.5 = `0.13.5-v3.5` (v3-5, PR → v3; V3 = `0.13.0-v3` PR #16 → v2; V2 = `0.12.0-v2` PR #15 → v1; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
 **Sıradaki:** V3.5'in karşılanmamış hedefleri, profil-2 dosyası gelince ölçüt 1, 2, 3, 5 ve 11 ölçümü; ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
@@ -35,8 +35,8 @@
 | Yinelenen / Türkçe başlık kaynağı doğrulanmamış / yazarsız | ölçülmedi | 0 / 0 / 0 (7674611) | | 0 / 0 / 0 |  | | | | | | | |
 | Aramanın ilk sonuç isabeti | ölçülmedi | 84/84 (%100) (7674611) | | 84/84 (%100) | 88/88 (%100) | | | | | | | |
 | Room 3→4 göçü | — | başarılı (7674611) | | başarılı (şema değişmedi, v4) |  | | | | | | | |
-| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 20 / 54 / 82 (7674611) | 40 / 76 / 90 (4e7f14f, tohum 20793) | 40 / 76 / 90 (08f524f) | 77 / 84 / 93 (taban 28 / 74 / 80) | | | | | | | |
-| Persona denemesi 50 ekran: cocuk_11 / genc_16 / yetiskin_35 | — | — | 94 / 90 / 74 | 94 / 90 / 74 | 85 / 82 / 83 (taban 92 / 69 / 76) | | | | | | | |
+| Kullanıcı denemesi 10 / 25 / 50 ekran (100 kitaplık okur) | 25 / 44 / 70 | 20 / 54 / 82 (7674611) | 40 / 76 / 90 (4e7f14f, tohum 20793) | 40 / 76 / 90 (08f524f) | 70 / 84 / 90 (9ed80fd) | | | | | | | |
+| Persona denemesi 50 ekran: cocuk_11 / genc_16 / yetiskin_35 | — | — | 94 / 90 / 74 | 94 / 90 / 74 | 84 / 77 / 86 (9ed80fd; taban 92 / 69 / 76) | | | | | | | |
 | 12 yaş persona ilk 300 kartta yetişkin kart | — | — | 0/300 | 0/300 | 0/300 | | | | | | | |
 | Önerilenler hit@20 (gerçekçi / cocuk / genç / yetişkin) | — | — | %100 / %100 / %100 / %90 | %100 / %100 / %100 / %90 | %100 / %100 / %100 / %90 | | | | | | | |
 | Açıklama doğruluğu | — | — | 800/800 | 800/800 | 800/800 | | | | | | | |
@@ -52,7 +52,7 @@
 | V3: hatırlatma metni TR / EN (yasaklı kelime) | — | — | — | 24 / 24 (0) |  | | | | | | | |
 | Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.27 (7674611) | | |  | | | | | | | |
 | V3.5: genel kurallar yazar / liste / seri (3.+ cilt görünme) | — | — | — | — | %96 / %90 / %0 (taban %62 / %20 / %100) | | | | | | | |
-| V3.5: kanon_okuru / kuyruk_okuru / tursever 50 ekran (kuru seri) | — | — | — | — | 76 (9) / 36 (11) / 63 (6) | | | | | | | |
+| V3.5: kanon_okuru / kuyruk_okuru / tursever 50 ekran (kuru seri) | — | — | — | — | 75 (12) / 38 (7) / 63 (6) (9ed80fd) | | | | | | | |
 | V3.5: profil-2 25. / 30. okunan kartı | — | — | — | — | ölçülemedi (dosya yok) | | | | | | | |
 
 ## Açık işler / bilinen sorunlar
@@ -61,7 +61,7 @@
   ölçülemedi; `KuyrukKesfiTest`'in iki testi dosya gelene kadar kırmızı (koşullu atlama yasak).
 - V3.5: simülasyon iddiası (V2 ölçüt 4) kanon katmanından sonra kanonik 10 okurda %76 / %73; bağımsız 30 okurda
   gerileme yok (KARARLAR #36) — moderatör kararı bekliyor. CI bu yüzden de kırmızı.
-- V3.5: kuyruk_okuru ≥ 70 ve kuru seri ≤ 5 henüz sağlanmadı; tursever 63 ve kuru seri 6; kanon kuru seri 9 (63b3093 tarihsel ölçümü). Önceki düşük test sınırları iptal; asıl hedefler CI'da zorunlu.
+- V3.5: kuyruk_okuru ≥ 70 ve kuru seri ≤ 5 henüz sağlanmadı; tursever 63 ve kuru seri 6; kanon kuru seri 12 (9ed80fd resmi ölçümü). Yeni motorun yerel sonuçları: kanon 76/5, tursever 70/4; kuyruk 37/10, CI doğrulaması henüz yok. Önceki düşük test sınırları iptal; asıl hedefler CI'da zorunlu.
 - V3.5: katalog iş akışına kanon katmanı, kaynak doğrulaması ve bağımsız denetim bağlandı; sonraki katalog üretiminde V3 tabanı yeniden ölçülüp ayrı commit'e yazılmadan motor ayarı yapılmaz.
 - V3.5: 6'lı ekranın son yuvası kısıtsız; bir ekranda aynı yazardan 2 kart olabilir (KARARLAR #34).
 

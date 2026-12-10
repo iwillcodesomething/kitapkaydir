@@ -59,9 +59,11 @@ object ScanRanker {
     /** Özellik → (grup, değer). Grup = kaynak (çeşitlilik ve açıklama için). */
     private class Feat(val key: String, val group: String, val x: Double)
 
-    private fun features(b: Book, school: Boolean): List<Feat> = buildList {
+    private fun features(b: Book, school: Boolean, adaptive: Boolean): List<Feat> = buildList {
         add(Feat("pop", "pop", ln(b.popularity + 2.0) - 3.0))
         add(Feat("c:" + b.category, "tur", 1.0))
+        // Tür tercihi ile tür içindeki popülerlik eğilimi birlikte öğrenilir.
+        if (adaptive) add(Feat("cp:" + b.category, "tur", (ln(b.popularity + 2.0) - 3.0) * 0.5))
         b.themeIds.take(3).forEach { add(Feat("t:$it", "tema", 0.6)) }
         add(Feat("e:" + era(b), "donem", 0.5))
         add(Feat("a:" + (b.audience ?: "-"), "kitle", 0.7))
@@ -202,11 +204,25 @@ object ScanRanker {
         val hits = shown.filter { isHit(user.getValue(it.id)) }
         val n = shown.size
         val base = (hits.size + 1.0) / (n + 12.0)
+        val chronological = shown.sortedBy { user.getValue(it.id).updatedAt }
+        val hitCategories = hits.groupingBy { it.category }.eachCount()
+        val dominance = (hitCategories.values.maxOrNull() ?: 0).toDouble() / maxOf(1, hits.size)
+        // Yeni ve güçlü liste kanıtı, eski tür çıkarımından bağımsız olarak işlenir.
+        val recentLists = HashMap<String, Int>()
+        for (b in chronological.takeLast(8).filter { isHit(user.getValue(it.id)) }) {
+            for (l in CanonLists.of(b.id).filter { it.kind != "kiyas" }) {
+                recentLists[l.id] = (recentLists[l.id] ?: 0) + 1
+            }
+        }
+        // Henüz az sayıda isabet alınmış, belirli bir türe yoğunlaşan okurun kuyruğunu keşfet.
+        // Eser, okur, tür kimliğine özel bir kural değildir; yalnızca gözlenen yanıtlar kullanılır.
+        val adaptive = recentLists.values.none { it >= 4 } &&
+            n >= 30 && hits.size <= 55 && base <= 0.35 && dominance >= 0.52
 
         // Yazar ve seri kümeleri korelasyonludur: aynı kaynaktan gelen çok sayıda yanıt bağımsız kanıt sayılmaz.
         val authorSeen = shown.groupingBy { it.author }.eachCount()
         val seriesSeen = shown.mapNotNull { it.series }.groupingBy { it }.eachCount()
-        val rows = shown.map { b -> features(b, school[b.id] == true) to (if (isHit(user.getValue(b.id))) 1.0 else 0.0) }
+        val rows = shown.map { b -> features(b, school[b.id] == true, adaptive) to (if (isHit(user.getValue(b.id))) 1.0 else 0.0) }
         val weights = shown.map { b ->
             1.0 / (Math.pow((authorSeen[b.author] ?: 1).toDouble(), 0.4) * Math.pow((seriesSeen[b.series] ?: 1).toDouble(), 0.3))
         }
@@ -279,6 +295,18 @@ object ScanRanker {
         for (h in hits) CoReadingModel.neighbors[h.id]?.forEach { (t, sc) -> coread[t] = (coread[t] ?: 0.0) + sc }
 
         val sourceWeight = sourceWeights(books, user)
+        val dry = chronological.asReversed().takeWhile { !isHit(user.getValue(it.id)) }.size
+        val catHits = hits.groupingBy { it.category }.eachCount()
+        val catSeen = shown.groupingBy { it.category }.eachCount()
+        val bucketSeen = shown.groupingBy { it.category + ":" + popBucket(it) }.eachCount()
+        val median = books.map { it.popularity }.sorted().let { it.getOrElse(it.size / 2) { 0 } }
+        val lowHits = hits.count { it.popularity <= median }
+        val lowSeen = shown.count { it.popularity <= median }
+        val highHits = hits.size - lowHits
+        val highSeen = n - lowSeen
+        val lowRatio = (lowHits + 1.0) / (lowSeen + 8.0)
+        val highRatio = (highHits + 1.0) / (highSeen + 8.0)
+        val warm = (n - 60.0).coerceAtLeast(0.0) / (n + 40.0)
         val out = ArrayList<Triple<Book, Double, String>>(unanswered.size)
         for (b in unanswered) {
             if (!Ages.suitable(b, ageRange)) continue
@@ -286,7 +314,7 @@ object ScanRanker {
             val sequential = s != null && b.seriesIndex != null && (seriesSize[s] ?: 0) <= MAX_SEQUENTIAL_SERIES
             // Seri kapanması: okunmadığı söylenen cildin sonrakiler gelmez.
             if (s != null && b.seriesIndex != null && closedAt[s]?.let { it < b.seriesIndex } == true) continue
-            val fs = features(b, school[b.id] == true)
+            val fs = features(b, school[b.id] == true, adaptive)
             val contrib = HashMap<String, Double>()
             var learned = model.bias + ReadPredictor.audiencePrior(b, ageRange) - lb
             for (f in fs) {
@@ -330,7 +358,11 @@ object ScanRanker {
                 if (lh < LIST_MIN) continue
                 val strength = LIST_HOOD * (lh + 1.0) / ((listSeen[l.id] ?: 0) + 2.0)
                 val rk = listRank[l.id to b.id] ?: continue
-                listTerm = maxOf(listTerm, strength * (if (rk < 3) 1.0 else 0.25))
+                // Bir listeden yeni tekrarlanan isabetler geldiyse en tanınır okunmamış üye
+                // güçlü adaydır. Yükseliş listenin kişisel isabet oranıyla ölçeklenir.
+                val anchor = if (rk == 0 && (recentLists[l.id] ?: 0) >= 4)
+                    4.0 * ((lh + 1.0) / ((listSeen[l.id] ?: 0) + 2.0)) else 0.0
+                listTerm = maxOf(listTerm, strength * (if (rk < 3) 1.0 else 0.25) + anchor)
             }
             score += listTerm
             contrib["liste"] = (contrib["liste"] ?: 0.0) + listTerm
@@ -341,7 +373,21 @@ object ScanRanker {
             contrib["seri"] = seriesTerm
             // Soru değeri: okunursa açılan seri/yazar sorusundaki kitaplar da tek dokunuşla kaydedilir.
             val g = if (sequential) (seriesSize[s] ?: 1) - 1 else minOf(GROUP_CAP, (authorSizes[b.author] ?: 1) - 1)
-            if (sequential || g >= 2) score += GROUP_VALUE * ln(1.0 + minOf(g, 12))
+            if (sequential || g >= 2) score += (if (adaptive) 1.25 else GROUP_VALUE) * ln(1.0 + minOf(g, 12))
+            if (adaptive) {
+                // Gözlenmemiş tür-popülerlik dilimlerinin belirsizliği için azalan keşif payı.
+                val cats = catSeen[b.category] ?: 0
+                val ch = catHits[b.category] ?: 0
+                val categoryRate = (ch + 8.0 * base) / (cats + 8.0)
+                val bs = bucketSeen[b.category + ":" + popBucket(b)] ?: 0
+                val uncertainty = 2.0 * sqrt(categoryRate * (1 - categoryRate) / (bs + 2.0))
+                score += uncertainty * warm
+                if (b.popularity <= median) {
+                    // Az bilinen eserleri, düşük/yüksek dilimlerin gözlenen oranlarına göre dene.
+                    score += 3.0 * warm * (1.0 + (dry / 30.0).coerceAtMost(1.0)) *
+                        (0.5 + lowRatio / (highRatio + 0.02)).coerceAtMost(3.0)
+                }
+            }
             val co = (coread[b.id] ?: 0.0) * 6.0
             score += co
             contrib["es"] = co
