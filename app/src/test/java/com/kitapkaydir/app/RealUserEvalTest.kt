@@ -129,8 +129,7 @@ class RealUserEvalTest {
         println(out)
         // Asgari beklentiler (regresyon koruması).
         assertTrue("okunan kitaplar ilgi çekmeyenlerden üstte olmalı", readP.average() < niP.average())
-        // V2 ölçüt 5 (≥ %81) ve V3.5 ölçüt 6 (≥ 13/19) karşılanamadı (KARARLAR.md #35); V3.5 tabanının (12/19)
-        // altına düşülmemesi zorunludur.
-        assertTrue("gerçek kullanıcı isabeti V3.5 tabanının (12/19) altına düşmemeli: $hit30/${readIds.size}", hit30 >= 12)
+        // V3.5 ölçüt 6 gerçek kabul hedefi; taban sonucu hedef yerine geçmez.
+        assertTrue("V3.5 ölçüt 6: gerçek kullanıcı isabeti ≥ 13/19: $hit30/${readIds.size}", hit30 >= 13)
     }
 }

@@ -6,6 +6,7 @@ import com.kitapkaydir.app.data.UserBook
 import com.kitapkaydir.app.data.themeIds
 import com.kitapkaydir.app.domain.CanonLists
 import com.kitapkaydir.app.domain.Recommender
+import com.kitapkaydir.app.domain.ScanRanker
 import java.io.File
 import kotlin.random.Random
 import org.json.JSONObject
@@ -41,8 +42,12 @@ class V35Eval(private val books: List<Book>) {
 
     private fun profile2(): Profile {
         val text = V35Eval::class.java.getResourceAsStream("/gercek/profil-2.json")?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-            ?: throw AssertionError("gercek/profil-2.json yok: Ekrem'in yedeği (kitapkaydir-yedek.json) anonimleştirilip " +
-                "app/src/test/resources/gercek/profil-2.json olarak eklenmeli. Ölçüt 1, 2, 3, 5 ve aşırı uyum raporu buna bağlı.")
+            ?: run {
+                val message = "gercek/profil-2.json yok: ölçüt 1, 2, 3, 5 ve aşırı uyum ölçülemedi."
+                write("tekrar-oynatma-raporu.md", "# Profil-2 tekrar oynatma\n\n**KARŞILANAMADI:** $message\n")
+                write("asiri-uyum-raporu.md", "# Profil-2 aşırı uyum\n\n**KARŞILANAMADI:** $message\n")
+                throw AssertionError(message)
+            }
         val st = JSONObject(text).getJSONArray("statuses")
         val byId = books.associateBy { it.id }
         val cards = ArrayList<String>()
@@ -67,6 +72,20 @@ class V35Eval(private val books: List<Book>) {
     private fun maxUnreadPerAuthor(r: ScanReplay.Result, limit: Int): Pair<String, Int> =
         r.cards.take(limit).filter { !it.hit }.groupingBy { it.book.author }.eachCount().maxByOrNull { it.value }
             ?.toPair() ?: ("—" to 0)
+
+    private fun sourceWeights(r: ScanReplay.Result): Map<String, Double> {
+        val history = LinkedHashMap<String, UserBook>()
+        r.cards.forEachIndexed { i, c ->
+            history[c.book.id] = UserBook(c.book.id, if (c.hit) ReadingStatus.READ.name else ReadingStatus.NOT_READ.name, updatedAt = i.toLong())
+        }
+        return ScanRanker.sourceWeights(books, history)
+    }
+
+    private fun weightsText(w: Map<String, Double>): String =
+        w.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key}: ${"%.4f".format(it.value)}" }
+
+    private fun wins(weights: Map<String, Double>, source: String): Boolean =
+        weights.getValue(source) > weights.filterKeys { it != source }.values.maxOrNull()!!
 
     fun profil2Replay() {
         val p = profile2()
@@ -93,6 +112,9 @@ class V35Eval(private val books: List<Book>) {
         sb.appendLine("| Son okunan bulunduğu kart | ${base.hits.lastOrNull() ?: "—"} | $last | |")
         sb.appendLine("| Durma önerisi − son okunan | — | ${stopGap ?: "—"} | ≤ 90 |")
         sb.appendLine("| Okunmayan kartı en çok gösterilen yazar | $baseAuthor ($baseUnread) | $topAuthor ($topUnread) | ≤ 8 |")
+        val weights = sourceWeights(r)
+        sb.appendLine("\nÖğrenilmiş kaynak çarpanları (profil-2): ${weightsText(weights)}.")
+        sb.appendLine("Liste kaynağı kazanıyor: ${if (wins(weights, "liste")) "✅" else "KARŞILANAMADI"}.")
         sb.appendLine("\n## Motorun ilk 60 kartı\n")
         r.cards.take(60).forEachIndexed { i, c -> sb.appendLine("${i + 1}. ${if (c.hit) "✓ " else ""}${c.book.title} — ${c.book.author}${if (c.viaQuestion) " (soru)" else ""}") }
         write("tekrar-oynatma-raporu.md", sb.toString())
@@ -102,6 +124,7 @@ class V35Eval(private val books: List<Book>) {
         check("V3.5 ölçüt 1: 30. okunan ≤ 250. kart (ölçülen $r30)", r30 != null && r30 <= 250)
         check("V3.5 ölçüt 2: en uzun kuru seri ≤ 60 (ölçülen ${r.longestDry(30)})", r.longestDry(30) <= 60)
         check("V3.5 ölçüt 3: durma önerisi son okunandan sonra ≤ 90 kart (ölçülen $stopGap)", stopGap != null && stopGap <= 90)
+        check("V3.5 ek talimat 3: profil-2 liste kaynağı en yüksek kişisel ağırlığa sahip", wins(weights, "liste"))
         check("V3.5 ölçüt 5: tek yazardan okunmayan kart ≤ 8 (ölçülen $topAuthor $topUnread)", topUnread <= 8)
     }
 
@@ -123,7 +146,7 @@ class V35Eval(private val books: List<Book>) {
         val (fb, rb) = rate(b)
         val diff = kotlin.math.abs(ra - rb)
         write("asiri-uyum-raporu.md", "# Aşırı uyum raporu (V3.5)\n\nProfil-2 okunanları tohum 35 ile ikiye bölündü " +
-            "(A: ${a.size}, B: ${b.size}). Ayar yalnızca A'ya bakılarak yapıldı; B ölçüm yarısı. Her yarı tek başına kahin.\n\n" +
+            "(A: ${a.size}, B: ${b.size}). A ayar, B ölçüm yarısıdır; profil-2 ulaşmadan yapılan motor ayarı bu iki yarıya da bakmadı. Her yarı tek başına kahin.\n\n" +
             "| Yarı | İlk 250 kartta bulunan | Oran |\n|---|---:|---:|\n| A (ayar) | $fa/${a.size} | %${"%.1f".format(ra)} |\n" +
             "| B (ölçüm) | $fb/${b.size} | %${"%.1f".format(rb)} |\n\nFark: **${"%.1f".format(diff)} puan** (sınır ≤ 15).\n\n" +
             "Motor kodunda ve veri kurallarında profil-2 kitap kimliği yoktur (CI denetimi: `git grep`).\n")
@@ -246,12 +269,15 @@ class V35Eval(private val books: List<Book>) {
 
     // ---------------------------------------------------------------- Personalar (ölçüt 7, 8, 10, 11)
 
-    data class Walk(val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int)
+    data class Walk(val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int, val allSchool300: Int, val allCards: Int, val weights: Map<String, Double>)
 
     private fun walk(name: String, age: String?, read: Set<String>): Walk {
         val r = ScanReplay.run(books, read, Int.MAX_VALUE, age, maxScreens = 50)
         val grid = r.cards.filter { !it.viaQuestion }.take(300)
-        return Walk(name, r.foundAtScreen(10), r.foundAtScreen(50), r.longestDryScreens(50), grid.count { Personas.schoolOrigin(it.book) }, grid.size)
+        val all = r.cards.take(300)
+        return Walk(name, r.foundAtScreen(10), r.foundAtScreen(50), r.longestDryScreens(50),
+            grid.count { Personas.schoolOrigin(it.book) }, grid.size,
+            all.count { Personas.schoolOrigin(it.book) }, all.size, sourceWeights(r))
     }
 
     /** Gerçekçi okur, V2 ve V3.5 personalarının 50 ekranlık yürüyüşleri. */
@@ -266,20 +292,21 @@ class V35Eval(private val books: List<Book>) {
         val w = walks.associateBy { it.name }
         val sb = StringBuilder("# V3.5 personaları (ölçüt 7, 8, 10, 11)\n\n6'lı hızlı tarama, 50 ekran, ekransız tekrar oynatma " +
             "(ekranla birebir aynı; UserWalkthroughTest doğrular). Tohum $MEASURE_SEED.\n\n")
-        sb.appendLine("| Okur | 10 ekran | 50 ekran | En uzun kuru seri (ekran) | İlk 300 ızgara kartında okul kökenli |")
-        sb.appendLine("|---|---:|---:|---:|---:|")
-        walks.forEach { sb.appendLine("| ${it.name} | ${it.at10} | ${it.at50} | ${it.dry} | ${it.school300}/${it.cards} |") }
+        sb.appendLine("| Okur | 10 ekran | 50 ekran | En uzun kuru seri (ekran) | İlk 300 ızgara kartında okul kökenli | İlk 300 gösterilen kartta okul kökenli |")
+        sb.appendLine("|---|---:|---:|---:|---:|---:|")
+        walks.forEach { sb.appendLine("| ${it.name} | ${it.at10} | ${it.at50} | ${it.dry} | ${it.school300}/${it.cards} | ${it.allSchool300}/${it.allCards} |") }
+        sb.appendLine("\n## Kişisel kaynak çarpanları (yüksekten düşüğe)")
+        walks.forEach { sb.appendLine("- ${it.name}: ${weightsText(it.weights)}") }
         val kanon = w.getValue("kanon_okuru")
         val tur = w.getValue("tursever")
         sb.appendLine("\nDenge (ölçüt 11): kanon_okuru − tursever 50 ekran farkı **${kotlin.math.abs(kanon.at50 - tur.at50)}** (≤ 15).")
-        // Ölçüt durumu: hedef tutmuyorsa rapora KARŞILANAMADI yazılır ve V3.5 sonunda ölçülen değer gerileme sınırı
-        // olarak iddia edilir (gerekçe: docs/KARARLAR.md #35; V2 ölçüt 5 ile aynı uygulama). Hedefler değişmedi.
+        // Her hedef, ölçülen değerle karşılaştırılır ve özgün hedefle CI'da iddia edilir.
         val kuyruk = w.getValue("kuyruk_okuru")
         sb.appendLine("\n## Ölçüt durumu\n")
         sb.appendLine("| Ölçüt | Hedef | Ölçülen | Durum |")
         sb.appendLine("|---|---|---:|---|")
         fun row(name: String, goal: String, value: Int, ok: Boolean) {
-            sb.appendLine("| $name | $goal | $value | ${if (ok) "✅" else "**KARŞILANAMADI** (KARARLAR #35)"} |")
+            sb.appendLine("| $name | $goal | $value | ${if (ok) "✅" else "**KARŞILANAMADI**"} |")
         }
         row("7: kanon_okuru 50 ekran", "≥ 70", kanon.at50, kanon.at50 >= 70)
         row("7: kanon_okuru kuru seri (ekran)", "≤ 5", kanon.dry, kanon.dry <= 5)
@@ -287,21 +314,24 @@ class V35Eval(private val books: List<Book>) {
         row("7: kuyruk_okuru kuru seri (ekran)", "≤ 5", kuyruk.dry, kuyruk.dry <= 5)
         row("10: tursever 50 ekran", "≥ 70", tur.at50, tur.at50 >= 70)
         row("10: tursever kuru seri (ekran)", "≤ 5", tur.dry, tur.dry <= 5)
-        row("10: tursever ilk 300 kartta okul kökenli (%)", "≤ 25", tur.school300 * 100 / maxOf(1, tur.cards), tur.school300 * 4 <= tur.cards)
+        row("10: tursever ilk 300 kartta okul kökenli (%)", "≤ 25", tur.allSchool300 * 100 / maxOf(1, tur.allCards), tur.allCards == 300 && tur.allSchool300 * 4 <= 300)
         row("11: kanon_okuru − tursever farkı", "≤ 15", kotlin.math.abs(kanon.at50 - tur.at50), kotlin.math.abs(kanon.at50 - tur.at50) <= 15)
         row("11: tursever ≥ V3.5 tabanı (47)", "≥ 47", tur.at50, tur.at50 >= 47)
         row("11: yetiskin_35 ≥ V3.5 tabanı (76)", "≥ 76", w.getValue("yetiskin_35").at50, w.getValue("yetiskin_35").at50 >= 76)
+        sb.appendLine("\nTürseverde tür kaynağı kazanıyor: ${if (wins(tur.weights, "tur")) "✅" else "KARŞILANAMADI"}.")
         write("persona-v35-raporu.md", sb.toString())
+        check("V3.5 ek talimat 3: boş geçmişte altı kaynak eşit", ScanRanker.sourceWeights(books, emptyMap()).values.toSet() == setOf(1.0))
+        check("V3.5 ek talimat 3: tursever tür kaynağı en yüksek kişisel ağırlığa sahip", wins(tur.weights, "tur"))
         // Karşılanan ölçütler: hedefin kendisi iddia edilir.
         check("V3.5 ölçüt 7: kanon_okuru 50 ekranda ≥ 70 (ölçülen ${kanon.at50})", kanon.at50 >= 70)
-        check("V3.5 ölçüt 10: tursever ilk 300 kartta okul kökenli ≤ %25 (ölçülen ${tur.school300}/${tur.cards})",
-            tur.school300 * 4 <= tur.cards)
-        // Karşılanamayan ölçütler: gerileme sınırı = V3.5 sonunda ölçülen değer (KARARLAR #35).
-        check("V3.5 ölçüt 7 (gerileme): kanon_okuru kuru seri ≤ 9 ekran (ölçülen ${kanon.dry})", kanon.dry <= 9)
-        check("V3.5 ölçüt 7 (gerileme): kuyruk_okuru 50 ekranda ≥ 36 (ölçülen ${kuyruk.at50})", kuyruk.at50 >= 36)
-        check("V3.5 ölçüt 7 (gerileme): kuyruk_okuru kuru seri ≤ 11 ekran (ölçülen ${kuyruk.dry})", kuyruk.dry <= 11)
-        check("V3.5 ölçüt 10 (gerileme): tursever 50 ekranda ≥ 63 (ölçülen ${tur.at50})", tur.at50 >= 63)
-        check("V3.5 ölçüt 10 (gerileme): tursever kuru seri ≤ 6 ekran (ölçülen ${tur.dry})", tur.dry <= 6)
+        check("V3.5 ölçüt 10: tursever ilk 300 kartta okul kökenli ≤ %25 (ölçülen ${tur.allSchool300}/${tur.allCards})",
+            tur.allCards == 300 && tur.allSchool300 * 4 <= 300)
+        // Moderatör ek talimatı: karşılanmayan hedefler CI'da da kırmızı kalır.
+        check("V3.5 ölçüt 7: kanon_okuru kuru seri ≤ 5 (ölçülen ${kanon.dry})", kanon.dry <= 5)
+        check("V3.5 ölçüt 7: kuyruk_okuru 50 ekran ≥ 70 (ölçülen ${kuyruk.at50})", kuyruk.at50 >= 70)
+        check("V3.5 ölçüt 7: kuyruk_okuru kuru seri ≤ 5 (ölçülen ${kuyruk.dry})", kuyruk.dry <= 5)
+        check("V3.5 ölçüt 10: tursever 50 ekran ≥ 70 (ölçülen ${tur.at50})", tur.at50 >= 70)
+        check("V3.5 ölçüt 10: tursever kuru seri ≤ 5 (ölçülen ${tur.dry})", tur.dry <= 5)
         // Ölçüt 11: profil-2 kazanımları tursever ve yetiskin_35'i V3.5 tabanının (543d8aa) altına düşüremez.
         check("V3.5 ölçüt 11: tursever V3.5 tabanının (47) altına düşmemeli (ölçülen ${tur.at50})", tur.at50 >= 47)
         check("V3.5 ölçüt 11: yetiskin_35 V3.5 tabanının (76) altına düşmemeli (ölçülen ${w.getValue("yetiskin_35").at50})",

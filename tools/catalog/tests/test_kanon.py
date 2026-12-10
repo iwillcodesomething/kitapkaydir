@@ -37,7 +37,14 @@ class KanonTest(unittest.TestCase):
 
     def test_indirilen_kaynaklar_adres_ve_tarih_tasir(self):
         for lid, _, rel, _ in kanon.LISTS:
+            if rel.startswith("listeler/"):
+                # Elle aktarılmış ham liste anlık görüntüsü de kaynağını ve tarihini taşımalı.
+                raw = (HERE / "kanon" / rel).read_text(encoding="utf-8")
+                self.assertRegex(raw, r"(?m)^# Kaynak: https://", lid)
+                self.assertRegex(raw, r"(?m)^# Alınış: \d{4}-\d{2}-\d{2}", lid)
+                continue
             if not rel.endswith(".json.gz"):
+                self.assertEqual(lid, "turk_okur_200", "Yalnızca iç kıyas listesi haricî kaynak değil")
                 continue
             with gzip.open(HERE / "kanon" / rel, "rt", encoding="utf-8") as f:
                 d = json.load(f)
@@ -74,3 +81,4 @@ class KanonTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

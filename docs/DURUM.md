@@ -2,9 +2,9 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-09 — V3.5 (Motor v4, kuyruk keşfi) tamamlandı: yazar/liste/seri kuralları, gerçekçi okur ve yaş personaları hedefte; profil-2 dosyası gelmediği için ölçüt 1, 2, 3, 5 ölçülemedi; ölçüt 6, 7 (kuyruk, kuru seriler), 10 (tursever 50 ekran/kuru seri) ve simülasyon iddiası KARŞILANAMADI (KARARLAR #35, #36).
+**Son güncelleme:** 2026-12-10 — V3.5 devam ediyor; moderatör ek talimatı uygulanıyor. Aşağıdaki V3.5 ölçüm değerleri 63b3093 önizlemesinden (tarihsel); yeni commit'in CI sonuçları ayrı doğrulanacak. Profil-2 dosyası henüz yok; hedefler karşılanmadan V4'e geçilmez.
 **Şu anki sürüm:** V3.5 = `0.13.5-v3.5` (v3-5, PR → v3; V3 = `0.13.0-v3` PR #16 → v2; V2 = `0.12.0-v2` PR #15 → v1; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
-**Sıradaki:** profil-2 dosyası gelince V3.5 ölçüt 1, 2, 3, 5 ölçümü (CI kendiliğinden); ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
+**Sıradaki:** V3.5'in karşılanmamış hedefleri, profil-2 dosyası gelince ölçüt 1, 2, 3, 5 ve 11 ölçümü; ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -15,7 +15,7 @@
 | V1 | Katalog kapsamı ve arama | v1 / PR #14 | ✅ PR #14 `yol-haritasi`'na birleşti (2026-12-09) |
 | V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | v2 / PR #15 (→ v1) | ✅ 9/10 ölçüt; ölçüt 5 KARŞILANAMADI; moderatör kabulü bekliyor |
 | V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | v3 / PR #16 (→ v2) | ✅ 7/7 ölçüt; moderatör kabulü bekliyor |
-| V3.5 | Motor v4: kuyruk keşfi, kanon katmanı, tanınır başlık | v3-5 / PR (→ v3) | ⚠️ ölçüt 4, 8 (persona), 9, 11 ✅; 1, 2, 3, 5 ölçülemedi (profil-2 yok); 6, 7, 10, simülasyon KARŞILANAMADI |
+| V3.5 | Motor v4: kuyruk keşfi, kanon katmanı, tanınır başlık | v3-5 / PR #17 (→ v3) | ⚠️ ölçüt 4, 8 (persona), 9, 11 ✅; 1, 2, 3, 5 ölçülemedi (profil-2 yok); 6, 7, 10, simülasyon KARŞILANAMADI |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | — | ⬜ |
 | V5 | Veri güvenliği, yedekleme, isteğe bağlı senkron | — | ⬜ |
 | V6 | Çocuk güvenliği, içerik uygunluğu, gizlilik | — | ⬜ |
@@ -61,9 +61,8 @@
   ölçülemedi; `KuyrukKesfiTest`'in iki testi dosya gelene kadar kırmızı (koşullu atlama yasak).
 - V3.5: simülasyon iddiası (V2 ölçüt 4) kanon katmanından sonra kanonik 10 okurda %76 / %73; bağımsız 30 okurda
   gerileme yok (KARARLAR #36) — moderatör kararı bekliyor. CI bu yüzden de kırmızı.
-- V3.5: kuyruk_okuru ≥ 70 bu katalogda ulaşılamaz (kahin 21–42); tursever 63; kanon kuru seri 9 (KARARLAR #35).
-- V3.5: haftalık/elle katalog işi (`catalog.yml`) `kanon/kanon.py`'yi çalıştırmıyor → yeni katalogda kanon başlık ve
-  kitle düzeltmeleri kaybolur; iş akışına adım eklenmeli.
+- V3.5: kuyruk_okuru ≥ 70 ve kuru seri ≤ 5 henüz sağlanmadı; tursever 63 ve kuru seri 6; kanon kuru seri 9 (63b3093 tarihsel ölçümü). Önceki düşük test sınırları iptal; asıl hedefler CI'da zorunlu.
+- V3.5: katalog iş akışına kanon katmanı, kaynak doğrulaması ve bağımsız denetim bağlandı; sonraki katalog üretiminde V3 tabanı yeniden ölçülüp ayrı commit'e yazılmadan motor ayarı yapılmaz.
 - V3.5: 6'lı ekranın son yuvası kısıtsız; bir ekranda aynı yazardan 2 kart olabilir (KARARLAR #34).
 
 - V1: 194/200 kıyas; altı eksik eser (Gulliver'in Gezileri, Görünmez Adam, Bin Muhteşem Güneş, Devlet, Prens, Steve Jobs) sonraki normal katalog zenginleştirmelerinde araştırılacak. Zorunlu 10 eserin tamamı ve Ekrem'in 39 seçimi mevcut.
@@ -91,3 +90,4 @@
       14 gün kesintisiz** gerekir — listeyi şimdiden topla.
 - [ ] AdMob hesabı ve uygulama/birim kimlikleri (V8). Firebase projesi isteğe bağlı (V5).
 - [ ] Gizlilik politikası için iletişim e-postası (V6).
+

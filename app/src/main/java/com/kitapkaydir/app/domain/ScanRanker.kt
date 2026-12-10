@@ -131,6 +131,56 @@ object ScanRanker {
         return Model(w, curv.mapValues { 1.0 / it.value }, bias)
     }
 
+    /** Geçmiş cevaplar üzerinden eşit önselle kaynak isabeti öğrenilir.
+     * Bir kaynağa kredi vermek için o karttan ÖNCEki gözlemlerle adaylık oluşmuş olmalı.
+     * Birden fazla kaynak aynı kartı önerdiyse kanıt bölünür. Kartın sonucu önceki adaylığı değiştiremez.
+     */
+    fun sourceWeights(books: List<Book>, user: Map<String, UserBook>): Map<String, Double> {
+        val sources = listOf("liste", "yazar", "seri", "tur", "tema", "pop")
+        val evidence = sources.associateWith { doubleArrayOf(2.0, 2.0) }
+        val byId = books.associateBy { it.id }
+        val popMedian = books.map { it.popularity }.sorted().let { it.getOrElse(it.size / 2) { 0 } }
+        val authors = HashSet<String>()
+        val series = HashSet<String>()
+        val lists = HashMap<String, Int>()
+        val categories = HashMap<String, Int>()
+        val themes = HashMap<String, Int>()
+        val ordered = user.values.sortedBy { it.updatedAt }
+        for (u in ordered) {
+            val b = byId[u.bookId] ?: continue
+            val memberships = CanonLists.of(b.id).filter { it.kind != "kiyas" }
+            val ts = b.themeIds.take(3)
+            val active = buildList {
+                if (memberships.any { (lists[it.id] ?: 0) >= 2 }) add("liste")
+                if (b.author in authors) add("yazar")
+                if (b.series in series && b.seriesIndex != null) add("seri")
+                if ((categories[b.category] ?: 0) >= 2) add("tur")
+                if (ts.any { (themes[it] ?: 0) >= 2 }) add("tema")
+                if (b.popularity > popMedian) add("pop")
+            }
+            val hit = isHit(u)
+            for (key in active) evidence.getValue(key)[if (hit) 0 else 1] += 1.0 / active.size
+            if (hit) {
+                authors += b.author
+                b.series?.let { series += it }
+                memberships.forEach { lists[it.id] = (lists[it.id] ?: 0) + 1 }
+                categories[b.category] = (categories[b.category] ?: 0) + 1
+                ts.forEach { themes[it] = (themes[it] ?: 0) + 1 }
+            }
+        }
+        // Oran tek başına çok az gözlenen kaynağı gereğinden fazla ödüllendirebilir.
+        // Her kaynağa aynı Beta(2,2) önseli ve aynı destek düzenlemesi uygulanır.
+        val means = evidence.mapValues { (_, v) ->
+            val seen = v[0] + v[1] - 4.0
+            v[0] / (v[0] + v[1]) * Math.pow(1.0 + seen, 0.8)
+        }
+        val mean = means.values.average().coerceAtLeast(0.01)
+        // Aynı normalizasyon tüm kaynaklar için; üstünlük yalnızca gözlenen isabetten gelir.
+        // Az yanıt varken kişiselleştirmenin ikinci katmanını devreye sokma.
+        val trust = (ordered.size - 60.0).coerceAtLeast(0.0) / (ordered.size + 40.0)
+        return means.mapValues { (_, v) -> 1.0 + ((v / mean).coerceIn(0.4, 2.0) - 1.0) * 0.30 * trust }
+    }
+
     fun rank(
         books: List<Book>,
         user: Map<String, UserBook>,
@@ -228,6 +278,7 @@ object ScanRanker {
         val coread = HashMap<String, Double>()
         for (h in hits) CoReadingModel.neighbors[h.id]?.forEach { (t, sc) -> coread[t] = (coread[t] ?: 0.0) + sc }
 
+        val sourceWeight = sourceWeights(books, user)
         val out = ArrayList<Triple<Book, Double, String>>(unanswered.size)
         for (b in unanswered) {
             if (!Ages.suitable(b, ageRange)) continue
@@ -295,6 +346,13 @@ object ScanRanker {
             score += co
             contrib["es"] = co
             score += ((b.id.hashCode().toLong() * 31 + seed).mod(1000L)) / 1000.0 * 0.05
+            // Öğrenilmiş kaynak güveni, kartın kaynak katkılarının büyüklüğünü değiştirir.
+            for ((source, weight) in sourceWeight) {
+                val contribution = contrib[source] ?: continue
+                val adjusted = if (contribution > 0.0) contribution * weight else contribution
+                score += adjusted - contribution
+                contrib[source] = adjusted
+            }
             // Kitabı öneren kaynaklar: en güçlü katkının en az yarısını veren kaynaklar (çok kaynaklı aday).
             val top = contrib.values.maxOrNull() ?: 0.0
             val sources = contrib.entries.filter { it.value > 0.3 && it.value >= top * SOURCE_SHARE }
