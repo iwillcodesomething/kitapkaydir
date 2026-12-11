@@ -36,6 +36,13 @@ object ReadPredictor {
     private const val PAGE_CATEGORY_PENALTY = 2.0
     /** Okunan kitaplara tema/yazar/tür benzerliği (komşuluk) ağırlığı. */
     private const val NEIGHBOR_WEIGHT = 1.0
+    /**
+     * Çok eserli yazarın keşif değeri (V3.5 devam): hiç okunmamış yazar için "bu okur yazarı seviyor" önseli ve
+     * sonsal olasılık × log(kalan eser) teriminin ağırlığı. Laboratuvar: simülasyonda kanonik 10 okurda gerçekçi
+     * %77,1 → %78,1, zevkli %74,8 → %77,1; bağımsız 30 okurda %83,6 → %84,7 ve %78,7 → %80,5.
+     */
+    private const val AUTHOR_PRIOR = 0.35
+    private const val AUTHOR_VOI = 6.0
 
     /** Keşfet reddi, arşivdeki açık "okumadım" yanıtı kadar kesin bir okuma geçmişi gözlemi değildir. */
     private fun evidence(u: UserBook): Double =
@@ -284,7 +291,16 @@ object ReadPredictor {
                     val strength = if (ah >= 2) 1.5 else 0.75
                     val familiarity = if (ah >= 2) 1.0 - 0.25 * (1.0 - known) else known
                     s += strength * (1.5 + 3.0 * (ah + 1.0) / (asn + 2.0)) * familiarity
-                } else if (asn >= 2) s -= 0.8
+                } else if (asn >= 2) {
+                    s -= 0.8
+                    if (!quickScan) {
+                        // Çok eserli yazar: birkaç "okumadım" yazarın tamamını kapatmaz. Yazarı seven okurun eserlerin
+                        // yaklaşık yarısını okuduğu varsayımıyla sonsal "seviyor" olasılığı × kalan eser sayısının logu.
+                        val liked = AUTHOR_PRIOR * Math.pow(0.5, asn.toDouble())
+                        val post = liked / (liked + 1.0 - AUTHOR_PRIOR)
+                        s += AUTHOR_VOI * post * ln(1.0 + ((authorSizes[b.author] ?: 1) - asn).coerceAtLeast(0))
+                    }
+                }
                 val ser = b.series
                 if (ser != null && (seriesHit[ser] ?: 0) > 0) {
                     s += 4.0

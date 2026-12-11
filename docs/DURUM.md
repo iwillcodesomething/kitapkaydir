@@ -2,7 +2,7 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-10 — V3.5 devam ediyor; moderatör ek talimatı uygulanıyor. Son doğrulanmış Android CI: 9ed80fd, başarısız. Ölçüm geçmişi bu commit'in raporlarından; yeni motor ayarının yerel sonuçları V3.5.md'de ayrı belirtilir, CI kabulü beklenir. Profil-2 dosyası henüz yok; hedefler karşılanmadan V4'e geçilmez.
+**Son güncelleme:** 2026-12-11 — V3.5 devam dalı `v3-5-devam` (→ v3-5): çok eserli yazar düzeltmesi (KARARLAR #41) ve CI iyileştirmesi (#42). V3.5'in açık ölçütleri Ekrem/moderatör kararı ve profil-2 dosyasını beklerken V4–V9 yığılmış dallarda ilerletiliyor (#42). Son doğrulanmış Android CI: 9ed80fd, başarısız.
 **Şu anki sürüm:** V3.5 = `0.13.5-v3.5` (v3-5, PR → v3; V3 = `0.13.0-v3` PR #16 → v2; V2 = `0.12.0-v2` PR #15 → v1; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
 **Sıradaki:** V3.5'in karşılanmamış hedefleri, profil-2 dosyası gelince ölçüt 1, 2, 3, 5 ve 11 ölçümü; ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
@@ -42,7 +42,7 @@
 | Açıklama doğruluğu | — | — | 800/800 | 800/800 | 800/800 | | | | | | | |
 | Kapsam göstergesi en büyük hata | — | — | 12 puan | 12 puan | 11 puan (eğri yeniden kestirildi) | | | | | | | |
 | Soru ekranında dokunuş kaybı | — | — | 0 | 0 | 0 | | | | | | | |
-| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %77 / %86 (7674611) | %78 / %84 | %78 / %84 | %73 / %76 — katalog kaynaklı okur kayması (KARARLAR #36) | | | | | | | |
+| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %77 / %86 (7674611) | %78 / %84 | %78 / %84 | %73 / %76 — katalog kaynaklı okur kayması (KARARLAR #36); bddc331: %75 / %77; v3-5-devam yerel: %77 / %78 (bağımsız 30 okur %80,5 / %84,7, #41) | | | | | | | |
 | Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 10/19 (7674611) | 10/19 — hedef ≥ 16/19 KARŞILANAMADI | 10/19 (açık iş) | 12/19 — hedef ≥ 13/19 KARŞILANAMADI | | | | | | | |
 | V3: 60 günlük seri senaryoları (birebir) | — | — | — | 4/4 senaryo, 60/60 gün (08f524f) |  | | | | | | | |
 | V3: bildirim simülasyonu günde en çok / okunmuş günde / sessiz saatte | — | — | — | 1 / 0 / 0 (4 senaryo) |  | | | | | | | |
@@ -63,6 +63,8 @@
   gerileme yok (KARARLAR #36) — moderatör kararı bekliyor. CI bu yüzden de kırmızı.
 - V3.5: kuyruk_okuru ≥ 70 ve kuru seri ≤ 5 henüz sağlanmadı; tursever 63 ve kuru seri 6; kanon kuru seri 12 (9ed80fd resmi ölçümü). Yeni motorun yerel sonuçları: kanon 76/5, tursever 70/4; kuyruk 37/10, CI doğrulaması henüz yok. Önceki düşük test sınırları iptal; asıl hedefler CI'da zorunlu.
 - V3.5: katalog iş akışına kanon katmanı, kaynak doğrulaması ve bağımsız denetim bağlandı; sonraki katalog üretiminde V3 tabanı yeniden ölçülüp ayrı commit'e yazılmadan motor ayarı yapılmaz.
+- V3.5 devam: çok eserli yazar sonsal bonusu ayrıntılı sıralamada simülasyonu iyileştirdi (#41) ama kanonik hedef
+  (%84 / %78) hâlâ tutmuyor; hızlı taramada kuyruk_okuru 37/100 (statik kahin 21–42, #35) — durma sorununun kalan kısmı.
 - V3.5: 6'lı ekranın son yuvası kısıtsız; bir ekranda aynı yazardan 2 kart olabilir (KARARLAR #34).
 
 - V1: 194/200 kıyas; altı eksik eser (Gulliver'in Gezileri, Görünmez Adam, Bin Muhteşem Güneş, Devlet, Prens, Steve Jobs) sonraki normal katalog zenginleştirmelerinde araştırılacak. Zorunlu 10 eserin tamamı ve Ekrem'in 39 seçimi mevcut.

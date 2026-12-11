@@ -120,9 +120,17 @@ jobs:
       - name: Başarısız testlerin özeti
         if: failure()
         run: |
+          # Özet, kırmızı önizleme sürümüne de "basarisiz-testler.md" olarak yüklenir (günlükler vekilden okunamıyor).
+          OUT=app/build/outputs/screenshots/basarisiz-testler.md
+          mkdir -p "$(dirname "$OUT")"
+          echo "# Başarısız testler (${GITHUB_SHA::7})" > "$OUT"
           for f in $(find . -path "*/test-results/*" -name "*.xml"); do
-            grep -l "<failure" "$f" >/dev/null 2>&1 && { echo "== $f"; grep -A 15 "<failure" "$f" | head -60; grep -n "Suppressed\|Caused by\|Exception:\|at com.kitapkaydir\|RoomDatabase" "$f" | head -80; }
+            if grep -q "<failure" "$f"; then
+              echo "== $f"; grep -A 15 "<failure" "$f" | head -60; grep -n "Suppressed\|Caused by\|Exception:\|at com.kitapkaydir\|RoomDatabase" "$f" | head -80
+              { echo; echo "## $(basename "$f" .xml)"; echo '```'; grep -B1 -A6 "<failure" "$f" | head -40; echo '```'; } >> "$OUT"
+            fi
           done || true
+          if ! grep -q "^## " "$OUT"; then echo "Birim testi hatası bulunamadı; derleme ya da başka bir adım başarısız (CI adımlarına bakın)." >> "$OUT"; fi
 
       - name: Ölçüm raporlarını yayınla (testler başarısız olsa da)
         # Test kırmızıyken de raporlar (kapsam, simülasyon, kullanıcı denemesi) incelenebilsin.
@@ -156,11 +164,14 @@ jobs:
           if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cat app/build/outputs/screenshots/canli-veri-raporu.md >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: APK derle
+        # Testler kırmızıyken de derleme doğrulanır (iş yine başarısız sayılır; sürüm yayımlanmaz).
+        if: ${{ !cancelled() }}
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
       # ---- Yayın APK'sı: her derlemede üretilir (R8 küçültmesi her seferinde doğrulanır),
       # ---- yalnızca main dalına gelen değişikliklerde GitHub Releases'a sürüm olarak düşer.
       - name: Yayın imza anahtarı (tanımlıysa)
+        if: ${{ !cancelled() }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -175,6 +186,7 @@ jobs:
           fi
 
       - name: Yayın APK'sı derle
+        if: ${{ !cancelled() }}
         env:
           KITAPKAYDIR_KEYSTOREPASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KITAPKAYDIR_KEYALIAS: ${{ secrets.KEY_ALIAS }}
