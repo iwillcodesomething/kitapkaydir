@@ -191,6 +191,12 @@ object ScanRanker {
         preferred: Set<String> = emptySet(),
     ): List<Book> = diversePage(scored(books, user, seed, ageRange, preferred))
 
+    /** Ölçüm için: her adayı öneren baskın kaynak(lar) (virgülle). Sıralamayı değiştirmez. */
+    fun sources(
+        books: List<Book>, user: Map<String, UserBook>, seed: Long, ageRange: String? = null,
+        preferred: Set<String> = emptySet(),
+    ): Map<String, String> = scored(books, user, seed, ageRange, preferred).associate { it.first.id to it.third }
+
     /** Sıralı adaylar (kitap, puan, baskın kaynak) ve gözlem sayısı. */
     private fun scored(
         books: List<Book>, user: Map<String, UserBook>, seed: Long, ageRange: String?, preferred: Set<String>,

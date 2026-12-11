@@ -7,6 +7,7 @@ import com.kitapkaydir.app.data.themeIds
 import com.kitapkaydir.app.domain.CanonLists
 import com.kitapkaydir.app.domain.Recommender
 import com.kitapkaydir.app.domain.ScanRanker
+import com.kitapkaydir.app.domain.SimilarityGraph
 import java.io.File
 import kotlin.random.Random
 import org.json.JSONObject
@@ -269,15 +270,34 @@ class V35Eval(private val books: List<Book>) {
 
     // ---------------------------------------------------------------- Personalar (ölçüt 7, 8, 10, 11)
 
-    data class Walk(val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int, val allSchool300: Int, val allCards: Int, val weights: Map<String, Double>)
+    data class Walk(
+        val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int,
+        val allSchool300: Int, val allCards: Int, val weights: Map<String, Double>,
+        /** Motor v4.1 tanısı: popülerliğin alt yarısında bulunan isabetlerin öneren kaynağa göre dağılımı. */
+        val lowSources: Map<String, Int> = emptyMap(),
+        /** Alt yarı isabetlerinden kaçı, daha önceki bir isabetin benzer-kitap grafiği komşusuydu. */
+        val lowGraphReachable: Int = 0,
+    )
+
+    private val lowerHalf by lazy { Personas.lowerHalf(books) }
 
     private fun walk(name: String, age: String?, read: Set<String>): Walk {
-        val r = ScanReplay.run(books, read, Int.MAX_VALUE, age, maxScreens = 50)
+        val r = ScanReplay.run(books, read, Int.MAX_VALUE, age, maxScreens = 50, withSources = true)
         val grid = r.cards.filter { !it.viaQuestion }.take(300)
         val all = r.cards.take(300)
+        val low = r.cards.filter { it.hit && it.screen <= 50 && it.book.id in lowerHalf }
+        val lowSources = low.groupingBy { if (it.viaQuestion) "soru" else (it.source ?: "?").substringBefore(',') }.eachCount()
+        val seen = HashSet<String>()
+        var reachable = 0
+        for (c in r.cards) {
+            if (!c.hit) continue
+            if (c.book.id in lowerHalf && c.screen <= 50 &&
+                seen.any { h -> SimilarityGraph.sim(c.book.id, h) != null }) reachable++
+            seen += c.book.id
+        }
         return Walk(name, r.foundAtScreen(10), r.foundAtScreen(50), r.longestDryScreens(50),
             grid.count { Personas.schoolOrigin(it.book) }, grid.size,
-            all.count { Personas.schoolOrigin(it.book) }, all.size, sourceWeights(r))
+            all.count { Personas.schoolOrigin(it.book) }, all.size, sourceWeights(r), lowSources, reachable)
     }
 
     /** Gerçekçi okur, V2 ve V3.5 personalarının 50 ekranlık yürüyüşleri. */
@@ -297,6 +317,17 @@ class V35Eval(private val books: List<Book>) {
         walks.forEach { sb.appendLine("| ${it.name} | ${it.at10} | ${it.at50} | ${it.dry} | ${it.school300}/${it.cards} | ${it.allSchool300}/${it.allCards} |") }
         sb.appendLine("\n## Kişisel kaynak çarpanları (yüksekten düşüğe)")
         walks.forEach { sb.appendLine("- ${it.name}: ${weightsText(it.weights)}") }
+        sb.appendLine("\n## Alt yarıda bulunan isabetlerin kaynak dağılımı (Motor v4.1 tanısı)\n")
+        sb.appendLine("Popülerliğin alt yarısındaki (Personas.lowerHalf) isabetler, ekranı kuran andaki baskın kaynağa göre. " +
+            "\"Grafikle ulaşılabilir\": daha önceki bir isabetin benzer-kitap grafiğinde komşusu olan alt yarı isabeti. " +
+            "Benzer kaynağı 6'lı taramaya bağlanmadı (KARARLAR #44), bu yüzden kişisel ağırlığı yoktur.\n")
+        sb.appendLine("| Okur | Alt yarı isabeti | Kaynaklar | Grafikle ulaşılabilir |")
+        sb.appendLine("|---|---:|---|---:|")
+        walks.forEach { w ->
+            val total = w.lowSources.values.sum()
+            val parts = w.lowSources.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key} ${it.value}" }
+            sb.appendLine("| ${w.name} | $total | ${parts.ifEmpty { "—" }} | ${w.lowGraphReachable} |")
+        }
         val kanon = w.getValue("kanon_okuru")
         val tur = w.getValue("tursever")
         sb.appendLine("\nDenge (ölçüt 11): kanon_okuru − tursever 50 ekran farkı **${kotlin.math.abs(kanon.at50 - tur.at50)}** (≤ 15).")
