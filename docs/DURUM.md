@@ -2,7 +2,7 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-11 — V3.5 devam dalı `v3-5-devam` (→ v3-5): çok eserli yazar düzeltmesi (KARARLAR #41) ve CI iyileştirmesi (#42). V3.5'in açık ölçütleri Ekrem/moderatör kararı ve profil-2 dosyasını beklerken V4–V9 yığılmış dallarda ilerletiliyor (#42). Son doğrulanmış Android CI: 9ed80fd, başarısız.
+**Son güncelleme:** 2026-12-11 — Motor v4.1 dalı `v3-5-benzerlik` (→ v3-5, `v3-5-devam` üstüne): derleme zamanı benzer kitap grafiği (KARARLAR #43), ayrıntılı tahminde grafik (#45); 6'lı taramaya bağlanmadı (#44). Ekrem'in isteğiyle V4–V9 yerine V3.5'e dönüldü; yerel `v4` dalı itilmedi. Son doğrulanmış Android CI: 9ed80fd, başarısız.
 **Şu anki sürüm:** V3.5 = `0.13.5-v3.5` (v3-5, PR → v3; V3 = `0.13.0-v3` PR #16 → v2; V2 = `0.12.0-v2` PR #15 → v1; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
 **Sıradaki:** V3.5'in karşılanmamış hedefleri, profil-2 dosyası gelince ölçüt 1, 2, 3, 5 ve 11 ölçümü; ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
@@ -42,7 +42,7 @@
 | Açıklama doğruluğu | — | — | 800/800 | 800/800 | 800/800 | | | | | | | |
 | Kapsam göstergesi en büyük hata | — | — | 12 puan | 12 puan | 11 puan (eğri yeniden kestirildi) | | | | | | | |
 | Soru ekranında dokunuş kaybı | — | — | 0 | 0 | 0 | | | | | | | |
-| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %77 / %86 (7674611) | %78 / %84 | %78 / %84 | %73 / %76 — katalog kaynaklı okur kayması (KARARLAR #36); bddc331: %75 / %77; v3-5-devam yerel: %77 / %78 (bağımsız 30 okur %80,5 / %84,7, #41) | | | | | | | |
+| Simülasyon 500 kart: zevkli / gerçekçi | %76 / %79 | %77 / %86 (7674611) | %78 / %84 | %78 / %84 | %73 / %76 — katalog kaynaklı okur kayması (KARARLAR #36); bddc331: %75 / %77; v3-5-devam yerel: %77 / %78 (bağımsız 30 okur %80,5 / %84,7, #41); v3-5-benzerlik yerel: %78,5 / %82,6 (bağımsız %81,0 / %83,8, #45) | | | | | | | |
 | Gerçek kullanıcı gizlenen okunmuş, ilk 30 kart | 12/16 | 10/19 (7674611) | 10/19 — hedef ≥ 16/19 KARŞILANAMADI | 10/19 (açık iş) | 12/19 — hedef ≥ 13/19 KARŞILANAMADI | | | | | | | |
 | V3: 60 günlük seri senaryoları (birebir) | — | — | — | 4/4 senaryo, 60/60 gün (08f524f) |  | | | | | | | |
 | V3: bildirim simülasyonu günde en çok / okunmuş günde / sessiz saatte | — | — | — | 1 / 0 / 0 (4 senaryo) |  | | | | | | | |
@@ -65,6 +65,9 @@
 - V3.5: katalog iş akışına kanon katmanı, kaynak doğrulaması ve bağımsız denetim bağlandı; sonraki katalog üretiminde V3 tabanı yeniden ölçülüp ayrı commit'e yazılmadan motor ayarı yapılmaz.
 - V3.5 devam: çok eserli yazar sonsal bonusu ayrıntılı sıralamada simülasyonu iyileştirdi (#41) ama kanonik hedef
   (%84 / %78) hâlâ tutmuyor; hızlı taramada kuyruk_okuru 37/100 (statik kahin 21–42, #35) — durma sorununun kalan kısmı.
+- Motor v4.1 (#43–#45): benzer kitap grafiği liste-gizleme sınavında tema komşuluğundan iyi (%13,4 / %8,7; kuyruk %7,0 / %5,6)
+  ve ayrıntılı tahmine bağlandı; 6'lı taramada üç turda persona yürüyüşlerini geriletti, bağlanmadı. Sentetik personalar konu
+  etiketi kullanmadığı için taramadaki asıl sınav profil-2.
 - V3.5: 6'lı ekranın son yuvası kısıtsız; bir ekranda aynı yazardan 2 kart olabilir (KARARLAR #34).
 
 - V1: 194/200 kıyas; altı eksik eser (Gulliver'in Gezileri, Görünmez Adam, Bin Muhteşem Güneş, Devlet, Prens, Steve Jobs) sonraki normal katalog zenginleştirmelerinde araştırılacak. Zorunlu 10 eserin tamamı ve Ekrem'in 39 seçimi mevcut.
