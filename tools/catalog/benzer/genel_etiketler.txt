@@ -1,0 +1,72 @@
+# Benzerlik grafiğinde (similar.py) yok sayılan genel konu etiketleri.
+# Her satır: etiket ya da kelime (küçük harf, aksansız) | gerekçe. "re:" ile başlayan satır düzenli ifadedir.
+# Bu etiketler esere özgü değil: biçim, kitle, yayın/kütüphane meta verisi ya da her kurguda geçen genel ad.
+fiction | biçim; kurgunun %40'ında
+novel | biçim
+novels | biçim
+novela | biçim (İspanyolca)
+novella | biçim
+roman | biçim (Fransızca/Türkçe)
+romans | biçim (Fransızca)
+nouvelles | biçim (Fransızca)
+romans nouvelles | biçim (Fransızca kütüphane başlığı)
+romans nouvelles etc pour la jeunesse | kitle + biçim
+ficcion | biçim (İspanyolca)
+ficcion juvenil | kitle + biçim
+literature | biçim
+general | Open Library alt başlık dolgusu
+fiction general | dolgu
+juvenile fiction | kitle
+juvenile literature | kitle
+children s fiction | kitle
+children s stories | kitle
+young adult fiction | kitle
+readers | biçim (okuma kitabı)
+large type books | baskı meta verisi
+new york times bestseller | satış meta verisi
+new york times reviewed | yayın meta verisi
+open library staff picks | kütüphane meta verisi
+long now manual for civilization | kütüphane listesi meta verisi
+open syllabus project | ders listesi meta verisi
+accessible book | baskı meta verisi
+protected daisy | baskı meta verisi
+in library | kütüphane meta verisi
+translations into english | çeviri meta verisi
+spanish language materials | dil meta verisi
+fiction in english | dil meta verisi
+english language | dil meta verisi
+english fiction | dil/ülke meta verisi
+american fiction | dil/ülke meta verisi
+english literature | dil/ülke meta verisi
+american literature | dil/ülke meta verisi
+fictional works by one author | kütüphane sınıflama dolgusu
+dramatic works by one author | kütüphane sınıflama dolgusu
+classic literature | genel değerlendirme
+classics | genel değerlendirme
+literary | genel
+specimens | kütüphane dolgusu
+texts | kütüphane dolgusu
+history and criticism | eleştiri baskısı meta verisi
+criticism and interpretation | eleştiri baskısı meta verisi
+study guides | çalışma kılavuzu baskısı
+examinations | sınav baskısı
+nonfiction | biçim
+book | genel
+books | genel
+works | genel
+stories | biçim
+story | biçim
+short story | biçim
+short stories | biçim
+form | önek
+genre | önek
+intended public | önek
+re:^nyt | NYT liste meta verisi (nyt:...=tarih)
+re:^reading level | okuma düzeyi meta verisi
+re:^series | seri adı (aynı seri zaten komşu sayılmaz)
+re:^franchise | seri/marka adı
+re:^universe | seri/evren adı
+re:^award | ödül meta verisi (ödül listeleri kanon katmanında)
+re:^lexile | okuma düzeyi meta verisi
+re:^grade | okuma düzeyi meta verisi
+re:^\d+$ | sayı
