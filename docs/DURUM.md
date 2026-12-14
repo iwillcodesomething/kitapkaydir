@@ -2,7 +2,7 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-14 — profil-2 yedeği eklendi ve ölçüldü (KARARLAR #46). Motor v4.1 dalı `v3-5-benzerlik` (→ v3-5, `v3-5-devam` üstüne): derleme zamanı benzer kitap grafiği (KARARLAR #43), ayrıntılı tahminde grafik (#45); 6'lı taramaya bağlanmadı (#44). Ekrem'in isteğiyle V4–V9 yerine V3.5'e dönüldü; yerel `v4` dalı itilmedi. Son doğrulanmış Android CI: 9ed80fd, başarısız.
+**Son güncelleme:** 2026-12-14 — profil-2 yedeği eklendi ve ölçüldü (KARARLAR #46); eski 807 kartlık yedek yok, 30. okunan ölçülemez, 25. okunan için 3 motor turu hedefe yaklaşmadı (#47). Motor v4.1 dalı `v3-5-benzerlik` (→ v3-5, `v3-5-devam` üstüne): derleme zamanı benzer kitap grafiği (KARARLAR #43), ayrıntılı tahminde grafik (#45); 6'lı taramaya bağlanmadı (#44). Ekrem'in isteğiyle V4–V9 yerine V3.5'e dönüldü; yerel `v4` dalı itilmedi. Son doğrulanmış Android CI: 9ed80fd, başarısız.
 **Şu anki sürüm:** V3.5 = `0.13.5-v3.5` (v3-5, PR → v3; V3 = `0.13.0-v3` PR #16 → v2; V2 = `0.12.0-v2` PR #15 → v1; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
 **Sıradaki:** V3.5'in karşılanmamış hedefleri, profil-2 dosyası gelince ölçüt 1, 2, 3, 5 ve 11 ölçümü; ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
@@ -15,7 +15,7 @@
 | V1 | Katalog kapsamı ve arama | v1 / PR #14 | ✅ PR #14 `yol-haritasi`'na birleşti (2026-12-09) |
 | V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | v2 / PR #15 (→ v1) | ✅ 9/10 ölçüt; ölçüt 5 KARŞILANAMADI; moderatör kabulü bekliyor |
 | V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | v3 / PR #16 (→ v2) | ✅ 7/7 ölçüt; moderatör kabulü bekliyor |
-| V3.5 | Motor v4: kuyruk keşfi, kanon katmanı, tanınır başlık | v3-5 / PR #17 (→ v3) | ⚠️ ölçüt 4, 8 (persona), 9, 11 ✅; 1, 2, 3, 5 ölçülemedi (profil-2 yok); 6, 7, 10, simülasyon KARŞILANAMADI |
+| V3.5 | Motor v4: kuyruk keşfi, kanon katmanı, tanınır başlık | v3-5 / PR #17 (→ v3) | ⚠️ ölçüt 4, 8 (persona), 9, 11 ✅; 1 (25. okunan 249), 2, 3, 5, aşırı uyum KARŞILANAMADI, 1'in 30. okunan yarısı ölçülemez (#47); 6, 7, 10, simülasyon KARŞILANAMADI |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | — | ⬜ |
 | V5 | Veri güvenliği, yedekleme, isteğe bağlı senkron | — | ⬜ |
 | V6 | Çocuk güvenliği, içerik uygunluğu, gizlilik | — | ⬜ |
@@ -53,14 +53,15 @@
 | Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.27 (7674611) | | |  | | | | | | | |
 | V3.5: genel kurallar yazar / liste / seri (3.+ cilt görünme) | — | — | — | — | %96 / %90 / %0 (taban %62 / %20 / %100) | | | | | | | |
 | V3.5: kanon_okuru / kuyruk_okuru / tursever 50 ekran (kuru seri) | — | — | — | — | 75 (12) / 38 (7) / 63 (6) (9ed80fd) | | | | | | | |
-| V3.5: profil-2 25. / 30. okunan kartı | — | — | — | — | ölçülemedi (dosya yok) | | | | | | | |
+| V3.5: profil-2 25. / 30. okunan kartı | — | — | — | — | 249 / ölçülemez (28 okunan; yerel laboratuvar, 91a69fe) | | | | | | | |
 
 ## Açık işler / bilinen sorunlar
 
 - V3.5: profil-2 eklendi (2026-12-14, 613 kart / 28 okunan; belgedeki 807/33 oturumundan farklı, KARARLAR #46).
   Motor 25. okunanı 249. kartta buluyor (hedef ≤ 180, dosyadaki oturum 254); 30. okunan bu dosyada yok; kuru seri
   324 (hedef ≤ 60); tek yazar 10 (≤ 8); liste kaynağı kazanmıyor; aşırı uyum farkı 21,4 (≤ 15). İki profil-2 testi
-  ölçülen değerlerle kırmızı.
+  ölçülen değerlerle kırmızı. Eski 807 kartlık yedek yok; 30. okunan bu veriyle ölçülemez. 25. okunan için 3 motor turu
+  (seri sırası + yazar soğuması, kitle ağırlığı, popülerlik önseli) hedefe yaklaşmadı, motor değişmedi (KARARLAR #47).
 - V3.5: simülasyon iddiası (V2 ölçüt 4) kanon katmanından sonra kanonik 10 okurda %76 / %73; bağımsız 30 okurda
   gerileme yok (KARARLAR #36) — moderatör kararı bekliyor. CI bu yüzden de kırmızı.
 - V3.5: kuyruk_okuru ≥ 70 ve kuru seri ≤ 5 henüz sağlanmadı; tursever 63 ve kuru seri 6; kanon kuru seri 12 (9ed80fd resmi ölçümü). Yeni motorun yerel sonuçları: kanon 76/5, tursever 70/4; kuyruk 37/10, CI doğrulaması henüz yok. Önceki düşük test sınırları iptal; asıl hedefler CI'da zorunlu.
@@ -86,7 +87,8 @@
 ## Ekrem'in yapacakları / kararını bekleyenler
 
 - [ ] PR #13 (yol-haritasi → main), PR #15 (V2, v2 → v1), PR #16 (V3, v3 → v2) ve V3.5 PR'ı (v3-5 → v3) moderatör incelemesi ve birleştirme kararı (ajan birleştirmez).
-- [ ] V3.5: `kitapkaydir-yedek.json` → `app/src/test/resources/gercek/profil-2.json` (profil-2; ölçüt 1, 2, 3, 5).
+- [x] V3.5: `kitapkaydir-yedek.json` → `app/src/test/resources/gercek/profil-2.json` (2026-12-14; eski 807 kartlık yedek yok).
+- [ ] V3.5: profil-2'de 25. okunan ≤ 180 ve 30. okunan ≤ 250 hedeflerinin bu 28 okunanlık dosyaya göre ne olacağı (KARARLAR #47).
 - [ ] V3.5: KARARLAR #35 (karşılanamayan ölçütler) ve #36 (simülasyon okurları) için onay/karar.
 - [ ] V3: Galaxy S25+'ta widget'ı (küçük + orta) ana ekrana koyup 2–3 gün kullanmak ve notu buraya düşmek.
 - [ ] İsteğe bağlı (V2.md): oğlunun gerçek okuma listesinden anonim yedek → `RealUserEvalTest`'e ikinci profil.
