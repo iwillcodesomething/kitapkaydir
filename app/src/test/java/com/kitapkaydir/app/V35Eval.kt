@@ -154,6 +154,25 @@ class V35Eval(private val books: List<Book>) {
         check("V3.5 aşırı uyum: yarılar arası fark ≤ 15 puan (ölçülen ${"%.1f".format(diff)})", diff <= 15.0)
     }
 
+    /**
+     * Aşırı uyum yasağının kod denetimi: profil-2 dosyasındaki hiçbir kitap kimliği motor kodunda (`domain/`) geçmez.
+     * (Faz 8'in eski örnek katalog kimliği göçü `LibraryRepository`'de ve katalog hattının tanı listesi profil-2'den
+     * önceye aittir; motor kuralı değildir.)
+     */
+    fun codeHasNoProfileIds() {
+        val st = JSONObject(requireNotNull(V35Eval::class.java.getResourceAsStream("/gercek/profil-2.json")) {
+            "gercek/profil-2.json yok"
+        }.bufferedReader(Charsets.UTF_8).use { it.readText() }).getJSONArray("statuses")
+        val ids = (0 until st.length()).map { st.getJSONObject(it).getString("bookId") }.toSet()
+        val dir = File("src/main/java/com/kitapkaydir/app/domain")
+        check("motor kodu dizini bulunamadı: ${dir.absolutePath}", dir.isDirectory)
+        val token = Regex("(?<![A-Za-z0-9-])(Q\\d+|ol-OL\\d+W)(?![A-Za-z0-9])")
+        val found = dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+            token.findAll(f.readText()).map { it.value }.filter { it in ids }.map { "${f.name}: $it" }
+        }.toList()
+        check("V3.5 aşırı uyum: motor kodunda profil-2 kimliği var: $found", found.isEmpty())
+    }
+
     // ---------------------------------------------------------------- Genel kurallar (ölçüt 4)
 
     /** Arka plan: gerçekçi okurun (tohum 4242 + i) ilk 5 ekranı; ardından durum eklenir ve deste sıralanır. */
