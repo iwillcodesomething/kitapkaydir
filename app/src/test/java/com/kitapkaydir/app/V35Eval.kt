@@ -88,6 +88,9 @@ class V35Eval(private val books: List<Book>) {
     private fun wins(weights: Map<String, Double>, source: String): Boolean =
         weights.getValue(source) > weights.filterKeys { it != source }.values.maxOrNull()!!
 
+    /** Ölçüt 1–2'nin 33 okunanlık oturumdaki sırası [n], [reads] okunanlı dosyada aynı orana (yukarı yuvarlanmış) gelir. */
+    private fun adaptedRank(n: Int, reads: Int): Int = if (reads >= 33) n else kotlin.math.ceil(n * reads / 33.0).toInt()
+
     fun profil2Replay() {
         val p = profile2()
         val limit = p.cards.size
@@ -99,14 +102,19 @@ class V35Eval(private val books: List<Book>) {
         val stopGap = r.stopAtCard?.let { it - last }
         val sb = StringBuilder("# Profil-2 tekrar oynatma (V3.5 ölçüt 1, 2, 3, 5)\n\n")
         sb.appendLine("Gerçek oturum: ${p.cards.size} kart, ${p.read.size} okunan (katalogda). Motor sıfırdan başlar, 6'lı ekran + seri/yazar sorusu; kahin = dosyadaki yanıtlar.\n")
+        // Ölçüt 1–2, V3.5.md'de 33 okunanlık oturum için yazıldı (25/33 ve 30/33 okunan). Dosyada daha az okunan varsa
+        // aynı oran korunur, yukarı yuvarlanır; kart sınırları (180 / 250 / 60) değişmez (KARARLAR #48, Ekrem'in kararı).
+        val k25 = adaptedRank(25, p.read.size)
+        val k30 = adaptedRank(30, p.read.size)
+        sb.appendLine("Ölçüt 1–2 bu dosyada: 25/33 → $k25. okunan, 30/33 → $k30. okunan (${p.read.size} okunan; oran korunur, yukarı yuvarlanır).\n")
         sb.appendLine("| Ölçü | Gerçek oturum (taban) | Motor (tekrar oynatma) | Hedef |")
         sb.appendLine("|---|---:|---:|---|")
-        for (n in listOf(10, 20, 25, 30)) {
-            val goal = when (n) { 25 -> "≤ 180"; 30 -> "≤ 250"; else -> "" }
+        for (n in listOf(10, 20, k25, k30, 25, 30).distinct().sorted()) {
+            val goal = when (n) { k25 -> "≤ 180"; k30 -> "≤ 250"; else -> "" }
             val missing = if (p.read.size < n) "ölçülemez (dosyada ${p.read.size} okunan)" else "bulunamadı"
             sb.appendLine("| $n. okunan kaçıncı kartta | ${base.nthHit(n) ?: "—"} | ${r.nthHit(n) ?: missing} | $goal |")
         }
-        sb.appendLine("| En uzun okunmasız seri (ilk 30 okunana kadar) | ${base.longestDry(30)} | ${r.longestDry(30)} | ≤ 60 |")
+        sb.appendLine("| En uzun okunmasız seri (ilk $k30 okunana kadar) | ${base.longestDry(k30)} | ${r.longestDry(k30)} | ≤ 60 |")
         sb.appendLine("| İlk 200 kartta bulunan | ${base.foundWithin(200)} | ${r.foundWithin(200)} | |")
         sb.appendLine("| İlk 300 kartta bulunan | ${base.foundWithin(300)} | ${r.foundWithin(300)} | |")
         sb.appendLine("| Toplam bulunan ($limit kart) | ${base.hits.size} | ${r.hits.size} | |")
@@ -120,13 +128,11 @@ class V35Eval(private val books: List<Book>) {
         sb.appendLine("\n## Motorun ilk 60 kartı\n")
         r.cards.take(60).forEachIndexed { i, c -> sb.appendLine("${i + 1}. ${if (c.hit) "✓ " else ""}${c.book.title} — ${c.book.author}${if (c.viaQuestion) " (soru)" else ""}") }
         write("tekrar-oynatma-raporu.md", sb.toString())
-        val r25 = r.nthHit(25)
-        val r30 = r.nthHit(30)
-        check("V3.5 ölçüt 1: 25. okunan ≤ 180. kart (ölçülen $r25)", r25 != null && r25 <= 180)
-        // Dosyada 30'dan az okunan varsa ölçüt bu veriyle ölçülemez; test yine başarısız sayılır (atlanmaz, KARARLAR #47).
-        val r30Text = r30?.toString() ?: if (p.read.size < 30) "ölçülemez, dosyada ${p.read.size} okunan" else "bulunamadı"
-        check("V3.5 ölçüt 1: 30. okunan ≤ 250. kart (ölçülen $r30Text)", r30 != null && r30 <= 250)
-        check("V3.5 ölçüt 2: en uzun kuru seri ≤ 60 (ölçülen ${r.longestDry(30)})", r.longestDry(30) <= 60)
+        val r25 = r.nthHit(k25)
+        val r30 = r.nthHit(k30)
+        check("V3.5 ölçüt 1: $k25. okunan (25/33 oranı) ≤ 180. kart (ölçülen $r25)", r25 != null && r25 <= 180)
+        check("V3.5 ölçüt 1: $k30. okunan (30/33 oranı) ≤ 250. kart (ölçülen $r30)", r30 != null && r30 <= 250)
+        check("V3.5 ölçüt 2: ilk $k30 okunana kadar en uzun kuru seri ≤ 60 (ölçülen ${r.longestDry(k30)})", r.longestDry(k30) <= 60)
         check("V3.5 ölçüt 3: durma önerisi son okunandan sonra ≤ 90 kart (ölçülen $stopGap)", stopGap != null && stopGap <= 90)
         check("V3.5 ek talimat 3: profil-2 liste kaynağı en yüksek kişisel ağırlığa sahip", wins(weights, "liste"))
         check("V3.5 ölçüt 5: tek yazardan okunmayan kart ≤ 8 (ölçülen $topAuthor $topUnread)", topUnread <= 8)
