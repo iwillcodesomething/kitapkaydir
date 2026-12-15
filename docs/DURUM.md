@@ -2,7 +2,7 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-14 — profil-2 yedeği eklendi ve ölçüldü (KARARLAR #46); eski 807 kartlık yedek yok, 30. okunan ölçülemez, 25. okunan için 3 motor turu hedefe yaklaşmadı (#47); ölçüt 1–2 Ekrem'in kararıyla 28 okunana oranla uyarlandı (#48): 22. okunan 220 (≤ 180), 26. okunan 289 (≤ 250), kuru seri 50 ✅. Motor v4.1 dalı `v3-5-benzerlik` (→ v3-5, `v3-5-devam` üstüne): derleme zamanı benzer kitap grafiği (KARARLAR #43), ayrıntılı tahminde grafik (#45); 6'lı taramaya bağlanmadı (#44). Ekrem'in isteğiyle V4–V9 yerine V3.5'e dönüldü; yerel `v4` dalı itilmedi. Son doğrulanmış Android CI: 9ed80fd, başarısız.
+**Son güncelleme:** 2026-12-15 — Türk okur popülerliği verisi (Türkçe Vikipedi görüntülenmesi, 1.782 eser) eklendi, 3 turda taramaya bağlanmadı: 22. okunan 168–212'ye iniyor ama yetiskin_35 resmi tohumda 76'nın altına düşüyor (#50). profil-2 yedeği eklendi ve ölçüldü (KARARLAR #46); eski 807 kartlık yedek yok, 30. okunan ölçülemez, 25. okunan için 3 motor turu hedefe yaklaşmadı (#47); ölçüt 1–2 Ekrem'in kararıyla 28 okunana oranla uyarlandı (#48): 22. okunan 220 (≤ 180), 26. okunan 289 (≤ 250), kuru seri 50 ✅. Motor v4.1 dalı `v3-5-benzerlik` (→ v3-5, `v3-5-devam` üstüne): derleme zamanı benzer kitap grafiği (KARARLAR #43), ayrıntılı tahminde grafik (#45); 6'lı taramaya bağlanmadı (#44). Ekrem'in isteğiyle V4–V9 yerine V3.5'e dönüldü; yerel `v4` dalı itilmedi. Son doğrulanmış Android CI: 9ed80fd, başarısız.
 **Şu anki sürüm:** V3.5 = `0.13.5-v3.5` (v3-5, PR → v3; V3 = `0.13.0-v3` PR #16 → v2; V2 = `0.12.0-v2` PR #15 → v1; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
 **Sıradaki:** V3.5'in karşılanmamış hedefleri, profil-2 dosyası gelince ölçüt 1, 2, 3, 5 ve 11 ölçümü; ardından V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
@@ -53,7 +53,7 @@
 | Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.27 (7674611) | | |  | | | | | | | |
 | V3.5: genel kurallar yazar / liste / seri (3.+ cilt görünme) | — | — | — | — | %96 / %90 / %0 (taban %62 / %20 / %100) | | | | | | | |
 | V3.5: kanon_okuru / kuyruk_okuru / tursever 50 ekran (kuru seri) | — | — | — | — | 75 (12) / 38 (7) / 63 (6) (9ed80fd) | | | | | | | |
-| V3.5: profil-2 25. / 30. okunan kartı | — | — | — | — | uyarlanmış 22. / 26. okunan: 220 / 289 (hedef 180 / 250; #48, yerel laboratuvar) | | | | | | | |
+| V3.5: profil-2 25. / 30. okunan kartı | — | — | — | — | uyarlanmış 22. / 26. okunan: 220 / 289 (hedef 180 / 250; #48, yerel laboratuvar); Türk okur kaynağıyla en iyi 168 / 287 ya da 186 / 259, bağlanmadı (#50) | | | | | | | |
 
 ## Açık işler / bilinen sorunlar
 
@@ -62,6 +62,8 @@
   324 (hedef ≤ 60); tek yazar 10 (≤ 8); liste kaynağı kazanmıyor; aşırı uyum farkı 21,4 (≤ 15). İki profil-2 testi
   ölçülen değerlerle kırmızı. Eski 807 kartlık yedek yok; 30. okunan bu veriyle ölçülemez. 25. okunan için 3 motor turu
   (seri sırası + yazar soğuması, kitle ağırlığı, popülerlik önseli) hedefe yaklaşmadı, motor değişmedi (KARARLAR #47).
+- V3.5: Türk okur popülerliği kaynağı hazır (`domain/TurkPop`, #49/#50) ama taramaya bağlı değil; persona yürüyüşleri tek tohumla
+  ölçüldüğü için (12 tohumda yetiskin_35 39–86) bağlama kararı çok tohumlu ölçüm kararına bağlı (moderatör).
 - V3.5: simülasyon iddiası (V2 ölçüt 4) kanon katmanından sonra kanonik 10 okurda %76 / %73; bağımsız 30 okurda
   gerileme yok (KARARLAR #36) — moderatör kararı bekliyor. CI bu yüzden de kırmızı.
 - V3.5: kuyruk_okuru ≥ 70 ve kuru seri ≤ 5 henüz sağlanmadı; tursever 63 ve kuru seri 6; kanon kuru seri 12 (9ed80fd resmi ölçümü). Yeni motorun yerel sonuçları: kanon 76/5, tursever 70/4; kuyruk 37/10, CI doğrulaması henüz yok. Önceki düşük test sınırları iptal; asıl hedefler CI'da zorunlu.

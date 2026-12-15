@@ -30,21 +30,26 @@ WIKIDATA = "https://www.wikidata.org/w/api.php"
 PAGEVIEWS = "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/tr.wikipedia.org/all-access/user/{}/monthly/{}/{}"
 
 
-def get_json(url: str, tries: int = 5):
+def get_json(url: str, tries: int = 8):
     for i in range(tries):
+        wait = 5 * (i + 1)
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
+            print(f"  HTTP {e.code}, {i + 1}. deneme, Retry-After={e.headers.get('Retry-After')}", flush=True)
             if e.code == 404:
                 return None
             if i == tries - 1:
                 raise
+            if e.code in (429, 503):  # hız sınırı: sunucunun istediği kadar bekle
+                ra = e.headers.get("Retry-After", "")
+                wait = int(ra) if ra.isdigit() else wait
         except (urllib.error.URLError, TimeoutError):
             if i == tries - 1:
                 raise
-        time.sleep(5 * (i + 1))
+        time.sleep(wait)
     return None
 
 
@@ -63,13 +68,14 @@ def trwiki_titles(qids: list[str]) -> dict[str, str]:
     for i in range(0, len(qids), 50):
         chunk = qids[i:i + 50]
         q = urllib.parse.urlencode({"action": "wbgetentities", "ids": "|".join(chunk), "props": "sitelinks",
-                                    "sitefilter": "trwiki", "format": "json"})
+                                    "sitefilter": "trwiki", "format": "json", "maxlag": "5"})
         data = get_json(f"{WIKIDATA}?{q}") or {}
         for qid, ent in (data.get("entities") or {}).items():
             title = ((ent.get("sitelinks") or {}).get("trwiki") or {}).get("title")
             if title:
                 out[qid] = title
-        time.sleep(0.5)
+        print(f"wikidata {min(i + 50, len(qids))}/{len(qids)}", flush=True)
+        time.sleep(2.0)
     return out
 
 
@@ -89,13 +95,28 @@ def main() -> None:
         qids = qids[:args.limit]
     today = dt.date.today()
     start, end = period(today)
-    titles = trwiki_titles(qids)
+    cache = OUT.parent / "trwiki_basliklar.json"  # ara önbellek (yeniden başlatmada Wikidata'ya tekrar gidilmez)
+    if cache.exists() and not args.limit:
+        titles = json.loads(cache.read_text(encoding="utf-8"))
+    else:
+        titles = trwiki_titles(qids)
+        if not args.limit:
+            cache.write_text(json.dumps(titles, ensure_ascii=False), encoding="utf-8")
+    vcache = OUT.parent / "trwiki_goruntulenme_ara.json"  # ara önbellek: kesilen indirme kaldığı yerden sürer
+    done = json.loads(vcache.read_text(encoding="utf-8")) if vcache.exists() and not args.limit else {}
     items = {}
+    t0 = time.time()
     for n, (qid, title) in enumerate(sorted(titles.items())):
+        if qid in done and done[qid]["title"] == title and done[qid].get("donem") == [start, end]:
+            items[qid] = {"title": title, "views": done[qid]["views"]}
+            continue
         items[qid] = {"title": title, "views": views(title, start, end)}
-        time.sleep(0.05)
-        if n % 250 == 0:
-            print(f"{n}/{len(titles)}", flush=True)
+        done[qid] = dict(items[qid], donem=[start, end])
+        time.sleep(0.25)
+        if n % 5 == 0:
+            print(f"{n}/{len(titles)} ({time.time() - t0:.0f} sn)", flush=True)
+            if not args.limit:
+                vcache.write_text(json.dumps(done, ensure_ascii=False), encoding="utf-8")
     OUT.parent.mkdir(parents=True, exist_ok=True)
     snap = {
         "kaynak": "Türkçe Vikipedi madde görüntülenmeleri (kullanıcı, tüm erişim), son 12 tam ay",
