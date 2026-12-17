@@ -1,5 +1,10 @@
 package com.kitapkaydir.app.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -150,13 +155,20 @@ fun LibraryScreen(
             }
         }
     }
+    val addLabel = L.t("Kitap ekle", "Add a book")
     ExtendedFloatingActionButton(
         onClick = onAddBook,
         icon = { Icon(Icons.Filled.Add, null) },
         text = { Text(L.t("Kitap ekle", "Add a book")) },
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(20.dp),
+            .padding(20.dp)
+            // Ekran okuyucu düğmeyi tek etiketle okur (V4 erişilebilirlik taraması).
+            .clearAndSetSemantics {
+                contentDescription = addLabel
+                role = Role.Button
+                onClick(label = addLabel) { onAddBook(); true }
+            },
     )
     }
 }
