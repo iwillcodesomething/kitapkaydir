@@ -30,6 +30,11 @@ jobs:
           cat tools/catalog/out/turk-pop-raporu.md >> "$GITHUB_STEP_SUMMARY"
       - name: Dala gönder
         run: |
+          # Boş ya da yarım indirme (ör. Wikidata/Pageviews hız sınırı) mevcut veriyi silmesin: puanlanan eser
+          # sayısı en az 1000 değilse işlenmez (17 Aralık'ta 0/3458'lik bir anlık görüntü veriyi silmişti).
+          N=$(python3 -c "import gzip,json;print(len(json.load(gzip.open('app/src/main/resources/turk_pop.json.gz'))['puan']))")
+          echo "Puanlanan eser: $N"
+          if [ "$N" -lt 1000 ]; then echo "::error::Yalnızca $N eser puanlandı; anlık görüntü işlenmedi."; exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
           git add tools/catalog/turk/kaynak app/src/main/resources/turk_pop.json.gz tools/catalog/out/turk-pop-raporu.md
