@@ -274,6 +274,24 @@ jobs:
           ./gradlew --stacktrace :app:assembleRelease
           rm -f "$RUNNER_TEMP/release.keystore"
 
+      # Testler kırmızıyken de dalın APK'sı denenebilsin: ölçüm raporlarıyla kurulan "testler başarısız" önizleme
+      # sürümüne hata ayıklama APK'sı eklenir. Sabit ad: .../releases/download/onizleme-<dal>/KitapKaydir-onizleme.apk
+      - name: Önizleme sürümüne APK ekle (testler başarısız olsa da)
+        if: failure() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="onizleme-${GITHUB_REF_NAME}"
+          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          if [ ! -f "$APK" ]; then echo "APK derlenemedi; önizlemede yalnız raporlar var."; exit 0; fi
+          gh release view "$TAG" >/dev/null 2>&1 || { echo "Önizleme sürümü yok."; exit 0; }
+          mkdir -p apk-dist
+          cp "$APK" apk-dist/KitapKaydir-onizleme.apk
+          cp "$APK" "apk-dist/KitapKaydir-${GITHUB_REF_NAME}-${GITHUB_SHA::7}.apk"
+          gh release upload "$TAG" apk-dist/*.apk --clobber
+
       - name: Sürümü yayınla (main)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
