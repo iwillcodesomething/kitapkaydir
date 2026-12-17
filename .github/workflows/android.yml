@@ -65,8 +65,11 @@ jobs:
       # Robolectric, Android çalışma ortamını (android-all) test anında Maven Central'dan indirir; aynı anda
       # birkaç iş koşunca Maven Central HTTP 429 verir ve tüm Robolectric testleri düşer. Jar önbelleğe alınır,
       # yoksa yeniden denemeli indirilir ve testler çevrim dışı kipte bu klasörden okur (app/build.gradle.kts).
+      # Önbellek ayrı geri yükle/kaydet adımlarıyla tutulur: actions/cache yalnız iş başarılıysa kaydeder,
+      # kırmızı işte jar her seferinde yeniden indirilip 429'a takılıyordu.
       - name: Robolectric çalışma ortamı önbelleği
-        uses: actions/cache@v4
+        id: robo-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.robolectric-jars
           key: robolectric-android-all-14-robolectric-10818077-i7-15-robolectric-12650502-i7
@@ -74,17 +77,29 @@ jobs:
       - name: Robolectric çalışma ortamını hazırla
         run: |
           # Robolectric 4.14.1: sdk 34 (@Config) ve sdk 35 (varsayılan, targetSdk). Sürüm değişirse bu liste de değişir.
+          # Maven Central 429 verirse Google'ın Maven Central yansısı denenir (aynı dosya).
           D="$HOME/.robolectric-jars"; mkdir -p "$D"
           for V in 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
             F="$D/android-all-instrumented-$V.jar"
+            P="org/robolectric/android-all-instrumented/$V/android-all-instrumented-$V.jar"
             if [ ! -s "$F" ]; then
-              curl -fsSL --retry 10 --retry-all-errors --retry-delay 20 -o "$F.tmp" \
-                "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$V/android-all-instrumented-$V.jar"
-              mv "$F.tmp" "$F"
+              for M in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+                if curl -fsSL --retry 4 --retry-all-errors --retry-delay 15 -o "$F.tmp" "$M/$P"; then
+                  mv "$F.tmp" "$F"; break
+                fi
+              done
+              [ -s "$F" ] || { echo "::error::$V indirilemedi"; exit 1; }
             fi
           done
           ls -la "$D"
           echo "ROBOLECTRIC_DEPENDENCY_DIR=$D" >> "$GITHUB_ENV"
+
+      - name: Robolectric önbelleğini kaydet
+        if: steps.robo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.robolectric-jars
+          key: robolectric-android-all-14-robolectric-10818077-i7-15-robolectric-12650502-i7
 
       # Gerçek kullanıcı yedeği (profil-2) açık depoda tutulmaz; KITAPKAYDIR_PROFIL2 gizli değişkeninden
       # (gzip + base64) yazılır. Yoksa profil-2 ölçütleri "KARŞILANAMADI: dosya yok" diye kırmızı kalır;
