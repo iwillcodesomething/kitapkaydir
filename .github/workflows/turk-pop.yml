@@ -1,13 +1,12 @@
 # Türk okur popülerliği kaynağı (KARARLAR #49): elle ya da indirme betiği değişince çalışır, katalogu yeniden üretmez.
-# (workflow_dispatch yalnızca varsayılan daldaki iş akışında görünür; dalda push tetiği bunun için var.)
+# Anlık görüntü depoda (KARARLAR #50); yenilemek için elle çalıştırılır (varsayılan dalda görünür) ya da yerelde
+# `python3 tools/catalog/turk/indir.py && python3 tools/catalog/turk/turk_pop.py --report`. Betik değişince otomatik
+# indirme (~1 saat, hız sınırlı) Actions dakikası harcadığı için kaldırıldı (KARARLAR #53).
 # Türkçe Vikipedi görüntülenmelerinin anlık görüntüsünü indirir, puan dosyasını üretir ve aynı dala işler.
 name: Türk okur popülerliği
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ "v*" ]
-    paths: [ "tools/catalog/turk/indir.py", "tools/catalog/turk/turk_pop.py" ]
 
 permissions:
   contents: write

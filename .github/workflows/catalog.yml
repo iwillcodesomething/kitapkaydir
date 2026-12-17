@@ -39,7 +39,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Haftalık çalışma yalnızca Firebase'e yayın için var: gizli değişkenler tanımlı değilse saatler süren üretim
+  # hiç başlamaz (Actions dakikası tasarrufu, KARARLAR #53). Elle çalıştırma ve dal push'ları etkilenmez.
+  kontrol:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      firebase: ${{ steps.f.outputs.firebase }}
+    steps:
+      - id: f
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && [ -n "$FIREBASE_PROJECT_ID" ]; then
+            echo "firebase=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "firebase=false" >> "$GITHUB_OUTPUT"
+            echo "Firebase gizli değişkenleri tanımlı değil; haftalık katalog üretimi atlandı." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   catalog:
+    needs: kontrol
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.kontrol.outputs.firebase == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:

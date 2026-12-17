@@ -25,7 +25,30 @@ Okuma alışkanlığı kazandıran, Türkçe odaklı Android uygulaması. Kitap 
 
 GitHub Actions her gönderimde birim testlerini çalıştırır ve hata ayıklama APK'sını üretir. APK, iş akışı çalışmasının **Artifacts** bölümünden indirilir (`kitapkaydir-debug-apk`).
 
-Yerelde (Android SDK ve JDK 17 gerekir):
+### Yerelde tek komutla derleme (Mac, ücretsiz)
+
+GitHub Actions dakikası harcamadan MacBook'ta (Apple Silicon) APK/AAB üretmek için `build-local.sh`:
+
+1. Bir kez, eksik araçları kurun (Homebrew gerekir: https://brew.sh). JDK 17 ve Android komut satırı araçları
+   kurulur; Android SDK lisanslarını ekranda okuyup `y` ile kendiniz onaylarsınız:
+   ```sh
+   ./build-local.sh kur
+   ```
+2. Derleyin (çıktılar `cikti/` klasörüne kopyalanır, depoya girmez):
+   ```sh
+   ./build-local.sh            # hata ayıklama APK'sı
+   ./build-local.sh release    # yayın APK'sı (R8 doğrulaması)
+   ./build-local.sh aab        # Google Play paketi
+   ./build-local.sh test       # testler ve ölçüm raporları
+   ./build-local.sh kontrol    # yalnızca ortamı denetle
+   ```
+3. Telefona kurmak için USB hata ayıklamayı açıp betiğin sonunda yazdığı `adb install -r …` komutunu çalıştırın.
+
+Gerçek imza için `KITAPKAYDIR_KEYSTOREPATH`, `KITAPKAYDIR_KEYSTOREPASSWORD`, `KITAPKAYDIR_KEYALIAS`,
+`KITAPKAYDIR_KEYPASSWORD` ortam değişkenlerini terminalde tanımlayın; tanımlı değilse herkese açık test anahtarı
+kullanılır (telefona kurulur, Play'e yüklenemez). Anahtar dosyası ve şifreler depoya konmaz.
+
+Elle Gradle ile (Android SDK ve JDK 17 gerekir):
 
 ```sh
 ./gradlew :core:habit:test :app:testDebugUnitTest :app:assembleDebug
