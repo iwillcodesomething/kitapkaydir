@@ -50,7 +50,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,6 +142,13 @@ fun SwipeDeck(
         }
     }
 
+    val openLabel = L.t("Kitabın ayrıntısını aç", "Open book details")
+    val deckDirections = if (allowVertical) {
+        listOf(SwipeDirection.RIGHT, SwipeDirection.UP, SwipeDirection.DOWN, SwipeDirection.LEFT)
+    } else {
+        listOf(SwipeDirection.RIGHT, SwipeDirection.LEFT)
+    }
+
     val horizontal = abs(state.dx) >= abs(state.dy) || !allowVertical
     val progress = if (horizontal) {
         (abs(state.dx) / thresholdX).coerceIn(0f, 1f)
@@ -170,7 +180,9 @@ fun SwipeDeck(
                                 scaleX = scale
                                 scaleY = scale
                                 alpha = 0.6f + 0.4f * progress
-                            },
+                            }
+                            // Alttaki kart yalnızca görsel; ekran okuyucu yalnızca üstteki kartı okur.
+                            .clearAndSetSemantics { },
                     )
                 }
 
@@ -185,6 +197,14 @@ fun SwipeDeck(
                                 translationX = state.dx
                                 translationY = state.dy
                                 rotationZ = (state.dx / areaW) * 14f
+                            }
+                            // V4 erişilebilirlik: kaydırma hareketi yapamayan (TalkBack) kullanıcı kartı
+                            // açabilir ve dört kararı özel eylem olarak seçebilir.
+                            .semantics(mergeDescendants = true) {
+                                onClick(label = openLabel) { onOpen(top); true }
+                                customActions = deckDirections.map { dir ->
+                                    CustomAccessibilityAction(dir.actionLabel(allowVertical)) { commit(dir); true }
+                                }
                             }
                             .pointerInput(top.id) { detectTapGestures(onTap = { onOpen(top) }) }
                             .pointerInput(top.id, allowVertical) {
@@ -337,6 +357,14 @@ private fun SwipeDirection.label(): String = when (this) {
     SwipeDirection.DOWN -> L.t("EMİN DEĞİLİM", "NOT SURE")
 }
 
+/** TalkBack özel eylem adı; düğme yazılarıyla aynı sözcükler. */
+internal fun SwipeDirection.actionLabel(discover: Boolean): String = when (this) {
+    SwipeDirection.RIGHT -> L.t("Okudum", "Read it")
+    SwipeDirection.LEFT -> if (discover) L.t("İlgimi çekmedi", "Not for me") else L.t("Okumadım", "Not read")
+    SwipeDirection.UP -> L.t("Okumak istiyorum", "Want to read")
+    SwipeDirection.DOWN -> L.t("Emin değilim", "Not sure")
+}
+
 @Composable
 private fun SwipeDirection.color(): Color {
     val c = LocalSwipeColors.current
@@ -409,9 +437,7 @@ private fun ActionButton(
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .widthIn(min = 72.dp)
-            .semantics { contentDescription = label.replace("\n", " ") },
+        modifier = Modifier.widthIn(min = 72.dp),
     ) {
         Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
             FilledTonalIconButton(
@@ -424,7 +450,8 @@ private fun ActionButton(
                     contentColor = color,
                 ),
             ) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(if (large) 30.dp else 24.dp))
+                // Etiket düğmenin kendisinde: TalkBack "Okudum, düğme" okur (V4 ölçüt 3).
+                Icon(icon, contentDescription = label.replace("\n", " "), modifier = Modifier.size(if (large) 30.dp else 24.dp))
             }
         }
         Spacer(Modifier.height(6.dp))
