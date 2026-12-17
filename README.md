@@ -30,3 +30,14 @@ Yerelde (Android SDK ve JDK 17 gerekir):
 ```sh
 ./gradlew :core:habit:test :app:testDebugUnitTest :app:assembleDebug
 ```
+
+### Gerçek kullanıcı ölçümü (gizli)
+
+Profil-2 yedeği açık depoda tutulmaz. CI'ın bu ölçümü yapabilmesi için bir kez:
+
+1. Mac'te Terminal: `gzip -9c kitapkaydir-yedek.json | base64 | pbcopy` (yedek panoya kopyalanır).
+2. GitHub'da depo → Settings → Secrets and variables → Actions → New repository secret. Ad: `KITAPKAYDIR_PROFIL2`, değer: yapıştır.
+
+Değişken yoksa profil-2 ölçütleri "dosya yok" diye kırmızı kalır (KARARLAR #54). Yerelde dosyayı
+`app/src/test/resources/gercek/profil-2.json` olarak koymak yeter; bu klasör depoya girmez.
+

@@ -10,7 +10,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Arşiv destesi kaynaklı listeleri ve benzer kitap grafiğini (org.json) okur; düz JUnit'te android.jar'ın org.json
+// taslağı "not mocked" hatası veriyordu (bddc331'den beri). Test içeriği ve beklentiler değişmedi.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class RecommenderTest {
 
     private val books = SampleCatalog.books

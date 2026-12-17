@@ -102,6 +102,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // CI, Robolectric'in Android çalışma ortamını önceden indirip önbelleğe alır ve bu klasörü verir;
+            // böylece testler Maven Central'a gitmez (HTTP 429). Değişken yoksa Robolectric her zamanki gibi indirir.
+            val robolectricDir = System.getenv("ROBOLECTRIC_DEPENDENCY_DIR")
+            if (!robolectricDir.isNullOrBlank()) {
+                all {
+                    it.systemProperty("robolectric.offline", "true")
+                    it.systemProperty("robolectric.dependency.dir", robolectricDir)
+                }
+            }
         }
     }
 }

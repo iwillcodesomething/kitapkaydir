@@ -25,6 +25,8 @@ class KuyrukKesfiTest {
 
     @Test fun `profil-2 yari yari asiri uyum raporu`() = eval { overfitReport() }
 
+    @Test fun `motor kodunda profil-2 kimligi yok`() = eval { codeHasNoProfileIds() }
+
     @Test fun `genel kurallar`() = eval { generalRules() }
 
     @Test fun `personalar kuyruk ve tur dengesi`() = eval { personas() }

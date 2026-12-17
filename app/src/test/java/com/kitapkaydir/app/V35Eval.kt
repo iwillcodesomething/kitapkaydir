@@ -7,6 +7,7 @@ import com.kitapkaydir.app.data.themeIds
 import com.kitapkaydir.app.domain.CanonLists
 import com.kitapkaydir.app.domain.Recommender
 import com.kitapkaydir.app.domain.ScanRanker
+import com.kitapkaydir.app.domain.SimilarityGraph
 import java.io.File
 import kotlin.random.Random
 import org.json.JSONObject
@@ -33,6 +34,11 @@ class V35Eval(private val books: List<Book>) {
     private fun write(name: String, text: String) {
         File("build/outputs/screenshots/$name").apply { parentFile?.mkdirs() }.writeText(text)
         println(text)
+    }
+
+    /** Gerçek kullanıcı verisini gösteren rapor: yayımlanan klasöre yazılmaz, standart çıktıya basılmaz. */
+    private fun writePrivate(name: String, text: String) {
+        File("build/outputs/ozel/$name").apply { parentFile?.mkdirs() }.writeText(text)
     }
 
     // ---------------------------------------------------------------- Profil-2
@@ -87,6 +93,9 @@ class V35Eval(private val books: List<Book>) {
     private fun wins(weights: Map<String, Double>, source: String): Boolean =
         weights.getValue(source) > weights.filterKeys { it != source }.values.maxOrNull()!!
 
+    /** Ölçüt 1–2'nin 33 okunanlık oturumdaki sırası [n], [reads] okunanlı dosyada aynı orana (yukarı yuvarlanmış) gelir. */
+    private fun adaptedRank(n: Int, reads: Int): Int = if (reads >= 33) n else kotlin.math.ceil(n * reads / 33.0).toInt()
+
     fun profil2Replay() {
         val p = profile2()
         val limit = p.cards.size
@@ -98,13 +107,19 @@ class V35Eval(private val books: List<Book>) {
         val stopGap = r.stopAtCard?.let { it - last }
         val sb = StringBuilder("# Profil-2 tekrar oynatma (V3.5 ölçüt 1, 2, 3, 5)\n\n")
         sb.appendLine("Gerçek oturum: ${p.cards.size} kart, ${p.read.size} okunan (katalogda). Motor sıfırdan başlar, 6'lı ekran + seri/yazar sorusu; kahin = dosyadaki yanıtlar.\n")
+        // Ölçüt 1–2, V3.5.md'de 33 okunanlık oturum için yazıldı (25/33 ve 30/33 okunan). Dosyada daha az okunan varsa
+        // aynı oran korunur, yukarı yuvarlanır; kart sınırları (180 / 250 / 60) değişmez (KARARLAR #48, Ekrem'in kararı).
+        val k25 = adaptedRank(25, p.read.size)
+        val k30 = adaptedRank(30, p.read.size)
+        sb.appendLine("Ölçüt 1–2 bu dosyada: 25/33 → $k25. okunan, 30/33 → $k30. okunan (${p.read.size} okunan; oran korunur, yukarı yuvarlanır).\n")
         sb.appendLine("| Ölçü | Gerçek oturum (taban) | Motor (tekrar oynatma) | Hedef |")
         sb.appendLine("|---|---:|---:|---|")
-        for (n in listOf(10, 20, 25, 30)) {
-            val goal = when (n) { 25 -> "≤ 180"; 30 -> "≤ 250"; else -> "" }
-            sb.appendLine("| $n. okunan kaçıncı kartta | ${base.nthHit(n) ?: "—"} | ${r.nthHit(n) ?: "bulunamadı"} | $goal |")
+        for (n in listOf(10, 20, k25, k30, 25, 30).distinct().sorted()) {
+            val goal = when (n) { k25 -> "≤ 180"; k30 -> "≤ 250"; else -> "" }
+            val missing = if (p.read.size < n) "ölçülemez (dosyada ${p.read.size} okunan)" else "bulunamadı"
+            sb.appendLine("| $n. okunan kaçıncı kartta | ${base.nthHit(n) ?: "—"} | ${r.nthHit(n) ?: missing} | $goal |")
         }
-        sb.appendLine("| En uzun okunmasız seri (ilk 30 okunana kadar) | ${base.longestDry(30)} | ${r.longestDry(30)} | ≤ 60 |")
+        sb.appendLine("| En uzun okunmasız seri (ilk $k30 okunana kadar) | ${base.longestDry(k30)} | ${r.longestDry(k30)} | ≤ 60 |")
         sb.appendLine("| İlk 200 kartta bulunan | ${base.foundWithin(200)} | ${r.foundWithin(200)} | |")
         sb.appendLine("| İlk 300 kartta bulunan | ${base.foundWithin(300)} | ${r.foundWithin(300)} | |")
         sb.appendLine("| Toplam bulunan ($limit kart) | ${base.hits.size} | ${r.hits.size} | |")
@@ -115,14 +130,18 @@ class V35Eval(private val books: List<Book>) {
         val weights = sourceWeights(r)
         sb.appendLine("\nÖğrenilmiş kaynak çarpanları (profil-2): ${weightsText(weights)}.")
         sb.appendLine("Liste kaynağı kazanıyor: ${if (wins(weights, "liste")) "✅" else "KARŞILANAMADI"}.")
-        sb.appendLine("\n## Motorun ilk 60 kartı\n")
-        r.cards.take(60).forEachIndexed { i, c -> sb.appendLine("${i + 1}. ${if (c.hit) "✓ " else ""}${c.book.title} — ${c.book.author}${if (c.viaQuestion) " (soru)" else ""}") }
+        // Kart listesi gerçek kullanıcının okuduğu kitapları gösterir: açık depoda CI günlüğüne, artifact'a ve
+        // önizleme sürümüne çıkmasın diye yalnızca build/outputs/ozel/ altına yazılır (KARARLAR #54).
+        sb.appendLine("\nMotorun ilk 60 kartı kişisel veri içerdiği için ayrı dosyada: `app/build/outputs/ozel/tekrar-oynatma-kartlar.md` (yalnız yerel).")
+        val cardsText = StringBuilder("# Profil-2: motorun ilk 60 kartı (kişisel, yayımlanmaz)\n\n")
+        r.cards.take(60).forEachIndexed { i, c -> cardsText.appendLine("${i + 1}. ${if (c.hit) "✓ " else ""}${c.book.title} — ${c.book.author}${if (c.viaQuestion) " (soru)" else ""}") }
+        writePrivate("tekrar-oynatma-kartlar.md", cardsText.toString())
         write("tekrar-oynatma-raporu.md", sb.toString())
-        val r25 = r.nthHit(25)
-        val r30 = r.nthHit(30)
-        check("V3.5 ölçüt 1: 25. okunan ≤ 180. kart (ölçülen $r25)", r25 != null && r25 <= 180)
-        check("V3.5 ölçüt 1: 30. okunan ≤ 250. kart (ölçülen $r30)", r30 != null && r30 <= 250)
-        check("V3.5 ölçüt 2: en uzun kuru seri ≤ 60 (ölçülen ${r.longestDry(30)})", r.longestDry(30) <= 60)
+        val r25 = r.nthHit(k25)
+        val r30 = r.nthHit(k30)
+        check("V3.5 ölçüt 1: $k25. okunan (25/33 oranı) ≤ 180. kart (ölçülen $r25)", r25 != null && r25 <= 180)
+        check("V3.5 ölçüt 1: $k30. okunan (30/33 oranı) ≤ 250. kart (ölçülen $r30)", r30 != null && r30 <= 250)
+        check("V3.5 ölçüt 2: ilk $k30 okunana kadar en uzun kuru seri ≤ 60 (ölçülen ${r.longestDry(k30)})", r.longestDry(k30) <= 60)
         check("V3.5 ölçüt 3: durma önerisi son okunandan sonra ≤ 90 kart (ölçülen $stopGap)", stopGap != null && stopGap <= 90)
         check("V3.5 ek talimat 3: profil-2 liste kaynağı en yüksek kişisel ağırlığa sahip", wins(weights, "liste"))
         check("V3.5 ölçüt 5: tek yazardan okunmayan kart ≤ 8 (ölçülen $topAuthor $topUnread)", topUnread <= 8)
@@ -151,6 +170,25 @@ class V35Eval(private val books: List<Book>) {
             "| B (ölçüm) | $fb/${b.size} | %${"%.1f".format(rb)} |\n\nFark: **${"%.1f".format(diff)} puan** (sınır ≤ 15).\n\n" +
             "Motor kodunda ve veri kurallarında profil-2 kitap kimliği yoktur (CI denetimi: `git grep`).\n")
         check("V3.5 aşırı uyum: yarılar arası fark ≤ 15 puan (ölçülen ${"%.1f".format(diff)})", diff <= 15.0)
+    }
+
+    /**
+     * Aşırı uyum yasağının kod denetimi: profil-2 dosyasındaki hiçbir kitap kimliği motor kodunda (`domain/`) geçmez.
+     * (Faz 8'in eski örnek katalog kimliği göçü `LibraryRepository`'de ve katalog hattının tanı listesi profil-2'den
+     * önceye aittir; motor kuralı değildir.)
+     */
+    fun codeHasNoProfileIds() {
+        val st = JSONObject(requireNotNull(V35Eval::class.java.getResourceAsStream("/gercek/profil-2.json")) {
+            "gercek/profil-2.json yok"
+        }.bufferedReader(Charsets.UTF_8).use { it.readText() }).getJSONArray("statuses")
+        val ids = (0 until st.length()).map { st.getJSONObject(it).getString("bookId") }.toSet()
+        val dir = File("src/main/java/com/kitapkaydir/app/domain")
+        check("motor kodu dizini bulunamadı: ${dir.absolutePath}", dir.isDirectory)
+        val token = Regex("(?<![A-Za-z0-9-])(Q\\d+|ol-OL\\d+W)(?![A-Za-z0-9])")
+        val found = dir.walkTopDown().filter { it.isFile && it.extension == "kt" }.flatMap { f ->
+            token.findAll(f.readText()).map { it.value }.filter { it in ids }.map { "${f.name}: $it" }
+        }.toList()
+        check("V3.5 aşırı uyum: motor kodunda profil-2 kimliği var: $found", found.isEmpty())
     }
 
     // ---------------------------------------------------------------- Genel kurallar (ölçüt 4)
@@ -269,15 +307,34 @@ class V35Eval(private val books: List<Book>) {
 
     // ---------------------------------------------------------------- Personalar (ölçüt 7, 8, 10, 11)
 
-    data class Walk(val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int, val allSchool300: Int, val allCards: Int, val weights: Map<String, Double>)
+    data class Walk(
+        val name: String, val at10: Int, val at50: Int, val dry: Int, val school300: Int, val cards: Int,
+        val allSchool300: Int, val allCards: Int, val weights: Map<String, Double>,
+        /** Motor v4.1 tanısı: popülerliğin alt yarısında bulunan isabetlerin öneren kaynağa göre dağılımı. */
+        val lowSources: Map<String, Int> = emptyMap(),
+        /** Alt yarı isabetlerinden kaçı, daha önceki bir isabetin benzer-kitap grafiği komşusuydu. */
+        val lowGraphReachable: Int = 0,
+    )
+
+    private val lowerHalf by lazy { Personas.lowerHalf(books) }
 
     private fun walk(name: String, age: String?, read: Set<String>): Walk {
-        val r = ScanReplay.run(books, read, Int.MAX_VALUE, age, maxScreens = 50)
+        val r = ScanReplay.run(books, read, Int.MAX_VALUE, age, maxScreens = 50, withSources = true)
         val grid = r.cards.filter { !it.viaQuestion }.take(300)
         val all = r.cards.take(300)
+        val low = r.cards.filter { it.hit && it.screen <= 50 && it.book.id in lowerHalf }
+        val lowSources = low.groupingBy { if (it.viaQuestion) "soru" else (it.source ?: "?").substringBefore(',') }.eachCount()
+        val seen = HashSet<String>()
+        var reachable = 0
+        for (c in r.cards) {
+            if (!c.hit) continue
+            if (c.book.id in lowerHalf && c.screen <= 50 &&
+                seen.any { h -> SimilarityGraph.sim(c.book.id, h) != null }) reachable++
+            seen += c.book.id
+        }
         return Walk(name, r.foundAtScreen(10), r.foundAtScreen(50), r.longestDryScreens(50),
             grid.count { Personas.schoolOrigin(it.book) }, grid.size,
-            all.count { Personas.schoolOrigin(it.book) }, all.size, sourceWeights(r))
+            all.count { Personas.schoolOrigin(it.book) }, all.size, sourceWeights(r), lowSources, reachable)
     }
 
     /** Gerçekçi okur, V2 ve V3.5 personalarının 50 ekranlık yürüyüşleri. */
@@ -297,6 +354,17 @@ class V35Eval(private val books: List<Book>) {
         walks.forEach { sb.appendLine("| ${it.name} | ${it.at10} | ${it.at50} | ${it.dry} | ${it.school300}/${it.cards} | ${it.allSchool300}/${it.allCards} |") }
         sb.appendLine("\n## Kişisel kaynak çarpanları (yüksekten düşüğe)")
         walks.forEach { sb.appendLine("- ${it.name}: ${weightsText(it.weights)}") }
+        sb.appendLine("\n## Alt yarıda bulunan isabetlerin kaynak dağılımı (Motor v4.1 tanısı)\n")
+        sb.appendLine("Popülerliğin alt yarısındaki (Personas.lowerHalf) isabetler, ekranı kuran andaki baskın kaynağa göre. " +
+            "\"Grafikle ulaşılabilir\": daha önceki bir isabetin benzer-kitap grafiğinde komşusu olan alt yarı isabeti. " +
+            "Benzer kaynağı 6'lı taramaya bağlanmadı (KARARLAR #44), bu yüzden kişisel ağırlığı yoktur.\n")
+        sb.appendLine("| Okur | Alt yarı isabeti | Kaynaklar | Grafikle ulaşılabilir |")
+        sb.appendLine("|---|---:|---|---:|")
+        walks.forEach { w ->
+            val total = w.lowSources.values.sum()
+            val parts = w.lowSources.entries.sortedByDescending { it.value }.joinToString(", ") { "${it.key} ${it.value}" }
+            sb.appendLine("| ${w.name} | $total | ${parts.ifEmpty { "—" }} | ${w.lowGraphReachable} |")
+        }
         val kanon = w.getValue("kanon_okuru")
         val tur = w.getValue("tursever")
         sb.appendLine("\nDenge (ölçüt 11): kanon_okuru − tursever 50 ekran farkı **${kotlin.math.abs(kanon.at50 - tur.at50)}** (≤ 15).")

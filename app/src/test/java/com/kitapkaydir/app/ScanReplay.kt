@@ -4,6 +4,7 @@ import com.kitapkaydir.app.data.Book
 import com.kitapkaydir.app.data.ReadingStatus
 import com.kitapkaydir.app.data.UserBook
 import com.kitapkaydir.app.domain.Recommender
+import com.kitapkaydir.app.domain.ScanRanker
 import com.kitapkaydir.app.domain.ScanSession
 
 /**
@@ -15,7 +16,7 @@ import com.kitapkaydir.app.domain.ScanSession
 object ScanReplay {
 
     /** Gösterilen bir kart: kitap, okunmuş mu, soru listesinden mi geldi, kaçıncı ekranda. */
-    data class Card(val book: Book, val hit: Boolean, val viaQuestion: Boolean, val screen: Int)
+    data class Card(val book: Book, val hit: Boolean, val viaQuestion: Boolean, val screen: Int, val source: String? = null)
 
     class Result(val cards: List<Card>, val stopAtCard: Int?, val stopAtScreen: Int?, val screens: Int) {
         val hits: List<Int> get() = cards.mapIndexedNotNull { i, c -> if (c.hit) i + 1 else null }
@@ -65,6 +66,7 @@ object ScanReplay {
         ageRange: String? = null,
         seed: Long = MEASURE_SEED,
         maxScreens: Int = Int.MAX_VALUE,
+        withSources: Boolean = false,
     ): Result {
         // Veritabanındaki gibi ekleme sırası korunur (`SELECT * FROM user_books`): motorun model kurulumu bu sırayı izler.
         val status = LinkedHashMap<String, UserBook>()
@@ -87,9 +89,11 @@ object ScanReplay {
             val page = session.page(deck)
             if (page.isEmpty()) break
             val selected = page.filter { it.id in read }.map { it.id }.toSet()
+            // Ölçüm için: ekran kurulduğu andaki geçmişle her kartı öneren kaynak (sıralamayı etkilemez).
+            val src = if (withSources) ScanRanker.sources(books, status, seed, ageRange) else emptyMap()
             record(page, selected)
             val screen = session.screens + 1
-            page.forEach { cards += Card(it, it.id in selected, false, screen) }
+            page.forEach { cards += Card(it, it.id in selected, false, screen, src[it.id]) }
             session.pageSaved(page, selected, books, status)
             checkStop()
             var q = session.next()

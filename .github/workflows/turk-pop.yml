@@ -1,0 +1,43 @@
+# Türk okur popülerliği kaynağı (KARARLAR #49): elle ya da indirme betiği değişince çalışır, katalogu yeniden üretmez.
+# (workflow_dispatch yalnızca varsayılan daldaki iş akışında görünür; dalda push tetiği bunun için var.)
+# Türkçe Vikipedi görüntülenmelerinin anlık görüntüsünü indirir, puan dosyasını üretir ve aynı dala işler.
+name: Türk okur popülerliği
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "v*" ]
+    paths: [ "tools/catalog/turk/indir.py", "tools/catalog/turk/turk_pop.py" ]
+
+permissions:
+  contents: write
+
+jobs:
+  turk-pop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Testler
+        run: python -m unittest discover -s tools/catalog/tests -p "test_turk_pop.py" -v
+      - name: Kaynağı indir (Wikidata + Wikimedia Pageviews)
+        run: python3 tools/catalog/turk/indir.py
+      - name: Puanları üret
+        run: |
+          python3 tools/catalog/turk/turk_pop.py --report
+          cat tools/catalog/out/turk-pop-raporu.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Dala gönder
+        run: |
+          # Boş ya da yarım indirme (ör. Wikidata/Pageviews hız sınırı) mevcut veriyi silmesin: puanlanan eser
+          # sayısı en az 1000 değilse işlenmez (17 Aralık'ta 0/3458'lik bir anlık görüntü veriyi silmişti).
+          N=$(python3 -c "import gzip,json;print(len(json.load(gzip.open('app/src/main/resources/turk_pop.json.gz'))['puan']))")
+          echo "Puanlanan eser: $N"
+          if [ "$N" -lt 1000 ]; then echo "::error::Yalnızca $N eser puanlandı; anlık görüntü işlenmedi."; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
+          git add tools/catalog/turk/kaynak app/src/main/resources/turk_pop.json.gz tools/catalog/out/turk-pop-raporu.md
+          git commit -m "Türk okur popülerliği anlık görüntüsü (Türkçe Vikipedi görüntülenmeleri)" || echo "Değişiklik yok"
+          git push
