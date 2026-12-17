@@ -1,10 +1,35 @@
 name: Android CI
 
+# Actions dakikası tasarrufu (KARARLAR #53):
+# - Yalnız belge/rapor değişen commit'lerde çalışmaz (paths-ignore).
+# - Aynı daldaki eski çalışma yenisi gelince iptal edilir (main hariç: sürüm yayını yarıda kalmasın).
+# - Dalı zaten push'la derlenen (main, faz-*, v*) PR'larda pull_request çalışması atlanır: aynı commit iki kez derlenmez.
+# - Gradle önbelleği her push'ta yazılır; adımlar aynı Gradle sürecini (daemon) paylaşır.
+# - Yayın APK'sı (R8), canlı ağ testleri ve Open Library yoklaması yalnız main'e push'ta, elle çalıştırmada ve
+#   taslak olmayan PR'larda koşar; diğer dallarda yerelde `./build-local.sh release` ile doğrulanabilir.
 on:
   push:
     branches: [ "main", "faz-*", "v*" ]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "LICENSE"
+      - "build-local.sh"
+      - ".github/workflows/catalog.yml"
+      - ".github/workflows/turk-pop.yml"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "LICENSE"
+      - "build-local.sh"
+      - ".github/workflows/catalog.yml"
+      - ".github/workflows/turk-pop.yml"
   workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: write
@@ -14,11 +39,18 @@ env:
   KITAPKAYDIR_CATALOGURL: ${{ secrets.KITAPKAYDIR_CATALOGURL }}
   KITAPKAYDIR_ADMOBAPPID: ${{ secrets.KITAPKAYDIR_ADMOBAPPID }}
   KITAPKAYDIR_ADMOBBANNERID: ${{ secrets.KITAPKAYDIR_ADMOBBANNERID }}
+  # Ağır isteğe bağlı adımlar: main'e push, elle çalıştırma, taslak olmayan PR.
+  AGIR: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
 
 jobs:
   build:
+    # Aynı depodan, push'la zaten derlenen bir daldan açılan PR'da ikinci kez çalışma.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      !(github.head_ref == 'main' || startsWith(github.head_ref, 'v') || startsWith(github.head_ref, 'faz-'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +62,10 @@ jobs:
 
       - name: Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # Varsayılan: önbellek yalnız main'de yazılır; main seyrek derlendiği için önbellek hiç dolmuyordu.
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          cache-cleanup: on-success
 
       - name: Katalog veri hattı testleri
         run: |
@@ -48,6 +84,7 @@ jobs:
           fi
 
       - name: Çevrim içi sorgu yoklaması (Open Library)
+        if: env.AGIR == 'true'
         continue-on-error: true
         run: |
           echo "### Open Library keşif sorguları" >> "$GITHUB_STEP_SUMMARY"
@@ -104,12 +141,12 @@ jobs:
         # Robolectric, Android çalışma ortamını ilk kullanımda Maven'dan indirir; ara sıra ağ hatası verir.
         # Yalnızca bu indirme hatasında testler bir kez daha çalıştırılır (gerçek test hataları gizlenmez).
         run: |
-          if ! ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest > test-log.txt 2>&1; then
+          if ! ./gradlew --stacktrace :core:habit:test :app:testDebugUnitTest > test-log.txt 2>&1; then
             cat test-log.txt
             if grep -q "MavenArtifactFetcher" test-log.txt; then
               echo "Robolectric indirme hatası; testler yeniden çalıştırılıyor"
               sleep 20
-              ./gradlew --no-daemon --stacktrace :core:habit:test :app:testDebugUnitTest
+              ./gradlew --stacktrace :core:habit:test :app:testDebugUnitTest
             else
               exit 1
             fi
@@ -194,22 +231,23 @@ jobs:
           cp app/build/outputs/screenshots/*.png preview-reports/ 2>/dev/null || true
 
       - name: Canlı veri testi (uygulama kodu → gerçek Open Library)
+        if: env.AGIR == 'true'
         continue-on-error: true
         env:
           LIVE_NETWORK: "1"
         run: |
-          ./gradlew --no-daemon :app:testDebugUnitTest --tests '*LiveOnlineTest*' --rerun-tasks -q || echo "Canlı veri testi başarısız" >> "$GITHUB_STEP_SUMMARY"
+          ./gradlew :app:testDebugUnitTest --tests '*LiveOnlineTest*' --rerun -q || echo "Canlı veri testi başarısız" >> "$GITHUB_STEP_SUMMARY"
           if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cat app/build/outputs/screenshots/canli-veri-raporu.md >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: APK derle
         # Testler kırmızıyken de derleme doğrulanır (iş yine başarısız sayılır; sürüm yayımlanmaz).
         if: ${{ !cancelled() }}
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+        run: ./gradlew --stacktrace :app:assembleDebug
 
       # ---- Yayın APK'sı: her derlemede üretilir (R8 küçültmesi her seferinde doğrulanır),
       # ---- yalnızca main dalına gelen değişikliklerde GitHub Releases'a sürüm olarak düşer.
       - name: Yayın imza anahtarı (tanımlıysa)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.AGIR == 'true' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -224,14 +262,14 @@ jobs:
           fi
 
       - name: Yayın APK'sı derle
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && env.AGIR == 'true' }}
         env:
           KITAPKAYDIR_KEYSTOREPASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KITAPKAYDIR_KEYALIAS: ${{ secrets.KEY_ALIAS }}
           KITAPKAYDIR_KEYPASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           export KITAPKAYDIR_VERSIONCODE=$((1000 + GITHUB_RUN_NUMBER))
-          ./gradlew --no-daemon --stacktrace :app:assembleRelease
+          ./gradlew --stacktrace :app:assembleRelease
           rm -f "$RUNNER_TEMP/release.keystore"
 
       - name: Sürümü yayınla (main)
