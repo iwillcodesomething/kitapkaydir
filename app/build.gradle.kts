@@ -26,15 +26,15 @@ fun cfg(name: String, default: String = ""): String =
 
 android {
     namespace = "com.kitapkaydir.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.kitapkaydir.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
-        versionCode = cfg("versionCode", "7").toInt()
-        versionName = "0.13.5-v3.5"
+        versionCode = cfg("versionCode", "8").toInt()
+        versionName = "0.14.0-v4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.

@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import com.kitapkaydir.app.ui.L
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -396,7 +398,8 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { onChange(!checked) }
+            // Satırın tamamı tek anahtar: TalkBack başlığı ve durumu birlikte okur (V4 erişilebilirlik).
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -405,7 +408,7 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }

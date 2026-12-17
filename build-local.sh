@@ -18,7 +18,7 @@ KOMUT="${1:-debug}"
 KOK="$(cd "$(dirname "$0")" && pwd)"
 cd "$KOK"
 CIKTI="$KOK/cikti"
-SDK_PAKETLERI=("platform-tools" "platforms;android-35" "build-tools;35.0.0")
+SDK_PAKETLERI=("platform-tools" "platforms;android-36" "build-tools;36.0.0")
 
 bilgi() { printf '\033[1;34m▸ %s\033[0m\n' "$*"; }
 uyari() { printf '\033[1;33m! %s\033[0m\n' "$*" >&2; }
@@ -54,7 +54,7 @@ sdkmanager_yolu() {
 }
 
 sdk_eksik() {
-  [ -d "$ANDROID_HOME/platforms/android-35" ] && [ -d "$ANDROID_HOME/build-tools/35.0.0" ] && return 1
+  [ -d "$ANDROID_HOME/platforms/android-36" ] && [ -d "$ANDROID_HOME/build-tools/36.0.0" ] && return 1
   return 0
 }
 
@@ -77,7 +77,7 @@ kontrol() {
   if java17_bul; then bilgi "JDK 17: $JAVA_HOME"; else uyari "JDK 17 yok → ./build-local.sh kur  (ya da: brew install --cask temurin@17)"; sorun=1; fi
   if sdk_bul; then
     bilgi "Android SDK: $ANDROID_HOME"
-    if sdk_eksik; then uyari "SDK paketleri eksik (android-35, build-tools 35.0.0) → ./build-local.sh kur"; sorun=1; fi
+    if sdk_eksik; then uyari "SDK paketleri eksik (android-36, build-tools 36.0.0) → ./build-local.sh kur"; sorun=1; fi
   else
     uyari "Android SDK yok → ./build-local.sh kur  (ya da: brew install --cask android-commandlinetools)"; sorun=1
   fi

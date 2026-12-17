@@ -20,13 +20,14 @@ import androidx.compose.ui.unit.sp
 // Sakin, kâğıt tonlu bir palet: kitap kapakları öne çıksın, arayüz geri planda kalsın.
 private val Ink = Color(0xFF1F4E5F)
 private val InkDeep = Color(0xFF163A47)
-private val Terracotta = Color(0xFFC8664A)
+// V4: kontrast WCAG AA (≥ 4.5:1) için koyulaştırıldı (eski C8664A, 6B6F73, 3C8D5A).
+private val Terracotta = Color(0xFFA84F37)
 private val Paper = Color(0xFFFBF6EE)
 private val PaperDim = Color(0xFFF2EBDF)
 private val Charcoal = Color(0xFF22262A)
-private val Muted = Color(0xFF6B6F73)
+private val Muted = Color(0xFF5A5E62)
 
-private val LightColors = lightColorScheme(
+internal val LightColors = lightColorScheme(
     primary = Ink,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFD5E6EC),
@@ -35,7 +36,7 @@ private val LightColors = lightColorScheme(
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFF6DDD3),
     onSecondaryContainer = Color(0xFF5A2618),
-    tertiary = Color(0xFF3C8D5A),
+    tertiary = Color(0xFF2E7448),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFD6EDDC),
     onTertiaryContainer = Color(0xFF173D25),
@@ -54,7 +55,7 @@ private val LightColors = lightColorScheme(
     outlineVariant = Color(0xFFE3DACB),
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = Color(0xFF9BCBDA),
     onPrimary = Color(0xFF0B2A35),
     primaryContainer = Color(0xFF214B5A),
@@ -118,7 +119,8 @@ data class SwipeColors(
 )
 
 val LocalSwipeColors = staticCompositionLocalOf {
-    SwipeColors(Color(0xFF3C8D5A), Color(0xFF8A8F94), Color(0xFF2F6FB0), Color(0xFFB08A2F))
+    // Simge renkleri; açık ve koyu zeminde ≥ 3:1 (WCAG metin dışı öğe). V4: gri ve hardal koyulaştı.
+    SwipeColors(Color(0xFF3C8D5A), Color(0xFF80858A), Color(0xFF2F6FB0), Color(0xFF9A7826))
 }
 
 @Composable
