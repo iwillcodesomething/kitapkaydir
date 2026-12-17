@@ -308,6 +308,8 @@ jobs:
           SHORT="${GITHUB_SHA::7}"
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk "dist/KitapKaydir-${GITHUB_REF_NAME}-${SHORT}.apk"
+          # Sabit adlı kopya: .../releases/download/onizleme-<dal>/KitapKaydir-onizleme.apk her zaman dalın son APK'sı.
+          cp app/build/outputs/apk/debug/app-debug.apk dist/KitapKaydir-onizleme.apk
           cp preview-reports/* dist/
           if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cp app/build/outputs/screenshots/canli-veri-raporu.md dist/; fi
           gh release delete "$TAG" --yes --cleanup-tag || true
