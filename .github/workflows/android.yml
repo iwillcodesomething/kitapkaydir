@@ -62,6 +62,44 @@ jobs:
             echo "- \`$q\` → $n" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
+      # Robolectric, Android çalışma ortamını (android-all) test anında Maven Central'dan indirir; aynı anda
+      # birkaç iş koşunca Maven Central HTTP 429 verir ve tüm Robolectric testleri düşer. Jar önbelleğe alınır,
+      # yoksa yeniden denemeli indirilir ve testler çevrim dışı kipte bu klasörden okur (app/build.gradle.kts).
+      - name: Robolectric çalışma ortamı önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.robolectric-jars
+          key: robolectric-android-all-14-robolectric-10818077-i7
+
+      - name: Robolectric çalışma ortamını hazırla
+        run: |
+          V=14-robolectric-10818077-i7   # Robolectric 4.14.1, sdk 34 (sürüm değişirse burası da değişir)
+          D="$HOME/.robolectric-jars"; F="$D/android-all-instrumented-$V.jar"
+          mkdir -p "$D"
+          if [ ! -s "$F" ]; then
+            curl -fsSL --retry 10 --retry-all-errors --retry-delay 20 -o "$F.tmp" \
+              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$V/android-all-instrumented-$V.jar"
+            mv "$F.tmp" "$F"
+          fi
+          ls -la "$D"
+          echo "ROBOLECTRIC_DEPENDENCY_DIR=$D" >> "$GITHUB_ENV"
+
+      # Gerçek kullanıcı yedeği (profil-2) açık depoda tutulmaz; KITAPKAYDIR_PROFIL2 gizli değişkeninden
+      # (gzip + base64) yazılır. Yoksa profil-2 ölçütleri "KARŞILANAMADI: dosya yok" diye kırmızı kalır;
+      # test atlanmaz, eşik değişmez (KARARLAR #54). Kart listesi yalnız app/build/outputs/ozel/ altına yazılır.
+      - name: Gerçek kullanıcı yedeği (gizli değişkenden)
+        env:
+          PROFIL2: ${{ secrets.KITAPKAYDIR_PROFIL2 }}
+        run: |
+          if [ -n "$PROFIL2" ]; then
+            mkdir -p app/src/test/resources/gercek
+            printf '%s' "$PROFIL2" | base64 -d | gunzip > app/src/test/resources/gercek/profil-2.json
+            echo "Profil-2: gizli değişkenden yazıldı" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::KITAPKAYDIR_PROFIL2 gizli değişkeni yok; profil-2 ölçütleri ölçülemez (KARARLAR #54)."
+            echo "Profil-2: KITAPKAYDIR_PROFIL2 gizli değişkeni yok, ölçülemedi" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Birim ve ekran görüntüsü testleri
         # Robolectric, Android çalışma ortamını ilk kullanımda Maven'dan indirir; ara sıra ağ hatası verir.
         # Yalnızca bu indirme hatasında testler bir kez daha çalıştırılır (gerçek test hataları gizlenmez).

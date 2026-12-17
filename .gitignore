@@ -34,3 +34,6 @@ hosting/catalog/
 !app/test-signing.keystore
 tools/catalog/turk/kaynak/trwiki_basliklar.json
 tools/catalog/turk/kaynak/trwiki_goruntulenme_ara.json
+
+# Gerçek kullanıcı yedekleri depoya girmez; CI gizli sırdan yazar (KARARLAR #54).
+app/src/test/resources/gercek/

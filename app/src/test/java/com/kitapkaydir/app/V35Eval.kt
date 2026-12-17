@@ -36,6 +36,11 @@ class V35Eval(private val books: List<Book>) {
         println(text)
     }
 
+    /** Gerçek kullanıcı verisini gösteren rapor: yayımlanan klasöre yazılmaz, standart çıktıya basılmaz. */
+    private fun writePrivate(name: String, text: String) {
+        File("build/outputs/ozel/$name").apply { parentFile?.mkdirs() }.writeText(text)
+    }
+
     // ---------------------------------------------------------------- Profil-2
 
     /** Gerçek kullanıcının yedeği: kartlar sırayla, okunanlar READ. Dosyada olmayan kitap okunmamış sayılır. */
@@ -125,8 +130,12 @@ class V35Eval(private val books: List<Book>) {
         val weights = sourceWeights(r)
         sb.appendLine("\nÖğrenilmiş kaynak çarpanları (profil-2): ${weightsText(weights)}.")
         sb.appendLine("Liste kaynağı kazanıyor: ${if (wins(weights, "liste")) "✅" else "KARŞILANAMADI"}.")
-        sb.appendLine("\n## Motorun ilk 60 kartı\n")
-        r.cards.take(60).forEachIndexed { i, c -> sb.appendLine("${i + 1}. ${if (c.hit) "✓ " else ""}${c.book.title} — ${c.book.author}${if (c.viaQuestion) " (soru)" else ""}") }
+        // Kart listesi gerçek kullanıcının okuduğu kitapları gösterir: açık depoda CI günlüğüne, artifact'a ve
+        // önizleme sürümüne çıkmasın diye yalnızca build/outputs/ozel/ altına yazılır (KARARLAR #54).
+        sb.appendLine("\nMotorun ilk 60 kartı kişisel veri içerdiği için ayrı dosyada: `app/build/outputs/ozel/tekrar-oynatma-kartlar.md` (yalnız yerel).")
+        val cardsText = StringBuilder("# Profil-2: motorun ilk 60 kartı (kişisel, yayımlanmaz)\n\n")
+        r.cards.take(60).forEachIndexed { i, c -> cardsText.appendLine("${i + 1}. ${if (c.hit) "✓ " else ""}${c.book.title} — ${c.book.author}${if (c.viaQuestion) " (soru)" else ""}") }
+        writePrivate("tekrar-oynatma-kartlar.md", cardsText.toString())
         write("tekrar-oynatma-raporu.md", sb.toString())
         val r25 = r.nthHit(k25)
         val r30 = r.nthHit(k30)
