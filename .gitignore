@@ -32,3 +32,6 @@ hosting/catalog/
 
 # Herkese açık TEST imza anahtarı (yalnızca önizleme/test APK'ları; Play'e yüklenemez)
 !app/test-signing.keystore
+
+# build-local.sh çıktıları
+cikti/
