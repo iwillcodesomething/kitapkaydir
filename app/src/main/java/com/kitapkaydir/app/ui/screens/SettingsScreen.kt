@@ -336,6 +336,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
             title = L.t("Veri kaynakları", "Data sources"),
             text = L.t("Kitap bilgileri Wikidata'dan (CC0 kamu malı lisansı) ve Open Library / Internet Archive'dan alınmıştır. ", "Book information comes from Wikidata (CC0 public domain) and Open Library / Internet Archive. ") +
                 L.t("Kapak görselleri Open Library kapak sunucusundan yüklenir; bulunamadığında uygulamaya ait özgün kapak tasarımı gösterilir. ", "Cover images load from the Open Library covers server; when missing, the app's own original cover design is shown. ") +
+                L.t("\"Okuyanlar bunu da okudu\" önerileri Open Library kullanıcılarının herkese açık okuma listelerinden (CC0) uygulama derlenirken çıkarılır; cihazında ağ kullanılmaz. ", "\"Readers also read\" suggestions are derived at build time from Open Library users' public reading lists (CC0); no network is used on your device. ") +
                 L.t("Uygulama hiçbir kitap mağazasıyla resmî iş ortaklığı içinde değildir.", "The app has no official partnership with any bookstore."),
         ) { dialog = null }
         SettingsDialog.PRIVACY -> InfoDialog(

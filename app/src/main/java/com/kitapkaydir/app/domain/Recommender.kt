@@ -54,8 +54,42 @@ object Ages {
 object CoReadingModel {
     const val MIN_READERS = 20
 
+    /**
+     * Uygulamayla gelen eş-listeleme modeli: Open Library okur listelerinden (CC0, herkese açık) derleme
+     * zamanında üretilir (tools/okurveri/es_listeleme.py, KARARLAR #60). Ağ gerekmez; dosya yoksa boştur.
+     */
+    val bundled: Map<String, List<Pair<String, Double>>> by lazy { loadBundled() }
+
     @Volatile
-    var neighbors: Map<String, List<Pair<String, Double>>> = emptyMap()
+    var neighbors: Map<String, List<Pair<String, Double>>> = bundled
+
+    /** Eş-okuma teriminin ağırlığı (öneri puanında). Open Library değerlendirmesiyle 2'den 6'ya (KARARLAR #60). */
+    @Volatile
+    var weight: Double = 6.0
+
+    /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok 40 komşu. */
+    fun mergeWithBundled(model: Map<String, List<Pair<String, Double>>>): Map<String, List<Pair<String, Double>>> {
+        if (model.isEmpty()) return bundled
+        val out = HashMap<String, List<Pair<String, Double>>>()
+        for (key in bundled.keys + model.keys) {
+            val m = HashMap<String, Double>()
+            for ((t, v) in bundled[key].orEmpty() + model[key].orEmpty()) m[t] = (m[t] ?: 0.0) + v
+            out[key] = m.entries.sortedByDescending { it.value }.take(40).map { it.key to it.value }
+        }
+        return out
+    }
+
+    private fun loadBundled(): Map<String, List<Pair<String, Double>>> = runCatching {
+        val stream = CoReadingModel::class.java.getResourceAsStream("/coread_ol.json.gz") ?: return@runCatching emptyMap()
+        val text = java.util.zip.GZIPInputStream(stream).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val items = org.json.JSONObject(text).getJSONObject("items")
+        val out = HashMap<String, List<Pair<String, Double>>>(items.length())
+        for (key in items.keys()) {
+            val arr = items.getJSONArray(key)
+            out[key] = (0 until arr.length()).map { i -> arr.getJSONArray(i).let { it.getString(0) to it.getDouble(1) } }
+        }
+        out
+    }.getOrDefault(emptyMap())
 }
 
 /**
@@ -228,7 +262,7 @@ object Recommender {
                     T_AUTHOR to author * 0.8,
                     T_EASY to if (earlyHabit && book.easyEntry) 1.2 else 0.0,
                     T_SERIES to if (nextInSeries) 2.5 else 0.0,
-                    T_CO to (p.coread[book.id] ?: 0.0) * 2.0,
+                    T_CO to (p.coread[book.id] ?: 0.0) * CoReadingModel.weight,
                     T_THEME to f.themeScore,
                     T_LENGTH to f.lengthAdj,
                     T_ERA to f.era,
