@@ -218,6 +218,7 @@ class ErisilebilirlikTest {
             }
         }
         val ihlal = mutableListOf<String>()
+        val olcum = mutableListOf<String>()
         var toplam = 0
         ekranlar.forEachIndexed { i, e ->
             compose.runOnIdle { sira = i }
@@ -228,6 +229,11 @@ class ErisilebilirlikTest {
             val dugumler = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             toplam += dugumler.size
             for (n in dugumler) {
+                val d = compose.activity.resources.displayMetrics.density
+                val tb = runCatching {
+                    n.javaClass.methods.first { it.name.startsWith("getTouchBoundsInRoot") }.invoke(n) as androidx.compose.ui.geometry.Rect
+                }.getOrNull()
+                olcum += "${e.ad}|${etiket(n)}|size=${n.size.width / d}x${n.size.height / d}|touch=${tb?.let { "${it.width / d}x${it.height / d}" }}"
                 if (etiket(n) == null) {
                     val r = n.boundsInRoot
                     ihlal += "${e.ad}: etiketsiz tıklanabilir öğe, konum (${r.left.toInt()}, ${r.top.toInt()}) " +
@@ -236,6 +242,8 @@ class ErisilebilirlikTest {
             }
         }
         yaz("etiketsiz-tiklanabilir", ihlal, "Denetlenen tıklanabilir öğe: $toplam (9 ekran).")
+        // GEÇİCİ ÖLÇÜM DALI: boyutları görmek için bilerek başarısız olur; bu dal birleştirilmez.
+        assertTrue("OLCUM\n" + olcum.joinToString("\n"), false)
         assertTrue("$toplam öğede ${ihlal.size} etiketsiz:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
     }
 
