@@ -135,3 +135,14 @@ fun KitapKaydirTheme(
         content = content,
     )
 }
+
+/**
+ * Okuma oturumu ekranının kendi koyu paleti: oturum her temada karanlık açılır (gece okuması, odak).
+ * V4: renkler ekran dosyasından tema dosyasına taşındı (sabit renk taraması, KARARLAR #59).
+ */
+internal object OturumRenkleri {
+    val zemin = Color(0xFF101416)
+    val yazi = Color(0xFFE9E4DA)
+    val soluk = Color(0xFF8C9296)
+    val vurgu = Color(0xFF8FD3A5)
+}

@@ -66,12 +66,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kitapkaydir.app.ui.AppViewModel
+import com.kitapkaydir.app.ui.theme.OturumRenkleri
 import kotlinx.coroutines.delay
 
-private val SessionBg = Color(0xFF101416)
-private val SessionFg = Color(0xFFE9E4DA)
-private val SessionMuted = Color(0xFF8C9296)
-private val SessionAccent = Color(0xFF8FD3A5)
+private val SessionBg = OturumRenkleri.zemin
+private val SessionFg = OturumRenkleri.yazi
+private val SessionMuted = OturumRenkleri.soluk
+private val SessionAccent = OturumRenkleri.vurgu
 
 private val moods get() = listOf(1 to L.t("Zorlandım", "Struggled"), 2 to L.t("İdare eder", "Okay"), 3 to L.t("Keyifliydi", "Enjoyed it"))
 

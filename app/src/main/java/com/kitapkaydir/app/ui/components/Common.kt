@@ -1,5 +1,6 @@
 package com.kitapkaydir.app.ui.components
 
+import androidx.compose.material3.contentColorFor
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,7 +58,7 @@ fun WeekStrip(
                         .then(if (isToday && !read) Modifier.border(2.dp, fillColor, CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (read) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    if (read) Icon(Icons.Filled.Check, null, tint = contentColorFor(fillColor), modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
