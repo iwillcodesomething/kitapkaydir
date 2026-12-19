@@ -316,7 +316,9 @@ class ErisilebilirlikTest {
                     val t = sonuc.firstOrNull() ?: return@forEach
                     metin++
                     if (t.hasVisualOverflow) {
-                        ihlal += "$ad: \"${t.layoutInput.text.text.take(40)}\" taşıyor (satır ${t.lineCount}, en çok ${t.layoutInput.maxLines})"
+                        ihlal += "$ad: \"${t.layoutInput.text.text.take(40)}\" taşıyor (satır ${t.lineCount}, en çok ${t.layoutInput.maxLines}, " +
+                            "genişlik ${t.didOverflowWidth} ${t.multiParagraph.width}>${t.size.width}, yükseklik ${t.didOverflowHeight} " +
+                            "${t.multiParagraph.height}>${t.size.height}, kısıt ${t.layoutInput.constraints}, ölçek ${t.layoutInput.density.fontScale})"
                     }
                 }
         }
