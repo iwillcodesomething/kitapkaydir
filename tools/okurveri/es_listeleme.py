@@ -3,16 +3,20 @@
 
 Girdi: ol_dump_lists_latest.txt.gz (https://openlibrary.org/data/, CC0) ve olwork_katalog.json
 (Open Library eser kimliği → katalog kimliği; Wikidata P648 ve katalogdaki ol: kimliklerinden).
-Çıktı: app/src/main/resources/coread_ol.json.gz — kitap başına en çok K komşu, kosinüs benzerliği.
+Çıktı: app/src/main/resources/coread_ol.json.gz — kitap başına en çok K komşu.
+Yöntem (KARARLAR #64): EASE (Steck 2019, kapalı biçimli doğrusal oto-kodlayıcı); satırlar eğitim okurları
+ve onların tek tek listeleri (liste satırları 2 kat ağırlıklı), λ=50. Satır başına yalnız pozitif en güçlü
+K ağırlık tutulur. Ayar, test okurlarından ayrı bir doğrulama kümesinde yapıldı (tools/okurveri/README.md).
 Ham döküm depoya girmez; yalnız türetilmiş komşu tablosu girer. Çalışma zamanında ağ yoktur.
+Gerekli: numpy (yalnız bu araç; uygulama değil).
 
-Kullanım: python3 tools/okurveri/es_listeleme.py lists.txt.gz [--min-co 2] [--k 40]
+Kullanım: python3 tools/okurveri/es_listeleme.py lists.txt.gz [--yontem ease|kosinus] [--k 40]
 """
 import argparse, collections, gzip, hashlib, json, math, pathlib
 
 KOK = pathlib.Path(__file__).resolve().parents[2]
 
-def okurlar(dokum, eslesme):
+def okurlar(dokum, eslesme, listeler=None):
     okur = collections.defaultdict(set)
     for satir in gzip.open(dokum, "rt", encoding="utf-8"):
         p = satir.split("\t", 4)
@@ -23,10 +27,14 @@ def okurlar(dokum, eslesme):
         except ValueError:
             continue
         u = p[1].split("/lists/")[0]
+        bu = set()
         for s in d.get("seeds", []):
             k = s.get("key", "") if isinstance(s, dict) else str(s)
             if k.startswith("/works/") and k[7:] in eslesme:
-                okur[u].add(eslesme[k[7:]])
+                bu.add(eslesme[k[7:]])
+        okur[u] |= bu
+        if listeler is not None and len(bu) >= 2:
+            listeler.append((u, sorted(bu)))
     return {u: sorted(v) for u, v in okur.items() if len(v) >= 2}
 
 def komsular(okur, min_co, k):
@@ -45,6 +53,30 @@ def komsular(okur, min_co, k):
         out[a].append((b, s)); out[b].append((a, s))
     return {a: [[b, round(s, 4)] for b, s in sorted(v, key=lambda x: (-x[1], x[0]))[:k]] for a, v in sorted(out.items())}
 
+def ease(okur, liste_satirlari, k, lam=50.0, liste_agirlik=2.0):
+    """EASE: B = I - P·diag(1/diag P), P = (XᵀX + λI)⁻¹; X okur satırları + ağırlıklı liste satırları."""
+    import numpy as np
+    kitaplar = sorted({b for v in okur.values() for b in v})
+    ix = {b: i for i, b in enumerate(kitaplar)}; n = len(kitaplar)
+    def gram(satirlar):
+        X = np.zeros((len(satirlar), n))
+        for r, ks in enumerate(satirlar):
+            for b in ks[:300]:
+                if b in ix: X[r, ix[b]] = 1
+        return X.T @ X
+    G = gram(list(okur.values())) + liste_agirlik * gram(liste_satirlari)
+    P = np.linalg.inv(G + lam * np.eye(n))
+    B = -P / np.diag(P); np.fill_diagonal(B, 0)
+    out = {}
+    for i, a in enumerate(kitaplar):
+        sira = np.argsort(-B[i])[:k]
+        out[a] = [(kitaplar[j], float(B[i, j])) for j in sira if B[i, j] > 0]
+    # Ölçek: ilk komşunun ortanca puanı eski kosinüs tablosunun ortancasına (0,42) hizalanır; öneri motoru
+    # puanı okur başına normalleştirir, ama kart sıralayıcı (ReadPredictor) mutlak puanı kullanır.
+    ilk = sorted(v[0][1] for v in out.values() if v)
+    c = 0.42 / ilk[len(ilk) // 2]
+    return {a: [[b, round(s * c, 4)] for b, s in v] for a, v in sorted(out.items()) if v}
+
 def test_okuru(u):
     """Değerlendirme için ayrılan okurlar (yaklaşık %20); modele girmezler."""
     return int(hashlib.sha1(u.encode()).hexdigest(), 16) % 5 == 0
@@ -52,23 +84,28 @@ def test_okuru(u):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dokum")
+    ap.add_argument("--yontem", default="ease", choices=["ease", "kosinus"])
     ap.add_argument("--min-co", type=int, default=3)
     ap.add_argument("--k", type=int, default=40)
     a = ap.parse_args()
     eslesme = json.load(open(KOK / "tools/okurveri/olwork_katalog.json", encoding="utf-8"))
-    tum = okurlar(a.dokum, eslesme)
+    liste = []
+    tum = okurlar(a.dokum, eslesme, liste)
     test = [v for u, v in sorted(tum.items()) if test_okuru(u)]
     okur = {u: v for u, v in tum.items() if not test_okuru(u)}
-    items = komsular(okur, a.min_co, a.k)
+    if a.yontem == "ease":
+        items = ease(okur, [ks for u, ks in liste if u in okur], a.k)
+    else:
+        items = komsular(okur, a.min_co, a.k)
     # Test okurları (adsız, yalnız katalog kimlikleri; kaynak CC0) CI'daki gerçek okur testine gider.
     with gzip.open(KOK / "app/src/test/resources/okurlar_ol_test.json.gz", "wt", encoding="utf-8") as f:
         json.dump({"source": "Open Library lists dump (CC0)", "readers": [r for r in test if len(r) >= 5]}, f, ensure_ascii=False, separators=(",", ":"))
     model = {"version": 1, "source": "Open Library lists dump (CC0), https://openlibrary.org/data/",
-             "readers": len(okur), "minCoListers": a.min_co, "items": items}
+             "readers": len(okur), "method": a.yontem, "items": items}
     hedef = KOK / "app/src/main/resources/coread_ol.json.gz"
     with gzip.open(hedef, "wt", encoding="utf-8") as f:
         json.dump(model, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    print(f"test okuru {len(test)} (≥5 kitap: {sum(1 for r in test if len(r) >= 5)}), model okuru {len(okur)}, komşulu kitap {len(items)}, çift {sum(len(v) for v in items.values()) // 2} → {hedef.name} {hedef.stat().st_size} bayt")
+    print(f"test okuru {len(test)} (≥5 kitap: {sum(1 for r in test if len(r) >= 5)}), model okuru {len(okur)}, komşulu kitap {len(items)}, kenar {sum(len(v) for v in items.values())} → {hedef.name} {hedef.stat().st_size} bayt")
 
 if __name__ == "__main__":
     main()

@@ -64,9 +64,9 @@ object CoReadingModel {
     @Volatile
     var neighbors: Map<String, List<Pair<String, Double>>> = bundled
 
-    /** Eş-okuma teriminin ağırlığı (öneri puanında). Gerçek okur ölçütüyle 2 → 4 (KARARLAR #62). */
+    /** Eş-okuma teriminin ağırlığı; terim okur başına 0–1 normalleştirilir. 2 → 4 (#62) → 10 (EASE, doğrulama kümesinde 8–16 düzlüğü; KARARLAR #64). */
     @Volatile
-    var weight: Double = 4.0
+    var weight: Double = 10.0
 
     /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok 40 komşu. */
     fun mergeWithBundled(model: Map<String, List<Pair<String, Double>>>): Map<String, List<Pair<String, Double>>> {
@@ -187,6 +187,10 @@ object Recommender {
                 }
             }
         }
+        // Okur başına en yüksek puana bölünür (0–1): eş-okuma terimi geçmişin uzunluğundan bağımsız kalır;
+        // 1000+ kitaplık okurda ham toplam diğer sinyalleri eziyordu (KARARLAR #64).
+        val coMax = co.values.maxOrNull() ?: 0.0
+        if (coMax > 0) for (k in co.keys.toList()) co[k] = co.getValue(k) / coMax
         return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, Taste.build(books, user))
     }
 
