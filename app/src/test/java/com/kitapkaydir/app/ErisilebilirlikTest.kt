@@ -59,6 +59,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
@@ -70,6 +71,8 @@ import java.io.File
  * Rapor: app/build/outputs/erisilebilirlik.md
  */
 @RunWith(RobolectricTestRunner::class)
+// Gerçek yazı ölçümü için yerel çizim kipi gerekir; eski kipte her harf 1px ölçülür ve taşma testi anlamsızlaşır.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi", application = Application::class)
 class ErisilebilirlikTest {
 
