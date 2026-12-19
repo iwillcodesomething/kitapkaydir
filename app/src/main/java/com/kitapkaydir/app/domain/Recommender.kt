@@ -55,15 +55,16 @@ object CoReadingModel {
     const val MIN_READERS = 20
 
     /**
-     * Uygulamayla gelen eş-listeleme modeli: Open Library okur listelerinden (CC0, herkese açık) derleme
-     * zamanında üretilir (tools/okurveri/es_listeleme.py, KARARLAR #60). Ağ gerekmez; dosya yoksa boştur.
+     * Open Library okur listelerinden (CC0) derleme zamanında üretilen eş-listeleme modeli
+     * (tools/okurveri/es_listeleme.py, KARARLAR #60). Gerçek okur değerlendirmesinde öneri isabetini artırıyor,
+     * ama sentetik persona simülasyonunu gerilettiği için şimdilik motora BAĞLI DEĞİL: [neighbors] varsayılanı boş.
      */
     val bundled: Map<String, List<Pair<String, Double>>> by lazy { loadBundled() }
 
     @Volatile
-    var neighbors: Map<String, List<Pair<String, Double>>> = bundled
+    var neighbors: Map<String, List<Pair<String, Double>>> = emptyMap()
 
-    /** Eş-okuma teriminin ağırlığı (öneri puanında). 6 persona ölçütlerini geriletti; 2 (KARARLAR #60). */
+    /** Eş-okuma teriminin ağırlığı (öneri puanında). */
     @Volatile
     var weight: Double = 2.0
 

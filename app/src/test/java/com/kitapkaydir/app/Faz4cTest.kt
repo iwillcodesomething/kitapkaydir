@@ -25,8 +25,7 @@ class Faz4cTest {
 
     @After
     fun tearDown() {
-        // Sonraki testler uygulamayla gelen Open Library modeliyle çalışsın (aynı Robolectric ortamı paylaşılır).
-        CoReadingModel.neighbors = CoReadingModel.bundled
+        CoReadingModel.neighbors = emptyMap()
     }
 
     @Test
