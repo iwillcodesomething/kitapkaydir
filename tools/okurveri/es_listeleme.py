@@ -17,7 +17,8 @@ import argparse, collections, gzip, hashlib, json, math, pathlib
 
 KOK = pathlib.Path(__file__).resolve().parents[2]
 
-def okurlar(dokum, eslesme, listeler=None):
+def okurlar(dokum, eslesme, listeler=None, baski=None):
+    """baski: Open Library baskı → eser eşlemesi (OL…M → OL…W); verilirse baskı tohumları da sayılır."""
     okur = collections.defaultdict(set)
     for satir in gzip.open(dokum, "rt", encoding="utf-8"):
         p = satir.split("\t", 4)
@@ -33,6 +34,8 @@ def okurlar(dokum, eslesme, listeler=None):
             k = s.get("key", "") if isinstance(s, dict) else str(s)
             if k.startswith("/works/") and k[7:] in eslesme:
                 bu.add(eslesme[k[7:]])
+            elif baski and k.startswith("/books/") and baski.get(k[7:]) in eslesme:
+                bu.add(eslesme[baski[k[7:]]])
         okur[u] |= bu
         if listeler is not None and len(bu) >= 2:
             listeler.append((u, sorted(bu)))
@@ -95,8 +98,14 @@ def main():
     ap.add_argument("--k", type=int, default=40)
     a = ap.parse_args()
     eslesme = json.load(open(KOK / "tools/okurveri/olwork_katalog.json", encoding="utf-8"))
+    # Baskı tohumları (listelerin yarısından çoğu baskıya işaret eder) eser kimliğine çevrilir: baski_eser.json,
+    # Open Library editions dökümünden (CC0) yalnız katalogdaki eserlerin baskıları (KARARLAR #68).
+    baski = json.load(open(KOK / "tools/okurveri/baski_eser.json", encoding="utf-8"))
     liste = []
-    tum = okurlar(a.dokum, eslesme, liste)
+    tum = okurlar(a.dokum, eslesme, liste, baski)
+    # Kart destesi tablosu #61'deki gibi yalnız eser tohumlarıyla kurulur (deste ölçümleri bu tabloyla doğrulandı).
+    tum_eser = okurlar(a.dokum, eslesme)
+    okur_eser = {u: v for u, v in tum_eser.items() if not test_okuru(u)}
     test = [v for u, v in sorted(tum.items()) if test_okuru(u)]
     okur = {u: v for u, v in tum.items() if not test_okuru(u)}
     # Test okurları (adsız, yalnız katalog kimlikleri; kaynak CC0) CI'daki gerçek okur testine gider.
@@ -106,18 +115,18 @@ def main():
         # Öneriler ("ne okuyacağın"): EASE (KARARLAR #64, #65).
         "coread_ol.json.gz": ("ease", ease(okur, [ks for u, ks in liste if u in okur], a.k)),
         # Kart destesi ("okumuş olabileceklerin"): kosinüs eş-listeleme (KARARLAR #60, #61).
-        "coread_ol_kosinus.json.gz": ("kosinus", komsular(okur, a.min_co, a.k)),
+        "coread_ol_kosinus.json.gz": ("kosinus", komsular(okur_eser, a.min_co, a.k)),
     }
     for ad, (yontem, items) in tablolar.items():
         model = {"version": 1, "source": "Open Library lists dump (CC0), https://openlibrary.org/data/",
-                 "readers": len(okur), "method": yontem, "items": items}
+                 "readers": len(okur if yontem == "ease" else okur_eser), "method": yontem, "items": items}
         if yontem == "kosinus":
             model["minCoListers"] = a.min_co
             del model["method"]
         hedef = KOK / "app/src/main/resources" / ad
         with gzip.open(hedef, "wt", encoding="utf-8") as f:
             json.dump(model, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-        print(f"{ad}: {yontem}, model okuru {len(okur)}, komşulu kitap {len(items)}, kenar {sum(len(v) for v in items.values())}, {hedef.stat().st_size} bayt")
+        print(f"{ad}: {yontem}, model okuru {model['readers']}, komşulu kitap {len(items)}, kenar {sum(len(v) for v in items.values())}, {hedef.stat().st_size} bayt")
     print(f"test okuru {len(test)} (≥5 kitap: {sum(1 for r in test if len(r) >= 5)})")
 
 if __name__ == "__main__":

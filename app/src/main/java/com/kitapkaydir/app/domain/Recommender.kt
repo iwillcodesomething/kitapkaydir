@@ -72,9 +72,9 @@ object CoReadingModel {
     @Volatile
     var deckNeighbors: Map<String, List<Pair<String, Double>>> = bundledDeck
 
-    /** Eş-okuma teriminin ağırlığı; terim okur başına 0–1 normalleştirilir. 2 → 4 (#62) → 10 (EASE, doğrulama kümesinde 8–16 düzlüğü; KARARLAR #64). */
+    /** Eş-okuma teriminin ağırlığı; terim okur başına 0–1 normalleştirilir. 2 → 4 (#62) → 10 (EASE, #64) → 24 (baskı verisi ve yazar sınırı 5 ile doğrulamada 24–64 düzlüğü; KARARLAR #68). */
     @Volatile
-    var weight: Double = 10.0
+    var weight: Double = 24.0
 
     /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok 40 komşu. */
     fun mergeWithBundled(
