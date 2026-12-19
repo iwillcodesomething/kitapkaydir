@@ -21,8 +21,8 @@ import java.util.zip.GZIPInputStream
  * Gerçek okur ölçütü (KARARLAR #61): Open Library'nin herkese açık okur listelerinden (CC0) ayrılmış test okurları.
  * Bu okurlar uygulamayla gelen eş-listeleme modeline hiç girmez (tools/okurveri/es_listeleme.py).
  * Her okurun kitaplarının %20'si gizlenir, kalanı "okudum" sayılır; gizlenenlerin ilk 10 ve 20 öneride bulunma oranı
- * ölçülür. Eşikler 19 Aralık 2026 ölçümünden: modelsiz motor recall@10 0,192, EASE modeliyle 0,317, isabet@10
- * 0,547 (192 okur, tohumlar sabit, yazar sınırı 5; KARARLAR #67). Ayar test okurlarında değil, ayrı doğrulama kümesinde yapıldı.
+ * ölçülür. Eşikler 19 Aralık 2026 ölçümünden: modelsiz motor recall@10 0,198, EASE modeliyle 0,334, isabet@10
+ * 0,562 (404 okur, tohumlar sabit, yazar sınırı 5, baskı tohumları dahil; KARARLAR #68). Ayar test okurlarında değil, ayrı doğrulama kümesinde yapıldı.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -75,9 +75,9 @@ class GercekOkurTest {
         File("build/outputs/screenshots").mkdirs()
         File("build/outputs/screenshots/gercek-okur-raporu.md").writeText(rapor)
         println(rapor)
-        assertTrue("Test okuru en az 150 olmalı: ${test.size}", test.size >= 150)
-        assertTrue("Gerçek okur recall@10 ≥ 0,31 olmalı: $modelli", modelli.r10 / modelli.n >= 0.31)
-        assertTrue("Gerçek okur isabet@10 ≥ 0,53 olmalı: $modelli", modelli.hit10 / modelli.n >= 0.53)
-        assertTrue("Model, motoru recall@10'da en az 0,12 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.12)
+        assertTrue("Test okuru en az 400 olmalı: ${test.size}", test.size >= 400)
+        assertTrue("Gerçek okur recall@10 ≥ 0,33 olmalı: $modelli", modelli.r10 / modelli.n >= 0.33)
+        assertTrue("Gerçek okur isabet@10 ≥ 0,55 olmalı: $modelli", modelli.hit10 / modelli.n >= 0.55)
+        assertTrue("Model, motoru recall@10'da en az 0,13 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.13)
     }
 }
