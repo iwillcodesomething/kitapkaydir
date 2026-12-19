@@ -8,7 +8,7 @@ Ham döküm depoya girmez; yalnız türetilmiş komşu tablosu girer. Çalışma
 
 Kullanım: python3 tools/okurveri/es_listeleme.py lists.txt.gz [--min-co 2] [--k 40]
 """
-import argparse, collections, gzip, json, math, pathlib
+import argparse, collections, gzip, hashlib, json, math, pathlib
 
 KOK = pathlib.Path(__file__).resolve().parents[2]
 
@@ -45,6 +45,10 @@ def komsular(okur, min_co, k):
         out[a].append((b, s)); out[b].append((a, s))
     return {a: [[b, round(s, 4)] for b, s in sorted(v, key=lambda x: (-x[1], x[0]))[:k]] for a, v in sorted(out.items())}
 
+def test_okuru(u):
+    """Değerlendirme için ayrılan okurlar (yaklaşık %20); modele girmezler."""
+    return int(hashlib.sha1(u.encode()).hexdigest(), 16) % 5 == 0
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dokum")
@@ -52,14 +56,19 @@ def main():
     ap.add_argument("--k", type=int, default=40)
     a = ap.parse_args()
     eslesme = json.load(open(KOK / "tools/okurveri/olwork_katalog.json", encoding="utf-8"))
-    okur = okurlar(a.dokum, eslesme)
+    tum = okurlar(a.dokum, eslesme)
+    test = [v for u, v in sorted(tum.items()) if test_okuru(u)]
+    okur = {u: v for u, v in tum.items() if not test_okuru(u)}
     items = komsular(okur, a.min_co, a.k)
+    # Test okurları (adsız, yalnız katalog kimlikleri; kaynak CC0) CI'daki gerçek okur testine gider.
+    with gzip.open(KOK / "app/src/test/resources/okurlar_ol_test.json.gz", "wt", encoding="utf-8") as f:
+        json.dump({"source": "Open Library lists dump (CC0)", "readers": [r for r in test if len(r) >= 5]}, f, ensure_ascii=False, separators=(",", ":"))
     model = {"version": 1, "source": "Open Library lists dump (CC0), https://openlibrary.org/data/",
              "readers": len(okur), "minCoListers": a.min_co, "items": items}
     hedef = KOK / "app/src/main/resources/coread_ol.json.gz"
     with gzip.open(hedef, "wt", encoding="utf-8") as f:
         json.dump(model, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    print(f"okur {len(okur)}, komşulu kitap {len(items)}, çift {sum(len(v) for v in items.values()) // 2} → {hedef.name} {hedef.stat().st_size} bayt")
+    print(f"test okuru {len(test)} (≥5 kitap: {sum(1 for r in test if len(r) >= 5)}), model okuru {len(okur)}, komşulu kitap {len(items)}, çift {sum(len(v) for v in items.values()) // 2} → {hedef.name} {hedef.stat().st_size} bayt")
 
 if __name__ == "__main__":
     main()

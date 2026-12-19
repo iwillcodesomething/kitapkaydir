@@ -1,0 +1,81 @@
+package com.kitapkaydir.app
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import com.kitapkaydir.app.data.Book
+import com.kitapkaydir.app.data.CatalogInstaller
+import com.kitapkaydir.app.data.ReadingStatus
+import com.kitapkaydir.app.data.UserBook
+import com.kitapkaydir.app.domain.CoReadingModel
+import com.kitapkaydir.app.domain.Recommender
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.zip.GZIPInputStream
+
+/**
+ * Gerçek okur ölçütü (KARARLAR #61): Open Library'nin herkese açık okur listelerinden (CC0) ayrılmış test okurları.
+ * Bu okurlar uygulamayla gelen eş-listeleme modeline hiç girmez (tools/okurveri/es_listeleme.py).
+ * Her okurun kitaplarının %20'si gizlenir, kalanı "okudum" sayılır; gizlenenlerin ilk 10 ve 20 öneride bulunma oranı
+ * ölçülür. Eşikler 19 Aralık 2026 ölçümünden: motor tek başına bu düzeyin çok altında kalıyordu.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class GercekOkurTest {
+
+    private fun okurlar(katalog: Set<String>): List<List<String>> {
+        val text = GZIPInputStream(javaClass.getResourceAsStream("/okurlar_ol_test.json.gz")!!).bufferedReader().use { it.readText() }
+        val arr = JSONObject(text).getJSONArray("readers")
+        return (0 until arr.length()).map { i -> arr.getJSONArray(i).let { a -> (0 until a.length()).map { a.getString(it) }.filter { it in katalog } } }
+            .filter { it.size >= 5 }
+    }
+
+    private class Olcum {
+        var n = 0; var r10 = 0.0; var r20 = 0.0; var hit10 = 0.0
+        fun ekle(oneri: List<String>, gizli: Set<String>) {
+            n++
+            val h10 = oneri.take(10).count { it in gizli }
+            r10 += h10.toDouble() / minOf(10, gizli.size)
+            r20 += oneri.take(20).count { it in gizli }.toDouble() / minOf(20, gizli.size)
+            if (h10 > 0) hit10 += 1.0
+        }
+        override fun toString() = "okur %d · recall@10 %.3f · recall@20 %.3f · isabet@10 %.3f".format(n, r10 / n, r20 / n, hit10 / n)
+    }
+
+    private fun olc(books: List<Book>, okurlar: List<List<String>>, model: Map<String, List<Pair<String, Double>>>): Olcum {
+        val o = Olcum()
+        val eski = CoReadingModel.neighbors
+        CoReadingModel.neighbors = model
+        try {
+            for ((i, kitaplar) in okurlar.withIndex()) {
+                val karisik = kitaplar.shuffled(java.util.Random(1000L + i))
+                val gizliSayi = maxOf(2, karisik.size / 5)
+                val gizli = karisik.take(gizliSayi).toSet()
+                val user = karisik.drop(gizliSayi).associateWith { UserBook(it, ReadingStatus.READ.name, updatedAt = 0L) }
+                o.ekle(Recommender.recommend(books, user, earlyHabit = false, seed = 7L, limit = 20).map { it.book.id }, gizli)
+            }
+        } finally {
+            CoReadingModel.neighbors = eski
+        }
+        return o
+    }
+
+    @Test
+    fun `gercek okurlarda gizlenen kitaplar bulunur`() {
+        val books = CatalogInstaller.readAsset(ApplicationProvider.getApplicationContext<Application>())!!.books
+        val test = okurlar(books.map { it.id }.toHashSet())
+        val modelsiz = olc(books, test, emptyMap())
+        val modelli = olc(books, test, CoReadingModel.bundled)
+        val rapor = "# Gerçek okur ölçütü (Open Library, CC0)\n\n- Modelsiz motor: $modelsiz\n- Motor + eş-listeleme: $modelli\n"
+        File("build/outputs/screenshots").mkdirs()
+        File("build/outputs/screenshots/gercek-okur-raporu.md").writeText(rapor)
+        println(rapor)
+        assertTrue("Test okuru en az 150 olmalı: ${test.size}", test.size >= 150)
+        assertTrue("Gerçek okur recall@10 ≥ 0,18 olmalı: $modelli", modelli.r10 / modelli.n >= 0.18)
+        assertTrue("Model, motoru recall@10'da en az 0,04 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.04)
+    }
+}
