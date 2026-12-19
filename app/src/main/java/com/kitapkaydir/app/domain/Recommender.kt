@@ -76,17 +76,18 @@ object CoReadingModel {
     @Volatile
     var weight: Double = 24.0
 
-    /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok 40 komşu. */
+    /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok [limit] komşu. */
     fun mergeWithBundled(
         model: Map<String, List<Pair<String, Double>>>,
         bundled: Map<String, List<Pair<String, Double>>> = this.bundled,
+        limit: Int = 100,
     ): Map<String, List<Pair<String, Double>>> {
         if (model.isEmpty()) return bundled
         val out = HashMap<String, List<Pair<String, Double>>>()
         for (key in bundled.keys + model.keys) {
             val m = HashMap<String, Double>()
             for ((t, v) in bundled[key].orEmpty() + model[key].orEmpty()) m[t] = (m[t] ?: 0.0) + v
-            out[key] = m.entries.sortedByDescending { it.value }.take(40).map { it.key to it.value }
+            out[key] = m.entries.sortedByDescending { it.value }.take(limit).map { it.key to it.value }
         }
         return out
     }
@@ -94,7 +95,7 @@ object CoReadingModel {
     /** Sunucu modelini her iki tabloya da uygular. */
     fun applyServerModel(model: Map<String, List<Pair<String, Double>>>) {
         neighbors = mergeWithBundled(model, bundled)
-        deckNeighbors = mergeWithBundled(model, bundledDeck)
+        deckNeighbors = mergeWithBundled(model, bundledDeck, limit = 40)
     }
 
     private fun loadBundled(path: String): Map<String, List<Pair<String, Double>>> = runCatching {

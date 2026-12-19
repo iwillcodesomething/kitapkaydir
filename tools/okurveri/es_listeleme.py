@@ -6,7 +6,7 @@ Girdi: ol_dump_lists_latest.txt.gz (https://openlibrary.org/data/, CC0) ve olwor
 Çıktı: app/src/main/resources/coread_ol.json.gz (öneriler, EASE) ve coread_ol_kosinus.json.gz (kart destesi,
 kosinüs) — kitap başına en çok K komşu.
 Yöntem (KARARLAR #64, #65): EASE (Steck 2019, kapalı biçimli doğrusal oto-kodlayıcı); satırlar eğitim okurları,
-onların tek tek listeleri (2 kat ağırlıklı) ve yazar satırları (15 kat), λ=50. Satır başına yalnız pozitif en güçlü
+onların tek tek listeleri (2 kat ağırlıklı) ve yazar satırları (15 kat); λ=50 ve λ=600 çözümlerinin karışımı, kitap başına 100 komşu. Satır başına yalnız pozitif en güçlü
 K ağırlık tutulur. Ayar, test okurlarından ayrı bir doğrulama kümesinde yapıldı (tools/okurveri/README.md).
 Ham döküm depoya girmez; yalnız türetilmiş komşu tablosu girer. Çalışma zamanında ağ yoktur.
 Gerekli: numpy (yalnız bu araç; uygulama değil).
@@ -57,7 +57,7 @@ def komsular(okur, min_co, k):
         out[a].append((b, s)); out[b].append((a, s))
     return {a: [[b, round(s, 4)] for b, s in sorted(v, key=lambda x: (-x[1], x[0]))[:k]] for a, v in sorted(out.items())}
 
-def ease(okur, liste_satirlari, k, lam=50.0, liste_agirlik=2.0, yazar_agirlik=15.0):
+def ease(okur, liste_satirlari, k, lam=50.0, liste_agirlik=2.0, yazar_agirlik=15.0, lam_genis=600.0):
     """EASE: B = I - P·diag(1/diag P), P = (XᵀX + λI)⁻¹; X okur satırları, ağırlıklı liste satırları ve
     yazar satırları (aynı yazarın kataloğdaki eserleri bir satır; yan bilgi, KARARLAR #65)."""
     import numpy as np
@@ -75,8 +75,12 @@ def ease(okur, liste_satirlari, k, lam=50.0, liste_agirlik=2.0, yazar_agirlik=15
         if b["id"] in ix:
             yazar[b["author"]].append(b["id"])
     G = gram(list(okur.values())) + liste_agirlik * gram(liste_satirlari) + yazar_agirlik * gram(list(yazar.values()))
-    P = np.linalg.inv(G + lam * np.eye(n))
-    B = -P / np.diag(P); np.fill_diagonal(B, 0)
+    def cozum(l):
+        P = np.linalg.inv(G + l * np.eye(n))
+        B = -P / np.diag(P); np.fill_diagonal(B, 0)
+        return B / np.abs(B).max()
+    # İki düzenlileştirme karışımı (KARARLAR #69): λ=50 ilk sıraları, λ=600 ilk 100'ü güçlendirir.
+    B = cozum(lam) + cozum(lam_genis)
     out = {}
     for i, a in enumerate(kitaplar):
         sira = np.argsort(-B[i])[:k]
@@ -95,7 +99,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dokum")
     ap.add_argument("--min-co", type=int, default=3)
-    ap.add_argument("--k", type=int, default=40)
+    ap.add_argument("--k", type=int, default=40, help="kosinüs (deste) tablosunda kitap başına komşu")
+    ap.add_argument("--k-ease", type=int, default=100, help="EASE (öneri) tablosunda kitap başına komşu")
     a = ap.parse_args()
     eslesme = json.load(open(KOK / "tools/okurveri/olwork_katalog.json", encoding="utf-8"))
     # Baskı tohumları (listelerin yarısından çoğu baskıya işaret eder) eser kimliğine çevrilir: baski_eser.json,
@@ -113,7 +118,7 @@ def main():
         json.dump({"source": "Open Library lists dump (CC0)", "readers": [r for r in test if len(r) >= 5]}, f, ensure_ascii=False, separators=(",", ":"))
     tablolar = {
         # Öneriler ("ne okuyacağın"): EASE (KARARLAR #64, #65).
-        "coread_ol.json.gz": ("ease", ease(okur, [ks for u, ks in liste if u in okur], a.k)),
+        "coread_ol.json.gz": ("ease", ease(okur, [ks for u, ks in liste if u in okur], a.k_ease)),
         # Kart destesi ("okumuş olabileceklerin"): kosinüs eş-listeleme (KARARLAR #60, #61).
         "coread_ol_kosinus.json.gz": ("kosinus", komsular(okur_eser, a.min_co, a.k)),
     }

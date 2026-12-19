@@ -37,14 +37,22 @@ class GercekOkurTest {
 
     private class Olcum {
         var n = 0; var r10 = 0.0; var r20 = 0.0; var hit10 = 0.0
+        var r100 = 0.0; var hit100 = 0.0; var p100 = 0.0; var tavanP100 = 0.0
         fun ekle(oneri: List<String>, gizli: Set<String>) {
             n++
             val h10 = oneri.take(10).count { it in gizli }
             r10 += h10.toDouble() / minOf(10, gizli.size)
             r20 += oneri.take(20).count { it in gizli }.toDouble() / minOf(20, gizli.size)
             if (h10 > 0) hit10 += 1.0
+            // İlk 100 öneri (KARARLAR #69): gizlenenlerin kaçı bulundu, en az biri bulundu mu, 100 kartın ne kadarı okunmuş.
+            val h100 = oneri.take(100).count { it in gizli }
+            r100 += h100.toDouble() / minOf(100, gizli.size)
+            if (h100 > 0) hit100 += 1.0
+            p100 += h100 / 100.0
+            tavanP100 += minOf(100, gizli.size) / 100.0
         }
-        override fun toString() = "okur %d · recall@10 %.3f · recall@20 %.3f · isabet@10 %.3f".format(n, r10 / n, r20 / n, hit10 / n)
+        override fun toString() = ("okur %d · recall@10 %.3f · recall@20 %.3f · isabet@10 %.3f · recall@100 %.3f · isabet@100 %.3f · " +
+            "okunmuş payı@100 %.4f (tavan %.4f)").format(n, r10 / n, r20 / n, hit10 / n, r100 / n, hit100 / n, p100 / n, tavanP100 / n)
     }
 
     private fun olc(books: List<Book>, okurlar: List<List<String>>, model: Map<String, List<Pair<String, Double>>>): Olcum {
@@ -57,7 +65,7 @@ class GercekOkurTest {
                 val gizliSayi = maxOf(2, karisik.size / 5)
                 val gizli = karisik.take(gizliSayi).toSet()
                 val user = karisik.drop(gizliSayi).associateWith { UserBook(it, ReadingStatus.READ.name, updatedAt = 0L) }
-                o.ekle(Recommender.recommend(books, user, earlyHabit = false, seed = 7L, limit = 20).map { it.book.id }, gizli)
+                o.ekle(Recommender.recommend(books, user, earlyHabit = false, seed = 7L, limit = 100).map { it.book.id }, gizli)
             }
         } finally {
             CoReadingModel.neighbors = eski
