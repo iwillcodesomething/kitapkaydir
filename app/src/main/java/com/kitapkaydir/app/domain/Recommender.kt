@@ -327,7 +327,7 @@ object Recommender {
 
     /**
      * "Buna benzer kitaplar" (kitap detayı): ortak temalar, aynı yazar, serinin devamı, eş-okuma ve kategori.
-     * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; aynı yazardan en fazla 2 kitap.
+     * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; aynı yazardan en çok [authorCap] kitap.
      */
     fun similar(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int = 10): List<Recommendation> {
         val hidden = setOf(ReadingStatus.READ, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
@@ -368,10 +368,12 @@ object Recommender {
         return diversify(scored, limit)
     }
 
-    /** Aynı yazardan en fazla 2 öneri. */
-    /** Önerilerde aynı yazardan en çok kaç eser (çeşitlilik). */
+    /**
+     * Önerilerde aynı yazardan en çok kaç eser (çeşitlilik). 2 → 3: gerçek okurlar bir yazarı ya da seriyi
+     * üst üste okuyor; recall@10 0,234 → 0,259 (KARARLAR #63, Ekrem'in kararı).
+     */
     @Volatile
-    var authorCap: Int = 2
+    var authorCap: Int = 3
 
     private fun diversify(list: List<Recommendation>, limit: Int): List<Recommendation> {
         val perAuthor = HashMap<String, Int>()
