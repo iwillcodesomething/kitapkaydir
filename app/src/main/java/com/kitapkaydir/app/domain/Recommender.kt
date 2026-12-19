@@ -64,7 +64,7 @@ object CoReadingModel {
     @Volatile
     var neighbors: Map<String, List<Pair<String, Double>>> = bundled
 
-    /** Eş-okuma teriminin ağırlığı (öneri puanında). */
+    /** Eş-okuma teriminin ağırlığı (öneri puanında). Gerçek okur ölçütüyle 2 → 4 (KARARLAR #62). */
     @Volatile
     var weight: Double = 4.0
 
