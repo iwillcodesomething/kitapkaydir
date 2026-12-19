@@ -217,7 +217,7 @@ object ReadPredictor {
             return hs - 0.5 * ms
         }
         val coread = HashMap<String, Double>()
-        for (h in hits) CoReadingModel.neighbors[h.id]?.forEach { (t, sc) -> coread[t] = (coread[t] ?: 0.0) + sc }
+        for (h in hits) CoReadingModel.deckNeighbors[h.id]?.forEach { (t, sc) -> coread[t] = (coread[t] ?: 0.0) + sc }
         // Geniş katalogda az sayıdaki yanıtla önsel bilinirliği kaybetme; kişisel sinyal birikirken
         // tür ve popülerlik dilimi gözlemlerini ayrı ağırlıklandır.
         val priorScale = maxOf(0.8, 1.0 - n / 200.0)

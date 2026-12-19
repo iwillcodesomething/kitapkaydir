@@ -55,21 +55,32 @@ object CoReadingModel {
     const val MIN_READERS = 20
 
     /**
-     * Open Library okur listelerinden (CC0) derleme zamanında üretilen eş-listeleme modeli
-     * (tools/okurveri/es_listeleme.py). Gerçek okur ölçütü esas alındığı için varsayılan olarak bağlıdır
-     * (KARARLAR #60, #61). Ağ gerekmez; dosya yoksa boştur.
+     * Open Library okur listelerinden (CC0) derleme zamanında üretilen eş-okuma modelleri
+     * (tools/okurveri/es_listeleme.py). Ağ gerekmez; dosya yoksa boştur.
+     *  - [bundled]: öneriler ("ne okuyacağın"), EASE (KARARLAR #64, #65).
+     *  - [bundledDeck]: kart destesi ("okumuş olabileceklerin"), kosinüs eş-listeleme (KARARLAR #60, #61).
+     *    Deste, okunmuş kitabı tanıma işidir ve persona/gerçek kullanıcı ölçümleri bu tabloyla doğrulandı.
      */
-    val bundled: Map<String, List<Pair<String, Double>>> by lazy { loadBundled() }
+    val bundled: Map<String, List<Pair<String, Double>>> by lazy { loadBundled("/coread_ol.json.gz") }
+    val bundledDeck: Map<String, List<Pair<String, Double>>> by lazy { loadBundled("/coread_ol_kosinus.json.gz") }
 
+    /** Öneri motorunun kullandığı komşular. */
     @Volatile
     var neighbors: Map<String, List<Pair<String, Double>>> = bundled
+
+    /** Kart destesinin ([ReadPredictor]) kullandığı komşular. */
+    @Volatile
+    var deckNeighbors: Map<String, List<Pair<String, Double>>> = bundledDeck
 
     /** Eş-okuma teriminin ağırlığı; terim okur başına 0–1 normalleştirilir. 2 → 4 (#62) → 10 (EASE, doğrulama kümesinde 8–16 düzlüğü; KARARLAR #64). */
     @Volatile
     var weight: Double = 10.0
 
     /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok 40 komşu. */
-    fun mergeWithBundled(model: Map<String, List<Pair<String, Double>>>): Map<String, List<Pair<String, Double>>> {
+    fun mergeWithBundled(
+        model: Map<String, List<Pair<String, Double>>>,
+        bundled: Map<String, List<Pair<String, Double>>> = this.bundled,
+    ): Map<String, List<Pair<String, Double>>> {
         if (model.isEmpty()) return bundled
         val out = HashMap<String, List<Pair<String, Double>>>()
         for (key in bundled.keys + model.keys) {
@@ -80,8 +91,14 @@ object CoReadingModel {
         return out
     }
 
-    private fun loadBundled(): Map<String, List<Pair<String, Double>>> = runCatching {
-        val stream = CoReadingModel::class.java.getResourceAsStream("/coread_ol.json.gz") ?: return@runCatching emptyMap()
+    /** Sunucu modelini her iki tabloya da uygular. */
+    fun applyServerModel(model: Map<String, List<Pair<String, Double>>>) {
+        neighbors = mergeWithBundled(model, bundled)
+        deckNeighbors = mergeWithBundled(model, bundledDeck)
+    }
+
+    private fun loadBundled(path: String): Map<String, List<Pair<String, Double>>> = runCatching {
+        val stream = CoReadingModel::class.java.getResourceAsStream(path) ?: return@runCatching emptyMap()
         val text = java.util.zip.GZIPInputStream(stream).bufferedReader(Charsets.UTF_8).use { it.readText() }
         val items = org.json.JSONObject(text).getJSONObject("items")
         val out = HashMap<String, List<Pair<String, Double>>>(items.length())
