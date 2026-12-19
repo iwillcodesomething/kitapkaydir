@@ -21,7 +21,8 @@ import java.util.zip.GZIPInputStream
  * Gerçek okur ölçütü (KARARLAR #61): Open Library'nin herkese açık okur listelerinden (CC0) ayrılmış test okurları.
  * Bu okurlar uygulamayla gelen eş-listeleme modeline hiç girmez (tools/okurveri/es_listeleme.py).
  * Her okurun kitaplarının %20'si gizlenir, kalanı "okudum" sayılır; gizlenenlerin ilk 10 ve 20 öneride bulunma oranı
- * ölçülür. Eşikler 19 Aralık 2026 ölçümünden: modelsiz motor recall@10 0,159, modelli 0,219; ağırlık 4 ile 0,234 (192 okur, tohumlar sabit; KARARLAR #62).
+ * ölçülür. Eşikler 19 Aralık 2026 ölçümünden: modelsiz motor recall@10 0,178, EASE modeliyle 0,295, isabet@10
+ * 0,526 (192 okur, tohumlar sabit; KARARLAR #66). Ayar test okurlarında değil, ayrı doğrulama kümesinde yapıldı.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -75,7 +76,8 @@ class GercekOkurTest {
         File("build/outputs/screenshots/gercek-okur-raporu.md").writeText(rapor)
         println(rapor)
         assertTrue("Test okuru en az 150 olmalı: ${test.size}", test.size >= 150)
-        assertTrue("Gerçek okur recall@10 ≥ 0,23 olmalı: $modelli", modelli.r10 / modelli.n >= 0.23)
-        assertTrue("Model, motoru recall@10'da en az 0,07 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.07)
+        assertTrue("Gerçek okur recall@10 ≥ 0,29 olmalı: $modelli", modelli.r10 / modelli.n >= 0.29)
+        assertTrue("Gerçek okur isabet@10 ≥ 0,50 olmalı: $modelli", modelli.hit10 / modelli.n >= 0.50)
+        assertTrue("Model, motoru recall@10'da en az 0,11 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.11)
     }
 }
