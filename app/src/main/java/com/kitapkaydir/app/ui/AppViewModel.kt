@@ -15,6 +15,7 @@ import com.kitapkaydir.app.data.UserBook
 import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.domain.Recommendation
 import com.kitapkaydir.app.domain.Recommender
+import com.kitapkaydir.app.domain.ScanCoverage
 import com.kitapkaydir.habit.HabitSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -116,7 +117,15 @@ class AppViewModel(
     private val repo: LibraryRepository,
     /** Firebase yapılandırılmış ve başlatılmışsa true (gruplar ve anonim katkı). */
     val cloudAvailable: Boolean = false,
+    /**
+     * Sıralamadaki günlük çeşitlilik tohumu. Uygulamada günün tarihidir; ölçüm testleri sabit bir değer verir
+     * (aksi hâlde aynı okur farklı günlerde farklı sonuç alır — V2 bulgusu).
+     */
+    private val fixedSeed: Long? = null,
 ) : ViewModel() {
+
+    /** V3: bugünün tarihi depo saatinden gelir (testlerde sabit saat). */
+    private val clock: java.time.Clock get() = repo.clock
 
     /** Ayarlar'daki elle katalog denetimi için. */
     val repository: LibraryRepository get() = repo
@@ -124,7 +133,7 @@ class AppViewModel(
     fun catalogVersion(): Long = repo.prefs.catalogVersion
 
 
-    private val seed: Long get() = LocalDate.now().toEpochDay()
+    private val seed: Long get() = fixedSeed ?: LocalDate.now().toEpochDay()
 
     val library: StateFlow<List<BookWithStatus>> =
         repo.library.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -196,8 +205,8 @@ class AppViewModel(
                 val n = s.note ?: continue
                 if (id !in notes) notes[id] = n
             }
-            val weekStart = com.kitapkaydir.habit.HabitEngine.weekStart(LocalDate.now())
-                .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val weekStart = com.kitapkaydir.habit.HabitEngine.weekStart(LocalDate.now(clock))
+                .atStartOfDay(clock.zone).toInstant().toEpochMilli()
             TodayState(
                 habit = h,
                 reading = reading,
@@ -209,8 +218,49 @@ class AppViewModel(
 
     val settings: StateFlow<com.kitapkaydir.app.data.Settings> = repo.prefs.settings
 
+    // ---- V3: alışkanlık döngüsü (günlük hedef, haftalık özet, mezuniyet, geri dönüş, tahmini bitiş) ----
+
+    val dailyGoal: StateFlow<com.kitapkaydir.habit.DailyGoal> = repo.prefs.dailyGoal
+
+    val habitLoop: StateFlow<com.kitapkaydir.app.domain.HabitLoopState> =
+        combine(
+            combine(sessions, habit, library) { s, h, l -> Triple(s, h, l) },
+            combine(repo.prefs.weeklyGoal, repo.prefs.dailyGoal, repo.prefs.moments) { w, d, m -> Triple(w, d, m) },
+        ) { (s, h, l), (w, d, m) ->
+            val today = LocalDate.now(clock)
+            com.kitapkaydir.app.domain.HabitLoop.state(
+                sessions = s,
+                readingDays = repo.readingDays(s),
+                habit = h,
+                weeklyGoal = w,
+                dailyGoal = d,
+                moments = m,
+                reading = l.filter { it.status == ReadingStatus.READING },
+                startDate = minOf(repo.prefs.startDate, today),
+                today = today,
+                zone = clock.zone,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.kitapkaydir.app.domain.HabitLoopState())
+
+    fun todayDate(): LocalDate = LocalDate.now(clock)
+
+    fun setDailyGoal(goal: com.kitapkaydir.habit.DailyGoal) = repo.prefs.setDailyGoal(goal)
+
+    fun dismissWeeklySummary() = repo.prefs.updateMoments {
+        it.copy(summaryDismissedWeek = com.kitapkaydir.habit.HabitEngine.weekStart(LocalDate.now(clock)))
+    }
+
+    fun celebrateGraduation() = repo.prefs.updateMoments { it.copy(graduationCelebrated = true) }
+
+    /** "Yeni hafta" seçildi: geri dönüş ekranı bugün bir daha gösterilmez. */
+    fun startFreshWeek() = repo.prefs.updateMoments { it.copy(welcomeBackDismissedOn = LocalDate.now(clock)) }
+
     fun updateSettings(transform: (com.kitapkaydir.app.data.Settings) -> com.kitapkaydir.app.data.Settings) =
         repo.prefs.updateSettings(transform)
+
+    private val _archiveGrid = MutableStateFlow(true)
+    /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
+    val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
 
     private val mode = MutableStateFlow(SwipeMode.DISCOVER)
     private val category = MutableStateFlow<Category?>(null)
@@ -219,11 +269,11 @@ class AppViewModel(
     val discover: StateFlow<DiscoverState> =
         combine(
             combine(repo.books, userBooks) { b, u -> b to u },
-            combine(mode, category) { m, c -> m to c },
+            combine(mode, category, _archiveGrid) { m, c, quick -> Triple(m, c, quick) },
             repo.discoverCountToday(),
             combine(extraCards, repo.prefs.settings) { e, st -> e to st.cardBreak },
             habit,
-        ) { (books, user), (m, c), seen, (extra, cardBreak), h ->
+        ) { (books, user), (m, c, quick), seen, (extra, cardBreak), h ->
             val early = (h?.totalReadingDays ?: 0) < 30
             val st = repo.prefs.settings.value
             val recs = if (m == SwipeMode.DISCOVER) {
@@ -239,6 +289,7 @@ class AppViewModel(
                     seed,
                     repo.prefs.settings.value.ageRange,
                     repo.prefs.settings.value.categories,
+                    quickScan = quick,
                 )
             }
             DiscoverState(
@@ -328,6 +379,25 @@ class AppViewModel(
             if (cloudAvailable) runCatching { com.kitapkaydir.app.cloud.Cloud.deleteEverything() }
             repo.deleteAllPersonalData()
             onDone()
+        }
+    }
+
+    /** Soğuk başlangıç (V2): "En sevdiğin 1–3 kitabı ara" adımı için yerel katalog araması. */
+    fun searchFavorites(query: String): List<Book> {
+        if (query.isBlank()) return emptyList()
+        return com.kitapkaydir.app.domain.Search.rank(library.value.map { it.book }, query) { it }.take(8)
+    }
+
+    /** Sevilen kitap: okudum + 5 yıldız (öneri ve tahmin motorunda en güçlü olumlu sinyal). */
+    fun markFavorite(book: Book, on: Boolean) {
+        viewModelScope.launch {
+            if (on) {
+                repo.setStatus(book.id, ReadingStatus.READ)
+                repo.setRating(book.id, 5)
+            } else {
+                repo.clearStatus(book.id)
+            }
+            analyzeLibrary()
         }
     }
 
@@ -544,8 +614,15 @@ class AppViewModel(
         viewModelScope.launch { runCatching { com.kitapkaydir.app.cloud.Groups.publishProgress(repo.weekProgress()) } }
     }
 
-    fun setMode(m: SwipeMode) { mode.value = m }
+    fun setMode(m: SwipeMode) {
+        if (_archiveBusy.value) return
+        if (mode.value != m) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
+        mode.value = m
+    }
     fun setCategory(c: Category?) {
+        if (_archiveBusy.value) return
+        _archiveOverride.value = null
+        _gridSelected.value = emptySet()
         category.value = c
         if (_online.value.error) _online.value = _online.value.copy(error = false)
     }
@@ -571,14 +648,33 @@ class AppViewModel(
 
     // ---- Okuduklarını hızlı ekleme: 6'lı ekran ve seri/yazar sorusu (Faz 10) ----
 
-    private val _archiveGrid = MutableStateFlow(true)
-    /** "Okuduklarımı ekle"de 6'lı ekran (true) ya da kart kart kaydırma (false). */
-    val archiveGrid: StateFlow<Boolean> = _archiveGrid.asStateFlow()
-    fun setArchiveGrid(on: Boolean) { _archiveGrid.value = on }
+    fun setArchiveGrid(on: Boolean) {
+        if (_archiveBusy.value) return
+        if (_archiveGrid.value != on) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
+        _archiveGrid.value = on
+    }
+
+    private val _archiveBusy = MutableStateFlow(false)
+    val archiveBusy: StateFlow<Boolean> = _archiveBusy.asStateFlow()
+    private val _archiveOverride = MutableStateFlow<List<Book>?>(null)
+    val archiveOverride: StateFlow<List<Book>?> = _archiveOverride.asStateFlow()
+
+    /** Kaydedilen yanıtların aynı DB anlık görüntüsünden yeni sabit sayfayı çıkar.
+     * Compose/Flow yenilemesini bekleyerek ana iş akışını kilitlemez. */
+    private fun refreshArchivePage(snapshot: Pair<List<Book>, Map<String, UserBook>>) {
+        val (books, statuses) = snapshot
+        val c = category.value
+        val st = repo.prefs.settings.value
+        _archiveOverride.value = Recommender.archiveDeck(
+            if (c == null) books else books.filter { it.category == c.id },
+            statuses, seed, st.ageRange, st.categories, quickScan = _archiveGrid.value,
+        ).filter { it.id !in _gridHidden.value }.take(6)
+    }
 
     private val _gridSelected = MutableStateFlow<Set<String>>(emptySet())
     val gridSelected: StateFlow<Set<String>> = _gridSelected.asStateFlow()
     fun toggleGrid(book: Book) {
+        if (_archiveBusy.value) return
         _gridSelected.value = _gridSelected.value.let { if (book.id in it) it - book.id else it + book.id }
     }
 
@@ -587,21 +683,54 @@ class AppViewModel(
     val gridHidden: StateFlow<Set<String>> = _gridHidden.asStateFlow()
 
     /** 6'lı ekranda gösterilecek kitaplar. */
-    fun archivePage(deck: List<Book>, hidden: Set<String> = _gridHidden.value): List<Book> =
-        deck.asSequence().filter { it.id !in hidden }.take(6).toList()
+    fun archivePage(deck: List<Book>, hidden: Set<String> = _gridHidden.value,
+                    overridePage: List<Book>? = _archiveOverride.value): List<Book> =
+        (overridePage ?: deck).asSequence().filter { it.id !in hidden }.take(6).toList()
+
+    private val scanTallies = ArrayList<ScanCoverage.Tally>()
+
+    data class ScanProgress(val screens: Int, val found: Int, val coveragePercent: Int?, val suggestStop: Boolean)
+
+    private val _scanProgress = MutableStateFlow(ScanProgress(0, 0, null, false))
+    /** 6'lı taramada "≈ %X bulundu" göstergesi ve durma önerisi (bu oturumdaki tarama ekranlarından). */
+    val scanProgress: StateFlow<ScanProgress> = _scanProgress.asStateFlow()
+    private val _stopDismissedAt = MutableStateFlow(-1)
+    val stopDismissedAt: StateFlow<Int> = _stopDismissedAt.asStateFlow()
+
+    /** Durma kartı kapatıldı: aynı ekrana kadar yeniden gösterilmez (sonraki 3 ekranda yeniden değerlendirilir). */
+    fun dismissStopSuggestion() { _stopDismissedAt.value = scanTallies.size }
+
+    private fun updateScanProgress() {
+        _scanProgress.value = ScanProgress(
+            screens = scanTallies.size,
+            found = scanTallies.sumOf { it.found },
+            coveragePercent = ScanCoverage.estimate(scanTallies),
+            suggestStop = ScanCoverage.suggestStop(scanTallies) && scanTallies.size >= _stopDismissedAt.value + 3,
+        )
+    }
 
     /** Ekrandaki 6 kitabı kaydeder: seçilenler okudum, diğerleri okumadım. */
     fun submitArchivePage(page: List<Book>) {
+        if (_archiveBusy.value || _related.value != null || page.isEmpty()) return
+        _archiveBusy.value = true
         val selected = _gridSelected.value
-        _gridSelected.value = emptySet()
-        _gridHidden.value = _gridHidden.value + page.map { it.id }
+        val ids = page.map { it.id }.toSet()
         viewModelScope.launch {
-            for (b in page) {
-                repo.recordSwipe(b.id, if (b.id in selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            try {
+                val snapshot = repo.recordArchivePage(page, selected)
+                val hits = page.count { it.id in selected }
+                scanTallies += ScanCoverage.Tally(hits, hits)
+                updateScanProgress()
+                _gridSelected.value = emptySet()
+                _gridHidden.value = _gridHidden.value + ids
+                _undoAvailable.value = true
+                // Soru ve deste aynı atomik veriye dayanır; ikinci asenkron DB isteği yoktur.
+                refreshArchivePage(snapshot)
+                queueRelated(page.filter { it.id in selected }, snapshot)
+                analyzeLibrary()
+            } finally {
+                _archiveBusy.value = false
             }
-            _undoAvailable.value = true
-            queueRelated(page.filter { it.id in selected })
-            analyzeLibrary()
         }
     }
 
@@ -614,8 +743,12 @@ class AppViewModel(
     private val askedGroups = HashSet<String>()
 
     private suspend fun queueRelated(readBooks: List<Book>) {
+        if (readBooks.isNotEmpty()) queueRelated(readBooks, repo.snapshot())
+    }
+
+    private fun queueRelated(readBooks: List<Book>, snapshot: Pair<List<Book>, Map<String, UserBook>>) {
         if (readBooks.isEmpty()) return
-        val (all, status) = repo.snapshot()
+        val (all, status) = snapshot
         for (b in readBooks) {
             val series = b.series
             val group: Pair<String, List<Book>>? = if (series != null) {
@@ -637,15 +770,29 @@ class AppViewModel(
             }
             relatedQueue.addLast(RelatedPromptState(title, group.second))
         }
-        if (_related.value == null) _related.value = relatedQueue.removeFirstOrNull()
+        if (_related.value == null) _related.value = nextRelated()
     }
 
+    private fun nextRelated(): RelatedPromptState? {
+        while (relatedQueue.isNotEmpty()) {
+            val next = relatedQueue.removeFirst()
+            val pending = next.books.filter { it.id !in _gridHidden.value }
+            if (pending.isNotEmpty()) return next.copy(books = pending)
+        }
+        return null
+    }
+
+    /**
+     * Soru listesindeki işaretleme yalnızca ekrandaki seçimi değiştirir; kayıt "Kaydet" ile yapılır. Bu yüzden
+     * arka plandaki bir kayıt sürerken bile dokunuş yok sayılmaz (V2: "soruda dokunuş kayboldu" kök nedeni).
+     */
     fun toggleRelated(book: Book) {
         val r = _related.value ?: return
         _related.value = r.copy(selected = if (book.id in r.selected) r.selected - book.id else r.selected + book.id)
     }
 
     fun relatedAll() {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
         _related.value = r.copy(selected = r.books.map { it.id }.toSet())
         relatedDone()
@@ -657,16 +804,25 @@ class AppViewModel(
      * işaretlemediklerini okumamıştır.)
      */
     fun relatedDone() {
+        if (_archiveBusy.value) return
         val r = _related.value ?: return
-        _related.value = relatedQueue.removeFirstOrNull()
-        _gridHidden.value = _gridHidden.value + r.books.map { it.id }
+        _archiveBusy.value = true
+        val ids = r.books.map { it.id }.toSet()
         viewModelScope.launch {
-            val chosen = r.books.filter { it.id in r.selected }
-            for (b in r.books) {
-                repo.recordSwipe(b.id, if (b.id in r.selected) ReadingStatus.READ else ReadingStatus.NOT_READ, SwipeMode.ARCHIVE)
+            try {
+                val snapshot = repo.recordArchivePage(r.books, r.selected)
+                if (scanTallies.isNotEmpty() && r.selected.isNotEmpty()) {
+                    val last = scanTallies.removeAt(scanTallies.lastIndex)
+                    scanTallies += last.copy(found = last.found + r.books.count { it.id in r.selected })
+                    updateScanProgress()
+                }
+                _gridHidden.value = _gridHidden.value + ids
+                r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
+                refreshArchivePage(snapshot)
+                _related.value = nextRelated()
+            } finally {
+                _archiveBusy.value = false
             }
-            // Seri içinde işaretlenen kitapların yazarı için ayrıca sorulmaz.
-            chosen.forEach { askedGroups += "a:${it.author}" }
         }
     }
 

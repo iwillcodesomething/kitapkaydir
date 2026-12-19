@@ -10,6 +10,8 @@ import unicodedata
 from dataclasses import dataclass, field
 
 # Uygulamadaki Category.id değerleriyle birebir aynı olmalı.
+TITLE_SOURCES = {"wikidata-tr", "ol-tr-baski", "kiyas", "curation"}
+
 CATEGORIES = [
     "turk", "klasik", "cocuk", "roman", "bilimkurgu", "fantastik",
     "polisiye", "tarih", "felsefe", "bilim", "gelisim",
@@ -39,7 +41,7 @@ GENRE_KEYWORDS = [
     ("fantastik", ("fantasy",)),
     ("polisiye", ("detective", "crime", "mystery", "thriller", "spy fiction", "noir")),
     ("cocuk", ("children", "young adult", "fairy tale", "picture book", "juvenile", "literary nonsense")),
-    ("gelisim", ("self-help", "self help", "personal development")),
+    ("gelisim", ("self-help", "self help", "personal development", "popular psychology", "motivational", "self-improvement", "self improvement", "popular psychology")),
     ("felsefe", ("philosoph",)),
     ("bilim", ("popular science", "science book", "natural history")),
     ("tarih", ("history", "historical", "historiography", "memoir", "biography", "autobiography")),
@@ -86,6 +88,15 @@ class WorkRow:
     series_title: str | None = None
     series_index: int | None = None
     sitelinks: int = 0
+    # V1: arama ve yaş/kitle alanları için ek bilgiler.
+    tr_aliases: set[str] = field(default_factory=set)       # Wikidata skos:altLabel (tr)
+    original_titles: set[str] = field(default_factory=set)  # P1476 (özgün dildeki ad)
+    audience_labels: set[str] = field(default_factory=set)  # P2360 hedef kitle (en etiket)
+    min_age: int | None = None                               # P2899 en düşük yaş
+    awards: set[str] = field(default_factory=set)            # eserin ya da yazarının ödülleri (kaynak sorgusundan)
+    has_trwiki: bool = False                                 # Türkçe Vikipedi maddesi var mı
+    sources: set[str] = field(default_factory=set)           # hangi sorgulardan geldiği (rapor için)
+    title_source: str = "wikidata-tr"                           # Türkçe adın kaynağı: wikidata-tr | ol-tr-baski | kiyas | curation
 
 
 def qid_of(uri: str | None) -> str | None:
@@ -133,7 +144,7 @@ def is_turkish(row: WorkRow) -> bool:
 
 
 def genre_category(row: WorkRow) -> str | None:
-    labels = " | ".join(sorted(row.genre_labels)).lower()
+    labels = " | ".join(sorted(row.genre_labels | row.form_labels)).lower()
     for category, keywords in GENRE_KEYWORDS:
         if any(k in labels for k in keywords):
             return category
@@ -142,10 +153,14 @@ def genre_category(row: WorkRow) -> str | None:
 
 # Kurmaca dışı eserlerin ana konusundan (P921) kategori.
 SUBJECT_KEYWORDS = [
-    ("gelisim", ("habit", "self-help", "productivity", "success", "motivation", "personal development", "happiness", "leadership")),
+    # V1: "gelisim" = kişisel gelişim ve popüler psikoloji (yol haritası V1.md). Psikoloji bilimden buraya alındı.
+    ("gelisim", ("habit", "habits", "self-help", "self help", "self-improvement", "self improvement", "self-esteem", "self-actualization", "personal growth", "productivity", "success", "motivation", "personal development", "happiness",
+                 "leadership", "psychology", "positive psychology", "mindfulness", "emotional intelligence",
+                 "personal finance", "wealth", "interpersonal relationship", "communication", "parenting", "stress",
+                 "meditation", "self-esteem", "management", "decision-making", "creativity")),
     ("felsefe", ("philosophy", "philosophical", "ethics", "stoicism", "meaning of life", "political science", "politics", "political philosophy")),
     ("bilim", ("science", "physics", "cosmology", "universe", "evolution", "biology", "brain", "neuroscience",
-               "psychology", "mathematics", "genetics", "astronomy", "economics", "behavioral economics")),
+               "mathematics", "genetics", "astronomy", "economics", "behavioral economics")),
     ("tarih", ("history", "civilization", "war", "empire", "humankind", "biography")),
 ]
 
@@ -161,6 +176,9 @@ def subject_category(row: WorkRow) -> str | None:
 def is_fiction(row: WorkRow) -> bool:
     strict = {k for k in FICTION_CLASSES if k != "Q7725634"}
     if row.classes & strict:
+        return True
+    # Open Library konu etiketleri de doğrulanmış kurmaca sinyalidir.
+    if any(_has_word(label.lower(), "fiction") and not any(n in label.lower() for n in ("nonfiction", "non-fiction", "non fiction")) for label in row.subject_labels):
         return True
     # Kurmaca türü taşıyan eser kurmacadır (Alice: "edebi eser" + "fantasy"; eskiden kategorisiz kalıyordu).
     if genre_category(row) in ("fantastik", "bilimkurgu", "polisiye", "cocuk"):
@@ -189,7 +207,10 @@ def categorize(row: WorkRow) -> str | None:
     if is_excluded(row):
         return None
     genre = genre_category(row)
-    fiction = is_fiction(row)
+    if genre is None:
+        subject_text = " | ".join(sorted(row.subject_labels)).lower()
+        genre = next((cat for cat, words in GENRE_KEYWORDS if any(_has_word(subject_text, k) for k in words)), None)
+    fiction = is_fiction(row) or genre in ("fantastik", "bilimkurgu", "polisiye", "cocuk")
 
     if not fiction:
         # Genel "kitap / yazılı eser" sınıfları çok heterojen (kanun, kutsal metin, ansiklopedi...).
@@ -217,10 +238,15 @@ def clean_title(title: str) -> str:
     return re.sub(r"\s*\([^)]*\)\s*$", "", title.strip()) or title.strip()
 
 
+MAX_PAGES = 2500
+
+
 def plausible_pages(pages: int | None, category: str, sitelinks: int) -> int | None:
     """Open Library'deki sayfa ortancası kısaltılmış baskılardan bozulabilir (Savaş ve Barış 146 s.).
     Güvenilmez değerler bilinmiyor sayılır; böylece eser yanlışlıkla 'kolay başlangıç' olmaz."""
     if pages is None:
+        return None
+    if pages > MAX_PAGES or pages < 12:
         return None
     if pages < 50 and category != "cocuk":
         return None
@@ -283,3 +309,150 @@ def clean_description(text: str | None, title: str) -> str | None:
     if len(t) < 8 or normalize(t) == normalize(title):
         return None
     return t[0].upper() + t[1:]
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# V1: popülerlik, kitle, yetişkin içerik, takma adlar, kıyas listesi eşleşmesi.
+# ---------------------------------------------------------------------------------------------------------------
+
+def popularity(sitelinks: int, readinglog: int | None = None, ratings: int | None = None) -> int:
+    """Önsel popülerlik: Vikipedi dil sayısı + Open Library okur sinyali (okuma listesi ve puan sayısı).
+    Okur sinyali log ölçeklidir: 100 kayıt 0, 1.000 kayıt +10, 10.000 kayıt +20, 100.000 kayıt +30.
+    Böylece Vikipedi'de az dilde maddesi olan ama çok okunan modern eserler (Saftirik, Mucize) doğru tartılır."""
+    import math
+    signal = (readinglog or 0) + 3 * (ratings or 0)
+    bonus = max(0, round(10 * (math.log10(1 + signal) - 2))) if signal else 0
+    return int(sitelinks) + int(bonus)
+
+
+CHILD_AUDIENCE = ("children", "child", "juvenile", "picture book", "kids", "middle grade")
+YA_AUDIENCE = ("young adult", "teen", "adolescent", "youth")
+
+
+def audience(audience_labels, genre_labels, ol_subjects, awards_kind: str | None, category: str,
+             benchmark_kitle: str | None = None) -> str | None:
+    """Kitle: cocuk | genc | yetiskin. Açık sinyal yoksa None (uydurma yok).
+    Sıra: kıyas listesi (elle) → Wikidata hedef kitle (P2360) → tür etiketi → OL konuları → ödül türü → kategori."""
+    if benchmark_kitle in ("cocuk", "genc", "yetiskin"):
+        return benchmark_kitle
+    def pick(labels):
+        text = " | ".join(sorted(x.lower() for x in labels if x))
+        if any(k in text for k in YA_AUDIENCE):
+            return "genc"
+        if any(k in text for k in CHILD_AUDIENCE):
+            return "cocuk"
+        if "adult" in text and "young adult" not in text:
+            return "yetiskin"
+        return None
+    for labels in (audience_labels or (), genre_labels or ()):
+        a = pick(labels)
+        if a:
+            return a
+    subj = [x for x in (ol_subjects or ()) if x]
+    text = " | ".join(x.lower() for x in subj)
+    if "young adult" in text:
+        return "genc"
+    if "juvenile" in text or "children's" in text:
+        return "cocuk"
+    if awards_kind in ("cocuk", "genc"):
+        return awards_kind
+    if category == "cocuk":
+        return "cocuk"
+    return None
+
+
+ADULT_KEYWORDS = ("erotic", "erotica", "pornograph", "bdsm", "sexually explicit")
+
+
+def is_adult(genre_labels, ol_subjects=(), curation_flag: str | None = None) -> bool:
+    """Yetişkin içerik yalnızca açık sinyal varsa işaretlenir: erotik/pornografik tür ya da editoryal işaret."""
+    if (curation_flag or "").strip() in ("1", "true", "evet"):
+        return True
+    if (curation_flag or "").strip() in ("0", "false", "hayir", "hayır"):
+        return False
+    text = " | ".join(x.lower() for x in list(genre_labels or ()) + list(ol_subjects or ()) if x)
+    return any(k in text for k in ADULT_KEYWORDS)
+
+
+_ONES = {"sıfır": 0, "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5, "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
+_TENS = {"on": 10, "yirmi": 20, "otuz": 30, "kırk": 40, "elli": 50, "altmış": 60, "yetmiş": 70, "seksen": 80, "doksan": 90}
+
+
+def turkish_number_words(text: str) -> str | None:
+    """'Bin Dokuz Yüz Seksen Dört' → '1984'. Başlığın tamamı sayıysa rakam karşılığını döner, değilse None."""
+    words = text.replace("İ", "i").replace("I", "ı").lower().split()
+    if not words:
+        return None
+    total, current, used = 0, 0, False
+    for w in words:
+        if w in _ONES:
+            current += _ONES[w]
+        elif w in _TENS:
+            current += _TENS[w]
+        elif w == "yüz":
+            current = (current or 1) * 100
+        elif w == "bin":
+            total += (current or 1) * 1000
+            current = 0
+        else:
+            return None
+        used = True
+    return str(total + current) if used else None
+
+
+def aliases(title: str, title_en: str | None, original_titles, tr_aliases, extra=(), series: str | None = None,
+            series_index: int | None = None, limit: int = 8) -> list[str]:
+    """Arama için takma adlar: özgün ad, İngilizce ad, Wikidata Türkçe takma adları, kıyas listesindeki ad,
+    sayılı başlığın rakam yazımı ('1984') ve seri sırası ('Harry Potter 3'). Başlığın kendisi tekrar edilmez."""
+    out: list[str] = []
+    seen = {normalize(title)}
+    def add(x):
+        if not x:
+            return
+        x = clean_title(str(x)).strip()
+        k = normalize(x)
+        if not k or k in seen or len(x) > 120:
+            return
+        seen.add(k)
+        out.append(x)
+    add(turkish_number_words(clean_title(title)))
+    for x in list(extra or ()):
+        add(x)
+    for x in sorted(tr_aliases or ()):
+        add(x)
+    add(title_en)
+    for x in sorted(original_titles or ()):
+        add(x)
+    if series and series_index:
+        add(f"{clean_title(series)} {series_index}")
+    return out[:limit]
+
+
+def _words(text: str) -> str:
+    return " " + normalize(text) + " "
+
+
+def title_matches(wanted: str, title: str, alias_list=()) -> bool:
+    """Kıyas listesi eşleşmesi (başlık): katlanmış eşitlik ya da kısa olanın uzun olanda tam kelime dizisi
+    olarak geçmesi ('Sapiens' ↔ 'Hayvanlardan Tanrılara: Sapiens'). Takma adlar da denenir."""
+    w = normalize(wanted)
+    if not w:
+        return False
+    for cand in [title, *list(alias_list or ())]:
+        c = normalize(cand or "")
+        if not c:
+            continue
+        if c == w:
+            return True
+        short, long_ = (c, w) if len(c) <= len(w) else (w, c)
+        if len(short) >= 4 and (" " + short + " ") in (" " + long_ + " "):
+            return True
+    return False
+
+
+def author_matches(wanted: str, author: str) -> bool:
+    """Yazar eşleşmesi: istenen yazarın soyadı (son kelime) eserin yazar alanında tam kelime olarak geçer."""
+    parts = normalize(wanted).split()
+    if not parts:
+        return False
+    return (" " + parts[-1] + " ") in _words(author)

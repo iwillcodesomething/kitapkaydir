@@ -117,7 +117,9 @@ fun RelatedPrompt(
     onDone: () -> Unit,
 ) {
     androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDone,
+        // Dışarı dokunma/geri tuşu yarım seçimi "okumadım" olarak kaydetmesin (V2: soru ekranında dokunuş kaybı).
+        // Kayıt yalnızca "Kaydet", "Hiçbirini okumadım" ya da "Hepsini okudum" ile yapılır.
+        onDismissRequest = {},
         title = { Text(title) },
         text = {
             Column(

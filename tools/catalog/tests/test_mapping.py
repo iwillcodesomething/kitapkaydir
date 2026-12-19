@@ -193,3 +193,32 @@ class Faz8MappingTest(unittest.TestCase):
         r = m.WorkRow(qid="Q2", title_tr="Alice Harikalar Diyarında", authors=["Carroll"], year=1865,
                       classes={"Q7725634"}, genre_labels={"fantasy", "literary nonsense"})
         self.assertIsNotNone(m.categorize(r))
+
+class V1SourceTest(unittest.TestCase):
+    def test_turkce_baski_yalnizca_baski_diliyle_dogrulanir(self):
+        from build_catalog import turkish_edition_title
+        self.assertIsNone(turkish_edition_title({"title": "English", "language": ["tur"]}))
+        self.assertIsNone(turkish_edition_title({"editions": {"docs": [{"title": "English", "language": ["eng"]}]}}))
+        self.assertEqual(turkish_edition_title({"editions": {"docs": [{"title": "Türkçe başlık", "language": ["tur"]}]}}), "Türkçe başlık")
+
+    def test_ol_konu_etiketi_ile_gelisim(self):
+        self.assertEqual(m.categorize(row(subject_labels={"Self-esteem", "Self-actualization"})), "gelisim")
+
+    def test_ol_etiketi_olmayan_kitap_kategorisizdir(self):
+        self.assertIsNone(m.categorize(row(classes={"Q571"})))
+
+    def test_ol_eser_basligi_alt_baslikla_dogrulanabilir(self):
+        from build_catalog import same_ol_title
+        self.assertTrue(same_ol_title("Homo Deus: A Brief History of Tomorrow", "Homo Deus"))
+        self.assertTrue(same_ol_title("Çocuklar", "Cocuklar"))
+        self.assertFalse(same_ol_title("Emil und die drei Zwillinge", "Emil und die Detektive"))
+
+    def test_v1_baslik_kaynaklari_kesin_degerler(self):
+        self.assertEqual(m.TITLE_SOURCES, {"wikidata-tr", "ol-tr-baski", "kiyas", "curation"})
+        self.assertEqual(row().title_source, "wikidata-tr")
+
+    def test_ol_work_kimligi_normalize(self):
+        from build_catalog import ol_work_key
+        self.assertEqual(ol_work_key("/works/OL123W"), "OL123W")
+        self.assertEqual(ol_work_key("OL123W"), "OL123W")
+        self.assertIsNone(ol_work_key("/books/OL123M"))

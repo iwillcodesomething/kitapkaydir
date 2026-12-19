@@ -26,15 +26,15 @@ fun cfg(name: String, default: String = ""): String =
 
 android {
     namespace = "com.kitapkaydir.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.kitapkaydir.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
-        versionCode = cfg("versionCode", "5").toInt()
-        versionName = "0.10.0-faz10"
+        versionCode = cfg("versionCode", "8").toInt()
+        versionName = "0.14.0-v4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.
@@ -102,6 +102,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // CI, Robolectric'in Android çalışma ortamını önceden indirip önbelleğe alır ve bu klasörü verir;
+            // böylece testler Maven Central'a gitmez (HTTP 429). Değişken yoksa Robolectric her zamanki gibi indirir.
+            val robolectricDir = System.getenv("ROBOLECTRIC_DEPENDENCY_DIR")
+            if (!robolectricDir.isNullOrBlank()) {
+                all {
+                    it.systemProperty("robolectric.offline", "true")
+                    it.systemProperty("robolectric.dependency.dir", robolectricDir)
+                }
+            }
         }
     }
 }
@@ -130,6 +139,8 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.androidx.work.runtime)
+    // V3: ana ekran widget'ı (Jetpack Glance). Ağ kullanmaz.
+    implementation(libs.glance.appwidget)
     implementation(libs.play.services.code.scanner)
 
     implementation(platform(libs.firebase.bom))
@@ -150,5 +161,6 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.glance.appwidget.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

@@ -41,6 +41,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.flow.first
 import com.kitapkaydir.app.ui.AppViewModel
 import com.kitapkaydir.app.ui.screens.AddBookScreen
 import com.kitapkaydir.app.ui.screens.OnboardingScreen
@@ -60,13 +61,27 @@ import com.kitapkaydir.app.ui.screens.TodayScreen
 import com.kitapkaydir.app.ui.theme.KitapKaydirTheme
 
 class MainActivity : ComponentActivity() {
+    /** V3: widget'tan gelen "Oku" isteği (okuma oturumu rotası); işlenince null olur. */
+    private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        AppLinks.routeFor(intent)?.let { pendingRoute.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) pendingRoute.value = AppLinks.routeFor(intent)
         val repository = (application as KitapKaydirApp).repository
         // Reklam onayı ve SDK yalnızca ilk açılış rehberi bittikten sonra (rehberin üstüne form açılmasın).
         if (repository.prefs.settings.value.onboarded) {
-            com.kitapkaydir.app.ads.Ads.start(this, teen = repository.prefs.settings.value.ageRange == "13–17")
+            // 13 yaş altı (7–12): reklam SDK'sı hiç başlatılmaz (kişiselleştirilmiş reklam yok); 13–17: "T" sınırı.
+            val age = repository.prefs.settings.value.ageRange
+            if (!com.kitapkaydir.app.domain.Ages.isChild(age)) {
+                com.kitapkaydir.app.ads.Ads.start(this, teen = com.kitapkaydir.app.domain.Ages.isMinor(age))
+            }
         }
         setContent {
             val vm: AppViewModel = viewModel(
@@ -81,8 +96,14 @@ class MainActivity : ComponentActivity() {
             L.override = settings.language
             KitapKaydirTheme(darkTheme = dark) {
                 // Dil değişince tüm arayüz yeni dille yeniden kurulur.
+                val route by pendingRoute.collectAsStateWithLifecycle()
                 key(settings.language) {
-                    AppRoot(vm, startOnboarding = !settings.onboarded)
+                    AppRoot(
+                        vm,
+                        startOnboarding = !settings.onboarded,
+                        pendingRoute = route,
+                        onRouteHandled = { pendingRoute.value = null },
+                    )
                 }
             }
         }
@@ -114,8 +135,22 @@ private fun NavHostController.switchTab(route: String) {
 }
 
 @Composable
-private fun AppRoot(vm: AppViewModel, startOnboarding: Boolean) {
+internal fun AppRoot(
+    vm: AppViewModel,
+    startOnboarding: Boolean,
+    pendingRoute: String? = null,
+    onRouteHandled: () -> Unit = {},
+) {
     val nav = rememberNavController()
+    // V3: widget'taki "Oku" doğrudan okuma oturumunu açar (ilk açılış rehberi bitmişse).
+    androidx.compose.runtime.LaunchedEffect(pendingRoute) {
+        if (pendingRoute != null && !startOnboarding) {
+            // Soğuk açılışta NavHost grafiği henüz kurulmamış olabilir: ilk ekran oluşana kadar bekle.
+            nav.currentBackStackEntryFlow.first()
+            nav.navigate(pendingRoute) { launchSingleTop = true }
+            onRouteHandled()
+        }
+    }
     val start = remember { if (startOnboarding) "onboarding" else Tab.TODAY.route }
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route

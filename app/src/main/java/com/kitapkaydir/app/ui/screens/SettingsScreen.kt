@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import com.kitapkaydir.app.ui.L
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,7 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class SettingsDialog { GOAL, TIME, DELETE, SOURCES, PRIVACY }
+private enum class SettingsDialog { GOAL, DAILY_GOAL, TIME, DELETE, SOURCES, PRIVACY }
 
 /** Ayarlar (Yönerge v2, Bölüm 5.F). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -65,6 +67,7 @@ private enum class SettingsDialog { GOAL, TIME, DELETE, SOURCES, PRIVACY }
 fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: () -> Unit, onOpenGroups: () -> Unit = {}) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val habit by vm.habit.collectAsStateWithLifecycle()
+    val dailyGoal by vm.dailyGoal.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -126,6 +129,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
         ) {
             Group(L.t("Okuma alışkanlığı", "Reading habit"))
             Item(L.t("Haftalık hedef", "Weekly goal"), L.t("Haftada ${habit?.weeklyGoal ?: 5} gün", "${habit?.weeklyGoal ?: 5} days a week")) { dialog = SettingsDialog.GOAL }
+            Item(L.t("Günlük hedef", "Daily goal"), com.kitapkaydir.app.ui.components.LoopTexts.goalLabel(dailyGoal)) { dialog = SettingsDialog.DAILY_GOAL }
             Item(
                 L.t("Okuma anı", "Reading moment"),
                 "${settings.momentAnchor}, ${settings.momentPlace.lowercase()} · " +
@@ -271,6 +275,12 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
     }
 
     when (dialog) {
+        SettingsDialog.DAILY_GOAL -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(L.t("Günlük hedef", "Daily goal")) },
+            text = { com.kitapkaydir.app.ui.components.DailyGoalChooser(dailyGoal, onChoose = { vm.setDailyGoal(it) }) },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Tamam", "Done")) } },
+        )
         SettingsDialog.GOAL -> AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(L.t("Haftalık hedef", "Weekly goal")) },
@@ -388,7 +398,8 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable { onChange(!checked) }
+            // Satırın tamamı tek anahtar: TalkBack başlığı ve durumu birlikte okur (V4 erişilebilirlik).
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -397,7 +408,7 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }

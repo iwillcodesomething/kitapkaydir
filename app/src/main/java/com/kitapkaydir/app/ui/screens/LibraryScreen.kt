@@ -1,5 +1,10 @@
 package com.kitapkaydir.app.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +49,7 @@ import com.kitapkaydir.app.ui.AppViewModel
 import com.kitapkaydir.app.ui.LibraryStats
 import com.kitapkaydir.app.ui.components.BookTile
 import com.kitapkaydir.app.ui.components.EmptyState
+import com.kitapkaydir.app.domain.Search as CatalogSearch
 import java.text.Collator
 import java.util.Locale
 
@@ -69,14 +75,12 @@ fun LibraryScreen(
 
     val trCollator = Collator.getInstance(Locale.forLanguageTag("tr-TR"))
     val status = tabs[selected].first
-    val filtered = library
-        .filter { it.status == status }
-        .filter {
-            query.isBlank() ||
-                it.book.title.lowercase(Locale.forLanguageTag("tr")).contains(query.trim().lowercase(Locale.forLanguageTag("tr"))) ||
-                it.book.author.lowercase(Locale.forLanguageTag("tr")).contains(query.trim().lowercase(Locale.forLanguageTag("tr")))
-        }
-        .sortedWith { a, b -> trCollator.compare(a.book.title, b.book.title) }
+    val shelf = library.filter { it.status == status }
+    val filtered = if (query.isBlank()) {
+        shelf.sortedWith { a, b -> trCollator.compare(a.book.title, b.book.title) }
+    } else {
+        CatalogSearch.rank(shelf, query) { it.book }
+    }
 
     Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
@@ -151,13 +155,20 @@ fun LibraryScreen(
             }
         }
     }
+    val addLabel = L.t("Kitap ekle", "Add a book")
     ExtendedFloatingActionButton(
         onClick = onAddBook,
         icon = { Icon(Icons.Filled.Add, null) },
         text = { Text(L.t("Kitap ekle", "Add a book")) },
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(20.dp),
+            .padding(20.dp)
+            // Ekran okuyucu düğmeyi tek etiketle okur (V4 erişilebilirlik taraması).
+            .clearAndSetSemantics {
+                contentDescription = addLabel
+                role = Role.Button
+                onClick(label = addLabel) { onAddBook(); true }
+            },
     )
     }
 }

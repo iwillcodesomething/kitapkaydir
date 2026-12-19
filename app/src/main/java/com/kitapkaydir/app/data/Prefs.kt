@@ -96,6 +96,8 @@ class Prefs(context: Context) {
         _settings.value = readSettings()
         _weeklyGoal.value = DEFAULT_GOAL
         _goalChosen.value = false
+        _dailyGoal.value = readDailyGoal()
+        _moments.value = readMoments()
     }
 
     val startDate: LocalDate get() = LocalDate.ofEpochDay(sp.getLong(KEY_START, LocalDate.now().toEpochDay()))
@@ -105,6 +107,58 @@ class Prefs(context: Context) {
         sp.edit().putInt(KEY_GOAL, v).putBoolean(KEY_GOAL_CHOSEN, true).apply()
         _weeklyGoal.value = v
         _goalChosen.value = true
+    }
+
+    // ---- V3: günlük hedef ve alışkanlık döngüsü ----
+
+    private val _dailyGoal = MutableStateFlow(readDailyGoal())
+    val dailyGoal: StateFlow<com.kitapkaydir.habit.DailyGoal> = _dailyGoal.asStateFlow()
+
+    private fun readDailyGoal(): com.kitapkaydir.habit.DailyGoal {
+        val amount = sp.getInt(KEY_DAILY_AMOUNT, com.kitapkaydir.habit.DailyGoal.DEFAULT_AMOUNT).takeIf { it > 0 }
+            ?: com.kitapkaydir.habit.DailyGoal.DEFAULT_AMOUNT
+        val unit = runCatching { com.kitapkaydir.habit.GoalUnit.valueOf(sp.getString(KEY_DAILY_UNIT, null)!!) }
+            .getOrDefault(com.kitapkaydir.habit.GoalUnit.MINUTES)
+        return com.kitapkaydir.habit.DailyGoal(amount, unit)
+    }
+
+    fun setDailyGoal(goal: com.kitapkaydir.habit.DailyGoal) {
+        sp.edit().putInt(KEY_DAILY_AMOUNT, goal.amount).putString(KEY_DAILY_UNIT, goal.unit.name).apply()
+        _dailyGoal.value = goal
+    }
+
+    /** Hatırlatma gönderilen günler (yalnızca son 60 gün tutulur). */
+    var reminderSentDays: Set<LocalDate>
+        get() = sp.getString(KEY_SENT, "").orEmpty().split(',').mapNotNull { it.toLongOrNull()?.let(LocalDate::ofEpochDay) }.toSet()
+        set(value) {
+            val keep = value.sorted().takeLast(60)
+            sp.edit().putString(KEY_SENT, keep.joinToString(",") { it.toEpochDay().toString() }).apply()
+        }
+
+    private val _moments = MutableStateFlow(readMoments())
+    /** Mezuniyet kutlandı mı, haftalık özet hangi hafta kapatıldı, geri dönüş ekranı hangi gün kapatıldı. */
+    val moments: StateFlow<Moments> = _moments.asStateFlow()
+
+    data class Moments(
+        val graduationCelebrated: Boolean = false,
+        val summaryDismissedWeek: LocalDate? = null,
+        val welcomeBackDismissedOn: LocalDate? = null,
+    )
+
+    private fun readMoments() = Moments(
+        graduationCelebrated = sp.getBoolean(KEY_GRADUATED, false),
+        summaryDismissedWeek = sp.getLong(KEY_SUMMARY_WEEK, -1).takeIf { it >= 0 }?.let(LocalDate::ofEpochDay),
+        welcomeBackDismissedOn = sp.getLong(KEY_WELCOME_DAY, -1).takeIf { it >= 0 }?.let(LocalDate::ofEpochDay),
+    )
+
+    fun updateMoments(transform: (Moments) -> Moments) {
+        val m = transform(_moments.value)
+        sp.edit()
+            .putBoolean(KEY_GRADUATED, m.graduationCelebrated)
+            .putLong(KEY_SUMMARY_WEEK, m.summaryDismissedWeek?.toEpochDay() ?: -1)
+            .putLong(KEY_WELCOME_DAY, m.welcomeBackDismissedOn?.toEpochDay() ?: -1)
+            .apply()
+        _moments.value = m
     }
 
     /** Okuma gruplarında görünen takma ad (gerçek ad gerekmez). */
@@ -147,5 +201,11 @@ class Prefs(context: Context) {
         private const val KEY_EXTRA = "extra_cards"
         private const val KEY_EXTRA_DAY = "extra_cards_day"
         private const val KEY_CATALOG_VERSION = "catalog_version"
+        private const val KEY_DAILY_AMOUNT = "daily_goal_amount"
+        private const val KEY_DAILY_UNIT = "daily_goal_unit"
+        private const val KEY_SENT = "reminder_sent_days"
+        private const val KEY_GRADUATED = "graduation_celebrated"
+        private const val KEY_SUMMARY_WEEK = "summary_dismissed_week"
+        private const val KEY_WELCOME_DAY = "welcome_back_dismissed"
     }
 }

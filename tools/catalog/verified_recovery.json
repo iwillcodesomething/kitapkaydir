@@ -1,0 +1,258 @@
+[
+  {
+    "id": "Q180736",
+    "title": "Sefiller",
+    "titleSource": "curation",
+    "author": "Victor Hugo",
+    "year": 1862,
+    "category": "klasik",
+    "pages": 271,
+    "description": "Victor Hugo'nun eseri",
+    "coverId": 12112352,
+    "series": null,
+    "seriesIndex": null,
+    "easy": false,
+    "popularity": 98,
+    "isbns": [
+      "9789753853385",
+      "9786054138531",
+      "9786057885081",
+      "9786051133935",
+      "9786052959756"
+    ],
+    "themes": [
+      "tarihi-roman"
+    ],
+    "audience": "yetiskin",
+    "minAge": null,
+    "adult": false,
+    "aliases": [
+      "Les Misarebles",
+      "Les Misérables"
+    ],
+    "titleEvidence": {
+      "source": "curation",
+      "label": "Sefiller",
+      "previousCommit": "f3c333607a6b74a741d76549e14e1d082be8b2d6",
+      "isbn": "9789753853385",
+      "previousLabel": "Sefiller"
+    },
+    "originalTitles": [
+      "Les Misarebles",
+      "Les Misérables"
+    ],
+    "originalTurkish": false,
+    "qualitySubjects": []
+  },
+  {
+    "id": "Q261281",
+    "title": "Solaris",
+    "titleSource": "curation",
+    "author": "Stanisław Lem",
+    "year": 1961,
+    "category": "bilimkurgu",
+    "pages": 229,
+    "description": "Polonyalı yazar Stanisław Lem'in 1961 yılında yayımladığı fantastik roman",
+    "coverId": 12313764,
+    "series": null,
+    "seriesIndex": null,
+    "easy": false,
+    "popularity": 61,
+    "isbns": [
+      "9789754706253",
+      "9789753660730",
+      "9754706255",
+      "9753660731",
+      "9788804567028"
+    ],
+    "themes": [
+      "uzay",
+      "ask",
+      "psikolojik"
+    ],
+    "audience": null,
+    "minAge": null,
+    "adult": false,
+    "aliases": [],
+    "titleEvidence": {
+      "source": "curation",
+      "label": "Solaris",
+      "previousCommit": "f3c333607a6b74a741d76549e14e1d082be8b2d6",
+      "isbn": "9789754706253",
+      "previousLabel": "Solaris"
+    },
+    "originalTitles": [],
+    "originalTurkish": false,
+    "qualitySubjects": []
+  },
+  {
+    "id": "Q463108",
+    "title": "Bitmeyecek Öykü",
+    "titleSource": "curation",
+    "author": "Michael Ende",
+    "year": 1979,
+    "category": "fantastik",
+    "pages": 512,
+    "description": null,
+    "coverId": 12219170,
+    "series": null,
+    "seriesIndex": null,
+    "easy": false,
+    "popularity": 44,
+    "isbns": [
+      "9786052993125",
+      "605299312X"
+    ],
+    "themes": [
+      "buyume",
+      "macera",
+      "cocukluk"
+    ],
+    "audience": "cocuk",
+    "minAge": null,
+    "adult": false,
+    "aliases": [
+      "The Neverending Story",
+      "Die unendliche Geschichte"
+    ],
+    "titleEvidence": {
+      "source": "curation",
+      "label": "Bitmeyecek Öykü",
+      "previousCommit": "f3c333607a6b74a741d76549e14e1d082be8b2d6",
+      "isbn": "9786052993125",
+      "previousLabel": "Bitmeyecek Öykü"
+    },
+    "originalTitles": [
+      "The Neverending Story",
+      "Die unendliche Geschichte"
+    ],
+    "originalTurkish": false,
+    "qualitySubjects": []
+  },
+  {
+    "id": "Q816016",
+    "title": "Ender'in Oyunu",
+    "titleSource": "curation",
+    "author": "Orson Scott Card",
+    "year": 1985,
+    "category": "bilimkurgu",
+    "pages": null,
+    "description": "Amerikalı yazar Orson Scott Card'ın 1985 yılında yayımladığı bilimkurgu eseri",
+    "coverId": 15278810,
+    "series": "Ender's Saga",
+    "seriesIndex": 1,
+    "easy": false,
+    "popularity": 39,
+    "isbns": [
+      "9789752790117",
+      "6055150488",
+      "9752790119"
+    ],
+    "themes": [],
+    "audience": "genc",
+    "minAge": null,
+    "adult": false,
+    "aliases": [
+      "Ender's Game",
+      "Ender's Saga 1"
+    ],
+    "titleEvidence": {
+      "source": "curation",
+      "label": "Ender'in Oyunu",
+      "previousCommit": "f3c333607a6b74a741d76549e14e1d082be8b2d6",
+      "isbn": "9789752790117",
+      "previousLabel": "Ender'in Oyunu"
+    },
+    "originalTitles": [
+      "Ender's Game"
+    ],
+    "originalTurkish": false,
+    "qualitySubjects": []
+  },
+  {
+    "id": "Q1142693",
+    "title": "Aslan Yürekli Kardeşler",
+    "titleSource": "curation",
+    "author": "Astrid Lindgren",
+    "year": 1973,
+    "category": "fantastik",
+    "pages": null,
+    "description": "İsveçli yazar Astrid Lindgren'in 1973 yılında yayımladığı çocuk kitabı",
+    "coverId": 12121020,
+    "series": null,
+    "seriesIndex": null,
+    "easy": false,
+    "popularity": 30,
+    "isbns": [
+      "9789752733534",
+      "9786052992241",
+      "9752733530",
+      "6052992247"
+    ],
+    "themes": [
+      "cocukluk"
+    ],
+    "audience": "cocuk",
+    "minAge": null,
+    "adult": false,
+    "aliases": [
+      "Aslanyürekli Kardeşler",
+      "The Brothers Lionheart",
+      "Bröderna Lejonhjärta"
+    ],
+    "titleEvidence": {
+      "source": "curation",
+      "label": "Aslan Yürekli Kardeşler",
+      "previousCommit": "f3c333607a6b74a741d76549e14e1d082be8b2d6",
+      "isbn": "9789752733534",
+      "previousLabel": "Aslanyürekli Kardeşler"
+    },
+    "originalTitles": [
+      "The Brothers Lionheart",
+      "Bröderna Lejonhjärta"
+    ],
+    "originalTurkish": false,
+    "qualitySubjects": []
+  },
+  {
+    "id": "ol:OL872225W",
+    "title": "Aura",
+    "titleSource": "curation",
+    "author": "Carlos Fuentes",
+    "year": 1962,
+    "category": "bilimkurgu",
+    "pages": 70,
+    "description": null,
+    "coverId": 4480453,
+    "series": null,
+    "seriesIndex": null,
+    "easy": true,
+    "popularity": 3,
+    "isbns": [
+      "9789750704918",
+      "9750704916",
+      "9788842806974",
+      "9789612186739",
+      "9789643128746"
+    ],
+    "themes": [
+      "korku",
+      "ask",
+      "masal"
+    ],
+    "audience": null,
+    "minAge": null,
+    "adult": false,
+    "aliases": [],
+    "titleEvidence": {
+      "source": "curation",
+      "label": "Aura",
+      "previousCommit": "f3c333607a6b74a741d76549e14e1d082be8b2d6",
+      "isbn": "9789750704918",
+      "previousLabel": "Aura"
+    },
+    "originalTitles": [],
+    "originalTurkish": false,
+    "qualitySubjects": []
+  }
+]

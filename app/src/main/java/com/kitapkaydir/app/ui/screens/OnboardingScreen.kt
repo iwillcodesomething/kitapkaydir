@@ -61,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,9 +78,9 @@ import com.kitapkaydir.app.ui.components.CoverSize
 import com.kitapkaydir.app.ui.components.SwipeDeck
 import java.time.LocalDate
 
-private enum class Step { WELCOME, AGE, CATEGORIES, ARCHIVE, REVEAL, GOAL, MOMENT, CONSENT, FIRST_BOOK }
+private enum class Step { WELCOME, AGE, CATEGORIES, FAVORITES, ARCHIVE, REVEAL, GOAL, MOMENT, CONSENT, FIRST_BOOK }
 
-private val ageRanges = listOf("13–17", "18–24", "25–34", "35–44", "45–54", "55+")
+private val ageRanges = listOf("7–12", "13–17", "18–24", "25–34", "35–44", "45–54", "55+")
 
 private data class Anchor(val label: String, val minutes: Int)
 
@@ -101,6 +102,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
     var draft by remember { mutableStateOf(current) }
     var goal by rememberSaveable { mutableIntStateOf(0) }
+    var dailyGoal by remember { mutableStateOf(com.kitapkaydir.habit.DailyGoal.DEFAULT) }
 
     fun next() {
         step = Step.entries[(step.ordinal + 1).coerceAtMost(Step.entries.lastIndex)]
@@ -110,6 +112,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
 
     fun finish() {
         if (goal > 0) vm.setWeeklyGoal(goal)
+        vm.setDailyGoal(dailyGoal)
         vm.setMode(SwipeMode.DISCOVER)
         vm.completeOnboarding { draft }
         onDone()
@@ -173,6 +176,7 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                         }
                     }
                 }
+                Step.FAVORITES -> FavoritesStep(vm, onDone = ::next)
                 Step.ARCHIVE -> ArchiveStep(vm, draft.categories, draft.ageRange, onDone = ::next)
                 Step.REVEAL -> RevealStep(vm, onNext = ::next)
                 Step.GOAL -> Page(
@@ -195,6 +199,11 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    // V3: günlük hedef (varsayılan 10 dakika); Bugün ekranında halka olarak görünür.
+                    Spacer(Modifier.height(20.dp))
+                    Text(L.t("Okuduğun günlerde ne kadar?", "How much on reading days?"), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    com.kitapkaydir.app.ui.components.DailyGoalChooser(dailyGoal, onChoose = { dailyGoal = it })
                 }
                 Step.MOMENT -> MomentStep(draft, onChange = { draft = it }, onNext = ::next)
                 Step.CONSENT -> Page(
@@ -467,6 +476,53 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             dismissButton = { TextButton(onClick = { picker = false }) { Text(L.t("Vazgeç", "Cancel")) } },
             text = { TimePicker(state = state) },
         )
+    }
+}
+
+/**
+ * Soğuk başlangıç (V2): "En sevdiğin 1–3 kitabı ara". Seçilenler okudum + 5 yıldız olarak kaydedilir; tahmin ve öneri
+ * motoru ilk ekrandan itibaren bu güçlü sinyalle çalışır. Atlanabilir.
+ */
+@Composable
+private fun FavoritesStep(vm: AppViewModel, onDone: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var picked by remember { mutableStateOf(listOf<com.kitapkaydir.app.data.Book>()) }
+    val results = remember(query) { vm.searchFavorites(query) }
+    Page(
+        title = L.t("En sevdiğin kitaplar hangileri?", "Which books do you love most?"),
+        body = L.t("1–3 kitap ara ve seç. Sana uygun kitapları bulmamıza en çok bunlar yardım eder.", "Search and pick 1–3 books. They help us most in finding books for you."),
+        primary = if (picked.isEmpty()) L.t("Atla", "Skip") else L.t("Devam (${picked.size})", "Continue (${picked.size})"),
+        onPrimary = onDone,
+    ) {
+        androidx.compose.material3.OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            label = { Text(L.t("Kitap ya da yazar adı", "Book or author")) },
+            modifier = Modifier.fillMaxWidth().testTag("fav-search"),
+        )
+        Spacer(Modifier.height(8.dp))
+        picked.forEach { b ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = true, onCheckedChange = { vm.markFavorite(b, false); picked = picked - b })
+                Text(b.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (picked.size < 3) results.filter { r -> picked.none { it.id == r.id } }.forEach { b ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { vm.markFavorite(b, true); picked = picked + b; query = "" }
+                    .padding(vertical = 6.dp)
+                    .testTag("fav-" + b.id),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(b.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(b.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
 
