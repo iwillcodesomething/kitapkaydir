@@ -6,6 +6,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -155,12 +165,14 @@ internal fun AppRoot(
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showBar = Tab.entries.any { it.route == currentRoute }
+    // V4 uyarlanabilir düzen: ≥ 600dp (tablet, yatay geniş ekran) alt çubuk yerine yan gezinme rayı.
+    val wide = LocalConfiguration.current.screenWidthDp >= WIDE_DP
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (showBar) {
+            if (showBar && !wide) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     Tab.entries.forEach { tab ->
                         val selected = currentRoute == tab.route
@@ -175,13 +187,35 @@ internal fun AppRoot(
             }
         },
     ) { padding ->
+      Row(
+          Modifier
+              .fillMaxSize()
+              .padding(padding)
+              .consumeWindowInsets(padding),
+      ) {
+        if (showBar && wide) {
+            NavigationRail(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxHeight().statusBarsPadding(),
+            ) {
+                Spacer(Modifier.height(12.dp))
+                Tab.entries.forEach { tab ->
+                    val selected = currentRoute == tab.route
+                    NavigationRailItem(
+                        selected = selected,
+                        onClick = { nav.switchTab(tab.route) },
+                        icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        }
         NavHost(
             navController = nav,
             startDestination = start,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding),
+                .weight(1f)
+                .fillMaxHeight(),
         ) {
             composable(Tab.TODAY.route) {
                 TabContainer { TodayScreen(
@@ -280,8 +314,15 @@ internal fun AppRoot(
                 SessionScreen(vm = vm, bookId = id, onClose = { nav.popBackStack() })
             }
         }
+      }
     }
 }
+
+/** Geniş ekran eşiği (Material "orta" pencere sınıfı başlangıcı). */
+internal const val WIDE_DP = 600
+
+/** Tablette okunabilir satır uzunluğu için içerik genişliği sınırı. */
+private val CONTENT_MAX_WIDTH = 840.dp
 
 @Composable
 private fun TabContainer(content: @Composable () -> Unit) {
@@ -289,5 +330,9 @@ private fun TabContainer(content: @Composable () -> Unit) {
         Modifier
             .fillMaxSize()
             .statusBarsPadding(),
-    ) { content() }
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        // Telefonda tam genişlik; tablette içerik ortada ve en çok 840dp (V4: uyarlanabilir düzen).
+        Box(Modifier.fillMaxHeight().widthIn(max = CONTENT_MAX_WIDTH)) { content() }
+    }
 }
