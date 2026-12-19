@@ -63,9 +63,9 @@ object CoReadingModel {
     @Volatile
     var neighbors: Map<String, List<Pair<String, Double>>> = bundled
 
-    /** Eş-okuma teriminin ağırlığı (öneri puanında). Open Library değerlendirmesiyle 2'den 6'ya (KARARLAR #60). */
+    /** Eş-okuma teriminin ağırlığı (öneri puanında). 6 persona ölçütlerini geriletti; 2 (KARARLAR #60). */
     @Volatile
-    var weight: Double = 6.0
+    var weight: Double = 2.0
 
     /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok 40 komşu. */
     fun mergeWithBundled(model: Map<String, List<Pair<String, Double>>>): Map<String, List<Pair<String, Double>>> {
