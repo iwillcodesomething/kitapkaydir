@@ -73,6 +73,12 @@ jobs:
           python3 -m unittest discover -s tools/catalog/tests -p "test_[!b]*.py" -v
           python3 -m unittest discover -s tools/coread/tests -v
 
+      # V4 ölçüt 6: tema dışı sabit renk 0; sabit dp sayısı artmasın (KARARLAR #59).
+      - name: Tasarım taraması (sabit renk/dp)
+        run: |
+          python3 tools/tasarim/tarama.py --rapor tasarim-taramasi.md --esik-renk 0 --esik-dp 473
+          cat tasarim-taramasi.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Firebase yapılandırması (tanımlıysa)
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}

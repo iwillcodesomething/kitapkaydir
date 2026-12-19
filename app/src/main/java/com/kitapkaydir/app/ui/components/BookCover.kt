@@ -51,8 +51,8 @@ fun BookCover(
     elevation: Dp = 6.dp,
 ) {
     val base = Color(book.categoryEnum.color)
-    val dark = lerp(base, Color.Black, 0.35f)
-    val light = lerp(base, Color.White, 0.12f)
+    val dark = lerp(base, Color.Black, 0.35f)  // tasarım: tipografik kapak sanatı, temadan bağımsız
+    val light = lerp(base, Color.White, 0.12f)  // tasarım: tipografik kapak sanatı, temadan bağımsız
     val radius = when (size) {
         CoverSize.Small -> 6.dp
         CoverSize.Medium -> 10.dp
@@ -95,7 +95,7 @@ fun BookCover(
                 val w = this.size.width
                 val h = this.size.height
                 val inset = w * 0.07f
-                val c = Color.White.copy(alpha = 0.18f)
+                val c = Color.White.copy(alpha = 0.18f)  // tasarım: tipografik kapak sanatı, temadan bağımsız
                 drawLine(c, Offset(inset, h * 0.12f), Offset(w - inset, h * 0.12f), stroke)
                 drawLine(c, Offset(inset, h * 0.88f), Offset(w - inset, h * 0.88f), stroke)
             },
@@ -105,7 +105,7 @@ fun BookCover(
             Modifier
                 .fillMaxHeight()
                 .width(radius)
-                .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent))),
+                .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent))),  // tasarım: tipografik kapak sanatı, temadan bağımsız
         )
         Column(
             Modifier
@@ -114,7 +114,7 @@ fun BookCover(
         ) {
             Text(
                 text = book.title,
-                color = Color.White,
+                color = Color.White,  // tasarım: tipografik kapak sanatı, temadan bağımsız
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = titleSize,
@@ -127,12 +127,12 @@ fun BookCover(
                 Modifier
                     .width(if (size == CoverSize.Large) 36.dp else 18.dp)
                     .height(2.dp)
-                    .background(Color.White.copy(alpha = 0.7f)),
+                    .background(Color.White.copy(alpha = 0.7f)),  // tasarım: tipografik kapak sanatı, temadan bağımsız
             )
             Spacer(Modifier.height(if (size == CoverSize.Large) 10.dp else 5.dp))
             Text(
                 text = book.author,
-                color = Color.White.copy(alpha = 0.88f),
+                color = Color.White.copy(alpha = 0.88f),  // tasarım: tipografik kapak sanatı, temadan bağımsız
                 fontSize = authorSize,
                 lineHeight = authorSize * 1.25f,
                 maxLines = 2,

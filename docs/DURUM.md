@@ -2,9 +2,9 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-09 — V3 tamamlandı: 7/7 ölçüt + ek ölçüt CI'da yeşil, V2 taban değerleri birebir korundu.
-**Şu anki sürüm:** V3 = `0.13.0-v3` (v3, PR → v2; V2 = `0.12.0-v2` PR #15 → v1 açık; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
-**Sıradaki:** V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
+**Son güncelleme:** 2026-12-19 — Kararlı `0.14.0-v4` yayımlandı (main, derleme 215 ve 223): V1–V3 + V4'ün çoğu. V3.5 motoru ölçütleri tutmadığı için sürümde yok.
+**Şu anki sürüm:** `0.14.0-v4` (main, GitHub Release "Latest"). V3.5 taslak dallarda (PR #17–#19).
+**Sıradaki:** V4 açıkları (yazı ölçeği 2.0, dp belirteçleri — `docs/surumler/V4.md`), sonra V5.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -15,7 +15,7 @@
 | V1 | Katalog kapsamı ve arama | v1 / PR #14 | ✅ PR #14 `yol-haritasi`'na birleşti (2026-12-09) |
 | V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | v2 / PR #15 (→ v1) | ✅ 9/10 ölçüt; ölçüt 5 KARŞILANAMADI; moderatör kabulü bekliyor |
 | V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | v3 / PR (→ v2) | ✅ 7/7 ölçüt; moderatör kabulü bekliyor |
-| V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | — | ⬜ |
+| V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | main / PR #22, #23 | 🟡 6/8 ölçüt; 4 (yazı ölçeği) ve 6 (dp) KARŞILANAMADI; yayımlandı |
 | V5 | Veri güvenliği, yedekleme, isteğe bağlı senkron | — | ⬜ |
 | V6 | Çocuk güvenliği, içerik uygunluğu, gizlilik | — | ⬜ |
 | V7 | Performans, kararlılık, AAB — **kapalı test başlar** | — | ⬜ |
