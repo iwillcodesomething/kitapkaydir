@@ -40,7 +40,8 @@ env:
   KITAPKAYDIR_ADMOBAPPID: ${{ secrets.KITAPKAYDIR_ADMOBAPPID }}
   KITAPKAYDIR_ADMOBBANNERID: ${{ secrets.KITAPKAYDIR_ADMOBBANNERID }}
   # Ağır isteğe bağlı adımlar: main'e push, elle çalıştırma, taslak olmayan PR.
-  AGIR: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
+  # Sürüm adayı dalları (v…-surum) main'e girmeden önce yayın APK'sını da doğrular.
+  AGIR: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/v') && endsWith(github.ref, '-surum')))) || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
 
 jobs:
   build:
@@ -273,6 +274,16 @@ jobs:
           ./gradlew --stacktrace :app:assembleRelease
           rm -f "$RUNNER_TEMP/release.keystore"
 
+      # "Çalışan sürüm" ölçütü 2 (docs/SURUM.md): yayın APK'sı geçerli bir v2+ imzası taşır.
+      - name: Yayın APK'sı imza doğrulaması
+        if: ${{ !cancelled() && env.AGIR == 'true' }}
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$SIGNER" verify --verbose --print-certs "$APK" | tee imza.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" imza.txt
+          { echo "### Yayın APK'sı imzası"; echo '```'; grep -E "Verified using|Signer #1 certificate DN|SHA-256" imza.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       # Testler kırmızıyken de dalın APK'sı denenebilsin: ölçüm raporlarıyla kurulan "testler başarısız" önizleme
       # sürümüne hata ayıklama APK'sı eklenir. Sabit ad: .../releases/download/onizleme-<dal>/KitapKaydir-onizleme.apk
       - name: Önizleme sürümüne APK ekle (testler başarısız olsa da)
@@ -329,6 +340,8 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "dist/KitapKaydir-${GITHUB_REF_NAME}-${SHORT}.apk"
           # Sabit adlı kopya: .../releases/download/onizleme-<dal>/KitapKaydir-onizleme.apk her zaman dalın son APK'sı.
           cp app/build/outputs/apk/debug/app-debug.apk dist/KitapKaydir-onizleme.apk
+          # Sürüm adayı dallarında yayın APK'sı (R8, imzalı) da eklenir: main'e girmeden önce cihazda denenebilsin.
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then cp app/build/outputs/apk/release/app-release.apk dist/KitapKaydir-surum-adayi.apk; fi
           cp preview-reports/* dist/
           if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cp app/build/outputs/screenshots/canli-veri-raporu.md dist/; fi
           gh release delete "$TAG" --yes --cleanup-tag || true
