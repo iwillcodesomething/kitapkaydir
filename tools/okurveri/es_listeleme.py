@@ -48,7 +48,7 @@ def komsular(okur, min_co, k):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dokum")
-    ap.add_argument("--min-co", type=int, default=2)
+    ap.add_argument("--min-co", type=int, default=3)
     ap.add_argument("--k", type=int, default=40)
     a = ap.parse_args()
     eslesme = json.load(open(KOK / "tools/okurveri/olwork_katalog.json", encoding="utf-8"))
