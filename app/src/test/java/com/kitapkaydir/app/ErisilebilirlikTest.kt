@@ -60,7 +60,8 @@ import java.io.File
  * V4 erişilebilirlik ölçütleri (docs/yol-haritasi/V4.md):
  *  - ölçüt 3'ün etiket ve kontrast kısmı: ana ekranlarda etiketsiz tıklanabilir öğe yok; tema renk çiftleri WCAG AA;
  *  - ölçüt 5: kaydırma destesi TalkBack özel eylemleriyle kullanılabilir.
- * 48dp dokunma hedefi denetimi henüz bu dosyada yok (KARARLAR #56).
+ * 48dp dokunma hedefi: Compose'un kendi dokunma alanı (en küçük dokunma hedefi genişletmesi dahil) ölçülür;
+ * kaydırma alanında kısmen görünen öğeler o ekranda ölçülemediği için sayılır ama denetlenmez (KARARLAR #58).
  * Rapor: app/build/outputs/erisilebilirlik.md
  */
 @RunWith(RobolectricTestRunner::class)
@@ -185,6 +186,17 @@ class ErisilebilirlikTest {
         return parcalar.firstOrNull()
     }
 
+    /** Compose'un dokunma alanı (SemanticsNode.touchBoundsInRoot, modül içi); okunamazsa test kırmızı olur. */
+    private fun dokunmaAlani(n: SemanticsNode): androidx.compose.ui.geometry.Rect? = runCatching {
+        n.javaClass.methods.first { it.name.startsWith("getTouchBoundsInRoot") }.invoke(n) as androidx.compose.ui.geometry.Rect
+    }.getOrNull()
+
+    /** Öğe ekranda tamamen görünüyor mu (kırpılmış sınır, kırpılmamış boyuta eşit). */
+    private fun tamGorunur(n: SemanticsNode): Boolean {
+        val r = n.boundsInRoot
+        return r.width >= n.size.width - 1f && r.height >= n.size.height - 1f && r.width > 0f
+    }
+
     @Test
     fun anaEkranlardaEtiketsizTiklanabilirYok() {
         data class Ekran(val ad: String, val bekle: String)
@@ -218,7 +230,10 @@ class ErisilebilirlikTest {
             }
         }
         val ihlal = mutableListOf<String>()
+        val kucuk = mutableListOf<String>()
         var toplam = 0
+        var olculen = 0
+        var kismi = 0
         ekranlar.forEachIndexed { i, e ->
             compose.runOnIdle { sira = i }
             compose.waitUntil(10_000) {
@@ -227,7 +242,19 @@ class ErisilebilirlikTest {
             compose.waitForIdle()
             val dugumler = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
             toplam += dugumler.size
+            val d = compose.activity.resources.displayMetrics.density
             for (n in dugumler) {
+                if (tamGorunur(n)) {
+                    olculen++
+                    val t = dokunmaAlani(n)
+                    if (t == null) {
+                        kucuk += "${e.ad}: '${etiket(n)}' dokunma alanı okunamadı"
+                    } else if (t.width / d < 47.5f || t.height / d < 47.5f) {
+                        kucuk += "${e.ad}: '${etiket(n)}' dokunma alanı %.0f×%.0f dp".format(t.width / d, t.height / d)
+                    }
+                } else {
+                    kismi++
+                }
                 if (etiket(n) == null) {
                     val r = n.boundsInRoot
                     ihlal += "${e.ad}: etiketsiz tıklanabilir öğe, konum (${r.left.toInt()}, ${r.top.toInt()}) " +
@@ -236,7 +263,10 @@ class ErisilebilirlikTest {
             }
         }
         yaz("etiketsiz-tiklanabilir", ihlal, "Denetlenen tıklanabilir öğe: $toplam (9 ekran).")
+        yaz("dokunma-hedefi", kucuk, "Ölçülen (tam görünen) öğe: $olculen; kaydırma alanında kısmen görünen, ölçülmeyen: $kismi. Hedef ≥ 48×48 dp.")
         assertTrue("$toplam öğede ${ihlal.size} etiketsiz:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
+        assertTrue("$olculen öğede ${kucuk.size} küçük dokunma alanı:\n" + kucuk.joinToString("\n"), kucuk.isEmpty())
+        assertTrue("Dokunma hedefi denetimi en az 60 öğe ölçmeli (ölçülen $olculen)", olculen >= 60)
     }
 
     // ---- Kaydırma destesi: TalkBack özel eylemleri (ölçüt 5) ----
