@@ -66,7 +66,7 @@ object CoReadingModel {
 
     /** Eş-okuma teriminin ağırlığı (öneri puanında). */
     @Volatile
-    var weight: Double = 2.0
+    var weight: Double = 4.0
 
     /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok 40 komşu. */
     fun mergeWithBundled(model: Map<String, List<Pair<String, Double>>>): Map<String, List<Pair<String, Double>>> {
@@ -369,12 +369,16 @@ object Recommender {
     }
 
     /** Aynı yazardan en fazla 2 öneri. */
+    /** Önerilerde aynı yazardan en çok kaç eser (çeşitlilik). */
+    @Volatile
+    var authorCap: Int = 3
+
     private fun diversify(list: List<Recommendation>, limit: Int): List<Recommendation> {
         val perAuthor = HashMap<String, Int>()
         val result = ArrayList<Recommendation>()
         for (r in list) {
             val c = perAuthor[r.book.author] ?: 0
-            if (c >= 2) continue
+            if (c >= authorCap) continue
             perAuthor[r.book.author] = c + 1
             result += r
             if (result.size >= limit) break
