@@ -7,6 +7,11 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
@@ -267,6 +272,56 @@ class ErisilebilirlikTest {
         assertTrue("$toplam öğede ${ihlal.size} etiketsiz:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
         assertTrue("$olculen öğede ${kucuk.size} küçük dokunma alanı:\n" + kucuk.joinToString("\n"), kucuk.isEmpty())
         assertTrue("Dokunma hedefi denetimi en az 60 öğe ölçmeli (ölçülen $olculen)", olculen >= 60)
+    }
+
+    // ---- Yazı ölçeği 2.0'da metin taşması (ölçüt 4) ----
+
+    @Test
+    fun yaziOlcegi2deMetinTasmasiYok() {
+        val bekle = listOf("Okumaya başla", "Okudum", "Başlangıç için", "Küçük Prens", "Kürk Mantolu Madonna", "Barkod okut", "Başlayalım", "Haftalık hedef", "Son 8 hafta")
+        val adlar = listOf("Bugün", "Keşfet", "Önerilenler", "Kütüphanem", "Kitap ayrıntısı", "Kitap ekle", "İlk açılış", "Ayarlar", "İstatistikler")
+        var sira by mutableIntStateOf(0)
+        compose.setContent {
+            val yogunluk = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(yogunluk.density, fontScale = 2f)) {
+                KitapKaydirTheme(darkTheme = false) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        when (sira) {
+                            0 -> TodayScreen(vm, onStartSession = {}, onOpenBook = {}, onFindBook = {})
+                            1 -> DiscoverScreen(vm, onOpenBook = {}, onGoRead = {})
+                            2 -> RecommendationsScreen(vm, onOpenBook = {}, onDiscover = {})
+                            3 -> LibraryScreen(vm, onOpenBook = {}, onAddBook = {})
+                            4 -> BookDetailScreen(vm, bookId = "kurk-mantolu-madonna", onBack = {}, onStartSession = {})
+                            5 -> AddBookScreen(vm, onBack = {}, onOpenBook = {})
+                            6 -> OnboardingScreen(vm, onDone = {})
+                            7 -> SettingsScreen(vm, onBack = {}, onRestartOnboarding = {})
+                            else -> StatsScreen(vm, onBack = {})
+                        }
+                    }
+                }
+            }
+        }
+        val ihlal = mutableListOf<String>()
+        var metin = 0
+        adlar.forEachIndexed { i, ad ->
+            compose.runOnIdle { sira = i }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(bekle[i], substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+                .fetchSemanticsNodes().forEach { n ->
+                    val sonuc = mutableListOf<TextLayoutResult>()
+                    n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(sonuc)
+                    val t = sonuc.firstOrNull() ?: return@forEach
+                    metin++
+                    if (t.hasVisualOverflow) {
+                        ihlal += "$ad: \"${t.layoutInput.text.text.take(40)}\" taşıyor (satır ${t.lineCount}, en çok ${t.layoutInput.maxLines})"
+                    }
+                }
+        }
+        yaz("yazi-olcegi-2", ihlal, "Yazı ölçeği 2.0, 9 ekran, denetlenen metin: $metin.")
+        assertTrue("$metin metinde ${ihlal.size} taşma:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
     }
 
     // ---- Kaydırma destesi: TalkBack özel eylemleri (ölçüt 5) ----
