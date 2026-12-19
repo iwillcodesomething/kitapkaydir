@@ -390,11 +390,11 @@ object Recommender {
     }
 
     /**
-     * Önerilerde aynı yazardan en çok kaç eser (çeşitlilik). 2 → 3: gerçek okurlar bir yazarı ya da seriyi
-     * üst üste okuyor; recall@10 0,234 → 0,259 (KARARLAR #63, Ekrem'in kararı).
+     * Önerilerde aynı yazardan en çok kaç eser (çeşitlilik). 2 → 3 (KARARLAR #63) → 5 (KARARLAR #67, Ekrem'in
+     * kararları): gerçek okurlar bir yazarı ya da seriyi üst üste okuyor.
      */
     @Volatile
-    var authorCap: Int = 3
+    var authorCap: Int = 5
 
     private fun diversify(list: List<Recommendation>, limit: Int): List<Recommendation> {
         val perAuthor = HashMap<String, Int>()

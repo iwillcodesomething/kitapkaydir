@@ -144,7 +144,7 @@ class RecommendationEvalTest {
         fun niPenalty(n: Int): Double {
             val u = ab.take(n).associate { it.id to UserBook(bookId = it.id, status = ReadingStatus.NOT_INTERESTED.name, updatedAt = 0) }
             // Ceza yazara ve kategoriye bağlıdır: yazarın reddedilmemiş herhangi bir kitabında ölçülür
-            // (Önerilenler'de aynı yazardan en çok 3 kitap kalır).
+            // (Önerilenler'de aynı yazardan en çok 5 kitap kalır).
             return Recommender.recommend(books, u, earlyHabit = false, seed = 1, limit = Int.MAX_VALUE, now = now)
                 .first { it.book.author == author && it.book.id !in u.keys }.terms.getValue(Recommender.T_NI)
         }
