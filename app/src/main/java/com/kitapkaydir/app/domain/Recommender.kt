@@ -54,8 +54,61 @@ object Ages {
 object CoReadingModel {
     const val MIN_READERS = 20
 
+    /**
+     * Open Library okur listelerinden (CC0) derleme zamanında üretilen eş-okuma modelleri
+     * (tools/okurveri/es_listeleme.py). Ağ gerekmez; dosya yoksa boştur.
+     *  - [bundled]: öneriler ("ne okuyacağın"), EASE (KARARLAR #64, #65).
+     *  - [bundledDeck]: kart destesi ("okumuş olabileceklerin"), kosinüs eş-listeleme (KARARLAR #60, #61).
+     *    Deste, okunmuş kitabı tanıma işidir ve persona/gerçek kullanıcı ölçümleri bu tabloyla doğrulandı.
+     */
+    val bundled: Map<String, List<Pair<String, Double>>> by lazy { loadBundled("/coread_ol.json.gz") }
+    val bundledDeck: Map<String, List<Pair<String, Double>>> by lazy { loadBundled("/coread_ol_kosinus.json.gz") }
+
+    /** Öneri motorunun kullandığı komşular. */
     @Volatile
-    var neighbors: Map<String, List<Pair<String, Double>>> = emptyMap()
+    var neighbors: Map<String, List<Pair<String, Double>>> = bundled
+
+    /** Kart destesinin ([ReadPredictor]) kullandığı komşular. */
+    @Volatile
+    var deckNeighbors: Map<String, List<Pair<String, Double>>> = bundledDeck
+
+    /** Eş-okuma teriminin ağırlığı; terim okur başına 0–1 normalleştirilir. 2 → 4 (#62) → 10 (EASE, #64) → 24 (baskı verisi ve yazar sınırı 5 ile doğrulamada 24–64 düzlüğü; KARARLAR #68). */
+    @Volatile
+    var weight: Double = 24.0
+
+    /** Sunucudan gelen modeli uygulamayla gelenle birleştirir; puanlar toplanır, kitap başına en çok [limit] komşu. */
+    fun mergeWithBundled(
+        model: Map<String, List<Pair<String, Double>>>,
+        bundled: Map<String, List<Pair<String, Double>>> = this.bundled,
+        limit: Int = 100,
+    ): Map<String, List<Pair<String, Double>>> {
+        if (model.isEmpty()) return bundled
+        val out = HashMap<String, List<Pair<String, Double>>>()
+        for (key in bundled.keys + model.keys) {
+            val m = HashMap<String, Double>()
+            for ((t, v) in bundled[key].orEmpty() + model[key].orEmpty()) m[t] = (m[t] ?: 0.0) + v
+            out[key] = m.entries.sortedByDescending { it.value }.take(limit).map { it.key to it.value }
+        }
+        return out
+    }
+
+    /** Sunucu modelini her iki tabloya da uygular. */
+    fun applyServerModel(model: Map<String, List<Pair<String, Double>>>) {
+        neighbors = mergeWithBundled(model, bundled)
+        deckNeighbors = mergeWithBundled(model, bundledDeck, limit = 40)
+    }
+
+    private fun loadBundled(path: String): Map<String, List<Pair<String, Double>>> = runCatching {
+        val stream = CoReadingModel::class.java.getResourceAsStream(path) ?: return@runCatching emptyMap()
+        val text = java.util.zip.GZIPInputStream(stream).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val items = org.json.JSONObject(text).getJSONObject("items")
+        val out = HashMap<String, List<Pair<String, Double>>>(items.length())
+        for (key in items.keys()) {
+            val arr = items.getJSONArray(key)
+            out[key] = (0 until arr.length()).map { i -> arr.getJSONArray(i).let { it.getString(0) to it.getDouble(1) } }
+        }
+        out
+    }.getOrDefault(emptyMap())
 }
 
 /**
@@ -152,6 +205,10 @@ object Recommender {
                 }
             }
         }
+        // Okur başına en yüksek puana bölünür (0–1): eş-okuma terimi geçmişin uzunluğundan bağımsız kalır;
+        // 1000+ kitaplık okurda ham toplam diğer sinyalleri eziyordu (KARARLAR #64).
+        val coMax = co.values.maxOrNull() ?: 0.0
+        if (coMax > 0) for (k in co.keys.toList()) co[k] = co.getValue(k) / coMax
         return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, Taste.build(books, user))
     }
 
@@ -228,7 +285,7 @@ object Recommender {
                     T_AUTHOR to author * 0.8,
                     T_EASY to if (earlyHabit && book.easyEntry) 1.2 else 0.0,
                     T_SERIES to if (nextInSeries) 2.5 else 0.0,
-                    T_CO to (p.coread[book.id] ?: 0.0) * 2.0,
+                    T_CO to (p.coread[book.id] ?: 0.0) * CoReadingModel.weight,
                     T_THEME to f.themeScore,
                     T_LENGTH to f.lengthAdj,
                     T_ERA to f.era,
@@ -292,7 +349,7 @@ object Recommender {
 
     /**
      * "Buna benzer kitaplar" (kitap detayı): ortak temalar, aynı yazar, serinin devamı, eş-okuma ve kategori.
-     * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; aynı yazardan en fazla 2 kitap.
+     * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; her 20 öneride aynı yazardan en çok [authorCap] kitap.
      */
     fun similar(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int = 10): List<Recommendation> {
         val hidden = setOf(ReadingStatus.READ, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
@@ -333,16 +390,37 @@ object Recommender {
         return diversify(scored, limit)
     }
 
-    /** Aynı yazardan en fazla 2 öneri. */
+    /**
+     * Önerilerde aynı yazardan en çok kaç eser (çeşitlilik). 2 → 3 (KARARLAR #63) → 5 (KARARLAR #67, Ekrem'in
+     * kararları): gerçek okurlar bir yazarı ya da seriyi üst üste okuyor.
+     */
+    @Volatile
+    var authorCap: Int = 5
+
+    /** Yazar sınırının uygulandığı dilim uzunluğu (her 20 öneride en çok [authorCap]; KARARLAR #70). */
+    const val AUTHOR_WINDOW = 20
+
+    /**
+     * Çeşitlilik: sıra [AUTHOR_WINDOW]'lik dilimlerle doldurulur; her dilimde aynı yazardan en çok [authorCap] eser.
+     * Dilime sığmayan eser sırasını korur ve sonraki dilime geçer (KARARLAR #70, Ekrem: "Her 20'de 5 olsun").
+     */
     private fun diversify(list: List<Recommendation>, limit: Int): List<Recommendation> {
-        val perAuthor = HashMap<String, Int>()
         val result = ArrayList<Recommendation>()
-        for (r in list) {
-            val c = perAuthor[r.book.author] ?: 0
-            if (c >= 2) continue
-            perAuthor[r.book.author] = c + 1
-            result += r
-            if (result.size >= limit) break
+        val remaining = ArrayList(list)
+        while (remaining.isNotEmpty() && result.size < limit) {
+            val perAuthor = HashMap<String, Int>()
+            val slice = ArrayList<Recommendation>()
+            val iter = remaining.iterator()
+            while (iter.hasNext() && slice.size < AUTHOR_WINDOW && result.size + slice.size < limit) {
+                val r = iter.next()
+                val c = perAuthor[r.book.author] ?: 0
+                if (c >= authorCap) continue
+                perAuthor[r.book.author] = c + 1
+                slice += r
+                iter.remove()
+            }
+            if (slice.isEmpty()) break
+            result += slice
         }
         return result
     }

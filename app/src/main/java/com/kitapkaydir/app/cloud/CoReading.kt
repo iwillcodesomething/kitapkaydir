@@ -60,7 +60,7 @@ object CoReading {
     fun loadLocal(context: Context) {
         val f = File(context.filesDir, LOCAL_FILE)
         if (!f.exists()) return
-        runCatching { CoReadingModel.neighbors = parse(f.readText()) }
+        runCatching { CoReadingModel.applyServerModel(parse(f.readText())) }
     }
 
     /** Katalog adresindeki coread.json'u indirir (katalog güncellemesiyle birlikte, haftada bir). */
@@ -76,7 +76,7 @@ object CoReading {
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
                 val model = parse(text)
                 File(context.filesDir, LOCAL_FILE).writeText(text)
-                CoReadingModel.neighbors = model
+                CoReadingModel.applyServerModel(model)
             } finally {
                 conn.disconnect()
             }

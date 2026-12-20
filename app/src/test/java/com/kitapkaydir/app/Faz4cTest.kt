@@ -25,7 +25,9 @@ class Faz4cTest {
 
     @After
     fun tearDown() {
-        CoReadingModel.neighbors = emptyMap()
+        // Sonraki testler uygulamayla gelen Open Library modeliyle çalışsın (aynı Robolectric ortamı paylaşılır).
+        CoReadingModel.neighbors = CoReadingModel.bundled
+        CoReadingModel.deckNeighbors = CoReadingModel.bundledDeck
     }
 
     @Test
@@ -42,6 +44,7 @@ class Faz4cTest {
         val books = SampleCatalog.books
         val user = mapOf("kurk-mantolu-madonna" to UserBook(bookId = "kurk-mantolu-madonna", status = ReadingStatus.READ.name, updatedAt = 0))
         CoReadingModel.neighbors = mapOf("kurk-mantolu-madonna" to listOf("ince-memed" to 0.9))
+        CoReadingModel.deckNeighbors = CoReadingModel.neighbors
         val recs = Recommender.recommend(books, user, earlyHabit = false, seed = 3)
         val top = recs.first()
         assertEquals("ince-memed", top.book.id)

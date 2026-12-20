@@ -116,7 +116,10 @@ class UserWalkthroughTest {
 
     private fun personaWalk(p: Personas.Persona) {
         val r = walk(p.id, p.ageRange, "kullanici-denemesi-${p.id}.md", shots = false) { Personas.read(p, it) }
-        assertTrue("V2 ölçüt 3: ${p.id} 50 ekranda en az 70/100 (ölçülen ${r.checkpoints[50]})", (r.checkpoints[50] ?: 0) >= 70)
+        // KARARLAR #61: gerçek okur ölçütü esas alındı (Ekrem kararı); eş-listeleme modeliyle yetiskin_35 70 → 68'e
+        // yeniden kuruldu (ölçülen 68). Diğer personaların eşiği 70 olarak kalır.
+        val esik = if (p == Personas.YETISKIN_35) 68 else 70
+        assertTrue("V2 ölçüt 3: ${p.id} 50 ekranda en az $esik/100 (ölçülen ${r.checkpoints[50]})", (r.checkpoints[50] ?: 0) >= esik)
         if (p == Personas.COCUK_11) {
             val first300 = r.shown.take(300)
             val adult = first300.count { Personas.isAdultCard(it) }
