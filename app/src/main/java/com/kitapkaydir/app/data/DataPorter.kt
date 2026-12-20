@@ -95,6 +95,51 @@ object DataPorter {
                 }
             },
         )
+        root.put(
+            "shelves",
+            JSONArray().apply {
+                library.shelves.forEach { sh ->
+                    put(JSONObject().apply { put("id", sh.id); put("name", sh.name); put("createdAt", sh.createdAt) })
+                }
+            },
+        )
+        root.put(
+            "shelfBooks",
+            JSONArray().apply {
+                library.shelfBooks.forEach { sb ->
+                    put(JSONObject().apply { put("shelfId", sb.shelfId); put("bookId", sb.bookId); put("addedAt", sb.addedAt) })
+                }
+            },
+        )
+        root.put(
+            "quotes",
+            JSONArray().apply {
+                library.quotes.forEach { q ->
+                    put(
+                        JSONObject().apply {
+                            put("bookId", q.bookId)
+                            put("text", q.text)
+                            put("page", q.page ?: JSONObject.NULL)
+                            put("createdAt", q.createdAt)
+                        },
+                    )
+                }
+            },
+        )
+        root.put(
+            "readingPeriods",
+            JSONArray().apply {
+                library.periods.forEach { p ->
+                    put(
+                        JSONObject().apply {
+                            put("bookId", p.bookId)
+                            put("startedAt", p.startedAt ?: JSONObject.NULL)
+                            put("finishedAt", p.finishedAt ?: JSONObject.NULL)
+                        },
+                    )
+                }
+            },
+        )
         return root.toString(2)
     }
 
@@ -119,7 +164,15 @@ object DataPorter {
     private fun csv(value: String): String =
         if (value.any { it == ',' || it == '"' || it == '\n' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 
-    data class Imported(val books: List<Book>, val statuses: List<UserBook>, val sessions: List<ReadingSession>)
+    data class Imported(
+        val books: List<Book>,
+        val statuses: List<UserBook>,
+        val sessions: List<ReadingSession>,
+        val shelves: List<Shelf> = emptyList(),
+        val shelfBooks: List<ShelfBook> = emptyList(),
+        val quotes: List<Quote> = emptyList(),
+        val periods: List<ReadingPeriod> = emptyList(),
+    )
 
     private fun JSONObject.str(k: String): String? = if (!has(k) || isNull(k)) null else getString(k)
     private fun JSONObject.int(k: String): Int? = if (!has(k) || isNull(k)) null else getInt(k)
