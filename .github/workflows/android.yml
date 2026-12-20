@@ -285,6 +285,8 @@ jobs:
           KITAPKAYDIR_KEYSTOREPASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KITAPKAYDIR_KEYALIAS: ${{ secrets.KEY_ALIAS }}
           KITAPKAYDIR_KEYPASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # V9: geri bildirim e-postasının alıcısı (tanımlı değilse boş; kullanıcı yazar).
+          KITAPKAYDIR_FEEDBACKEMAIL: ${{ secrets.FEEDBACK_EMAIL }}
         run: |
           export KITAPKAYDIR_VERSIONCODE=$((1000 + GITHUB_RUN_NUMBER))
           # V9: Play'e yüklenecek AAB de aynı imzayla üretilir.
