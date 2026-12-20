@@ -12,12 +12,17 @@ object DataPorter {
     const val FORMAT = "kitapkaydir-yedek"
     const val FORMAT_VERSION = 1
 
-    fun exportJson(books: List<Book>, userBooks: List<UserBook>, sessions: List<ReadingSession>): String {
+    fun exportJson(
+        books: List<Book>,
+        userBooks: List<UserBook>,
+        sessions: List<ReadingSession>,
+        exportedAt: Long = System.currentTimeMillis(),
+    ): String {
         val byId = books.associateBy { it.id }
         val root = JSONObject()
         root.put("format", FORMAT)
         root.put("formatVersion", FORMAT_VERSION)
-        root.put("exportedAt", System.currentTimeMillis())
+        root.put("exportedAt", exportedAt)
         root.put(
             "userBooks",
             JSONArray().apply {
@@ -98,6 +103,9 @@ object DataPorter {
         return sb.toString()
     }
 
+    /** Dosyaya yazılacak CSV: UTF-8 BOM ile başlar, Excel Türkçe karakterleri doğru açar (V5). */
+    fun exportCsvFile(books: List<Book>, userBooks: List<UserBook>): String = "\uFEFF" + exportCsv(books, userBooks)
+
     private fun csv(value: String): String =
         if (value.any { it == ',' || it == '"' || it == '\n' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 
@@ -118,6 +126,10 @@ object DataPorter {
             throw IllegalArgumentException("Dosya okunamadı")
         }
         require(root.optString("format") == FORMAT) { "Bu bir KitapKaydır yedeği değil" }
+        // V5: daha yeni bir sürümün yedeği sessizce yarım yüklenmez.
+        require(root.optInt("formatVersion", 1) <= FORMAT_VERSION) {
+            "Bu yedek uygulamanın daha yeni bir sürümüyle alınmış; önce uygulamayı güncelle."
+        }
 
         val books = root.optJSONArray("userBooks").objects().map { o ->
             Book(

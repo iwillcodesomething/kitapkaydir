@@ -28,7 +28,10 @@ class KitapKaydirApp : Application() {
         super.onCreate()
         val prefs = Prefs(this)
         com.kitapkaydir.app.ui.L.override = prefs.settings.value.language
-        repository = LibraryRepository(AppDatabase.create(this), prefs)
+        repository = LibraryRepository(
+            AppDatabase.create(this), prefs,
+            backupDir = java.io.File(filesDir, com.kitapkaydir.app.data.LocalBackups.DIR),
+        )
         appScope.launch(Dispatchers.IO) {
             repository.installCatalog {
                 CatalogUpdater.newest(
@@ -65,5 +68,12 @@ class KitapKaydirApp : Application() {
                 .collect { com.kitapkaydir.app.widget.Widgets.refresh(this@KitapKaydirApp) }
         }
         runCatching { com.kitapkaydir.app.widget.MidnightWorker.schedule(this) }
+        // V5: kayıtlar değiştikçe (5 sn sakin kaldıktan sonra) bugünün yerel yedeği güncellenir; boşsa yazılmaz.
+        appScope.launch(Dispatchers.IO) {
+            combine(repository.sessions, repository.userBooks) { s, u -> listOf(s.size, s.firstOrNull()?.id, u.hashCode()) }
+                .distinctUntilChanged()
+                .debounce(5_000)
+                .collect { runCatching { repository.backupIfChanged() } }
+        }
     }
 }

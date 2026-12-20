@@ -17,7 +17,16 @@ class LibraryRepository(
     val prefs: Prefs,
     /** V3: tarih hesapları için saat (testlerde sabit). */
     val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
+    /** V5: otomatik yerel yedeklerin dizini; null ise yedek alınmaz (eski testler). */
+    val backupDir: java.io.File? = null,
 ) {
+    /** V5: içe aktarmanın nasıl uygulanacağı. */
+    enum class ImportMode { MERGE, REPLACE }
+
+    /** V5 testleri için: içe aktarmada her yazmadan sonra çağrılır (yarıda kesilme benzetimi). */
+    @androidx.annotation.VisibleForTesting
+    internal var importFault: ((Int) -> Unit)? = null
+
     private val zone: ZoneId get() = clock.zone
 
     val books: Flow<List<Book>> = db.bookDao().observeAll()
@@ -326,20 +335,66 @@ class LibraryRepository(
     suspend fun exportJson(): String =
         DataPorter.exportJson(db.bookDao().all(), db.userBookDao().all(), db.sessionDao().all())
 
-    suspend fun exportCsv(): String = DataPorter.exportCsv(db.bookDao().all(), db.userBookDao().all())
+    suspend fun exportCsv(): String = DataPorter.exportCsvFile(db.bookDao().all(), db.userBookDao().all())
 
-    /** Yedeği içe aktarır; mevcut kayıtların üzerine yazar, oturumları tekrar eklemez. Eklenen durum sayısını döndürür. */
-    suspend fun importJson(text: String): Int {
+    /**
+     * Yedeği içe aktarır ve eklenen durum sayısını döndürür. Tek transaction: herhangi bir hata olursa veritabanı
+     * işlem öncesiyle aynı kalır (V5).
+     *  - [ImportMode.MERGE]: mevcut kayıtların üzerine yazar, oturumları tekrar eklemez.
+     *  - [ImportMode.REPLACE]: önce güvenlik yedeği alır, sonra kişisel kayıtları yedektekilerle değiştirir.
+     */
+    suspend fun importJson(text: String, mode: ImportMode = ImportMode.MERGE): Int {
         val data = DataPorter.parseJson(text)
+        if (mode == ImportMode.REPLACE) backupDir?.let { LocalBackups.saveSafety(it, System.currentTimeMillis(), exportJson()) }
         return db.withTransaction {
-            data.books.forEach { db.bookDao().upsert(it) }
+            var writes = 0
+            fun step() {
+                writes++
+                importFault?.invoke(writes)
+            }
+            if (mode == ImportMode.REPLACE) {
+                db.userBookDao().deleteAll()
+                db.sessionDao().deleteAll()
+                db.bookDao().deleteUserAdded()
+            }
+            data.books.forEach { db.bookDao().upsert(it); step() }
             val known = db.bookDao().all().map { it.id }.toSet()
             val statuses = data.statuses.filter { it.bookId in known }
-            statuses.forEach { db.userBookDao().upsert(it) }
+            statuses.forEach { db.userBookDao().upsert(it); step() }
             val existing = db.sessionDao().all().map { it.bookId to it.startedAt }.toSet()
-            data.sessions.filter { (it.bookId to it.startedAt) !in existing }.forEach { db.sessionDao().insert(it) }
+            data.sessions.filter { (it.bookId to it.startedAt) !in existing }.forEach { db.sessionDao().insert(it); step() }
             statuses.size
         }
+    }
+
+    /** V5: kişisel kayıt (durum ya da oturum) var mı? */
+    suspend fun hasPersonalData(): Boolean = db.userBookDao().all().isNotEmpty() || db.sessionDao().all().isNotEmpty()
+
+    /** V5: bugünün otomatik yedeğini gerekiyorsa yazar (içerik değiştiyse, boş değilse). */
+    suspend fun backupIfChanged(today: LocalDate = LocalDate.now(clock)): Boolean {
+        val dir = backupDir ?: return false
+        return LocalBackups.saveDaily(dir, today, exportJson())
+    }
+
+    /** V5: cihazdaki otomatik yedekler, en yeni önce. */
+    fun localBackups(): List<LocalBackups.Entry> = backupDir?.let { LocalBackups.list(it) }.orEmpty()
+
+    /** V5: kayıt yokken geri yüklemeye değer bir yedek varsa onu döndürür (bozulma/silinme sonrası kurtarma). */
+    suspend fun restoreOffer(): LocalBackups.Entry? {
+        val dir = backupDir ?: return null
+        if (hasPersonalData()) return null
+        return LocalBackups.latestUseful(dir)
+    }
+
+    suspend fun restoreLocal(entry: LocalBackups.Entry, mode: ImportMode): Int = importJson(entry.file.readText(), mode)
+
+    /**
+     * V5: veritabanı yeniden kurulduysa katalog kurulumu bitene kadar bekler (en çok [timeoutMs]); yoksa katalog
+     * eserlerine ait durumlar içe aktarmada "bilinmeyen kitap" sayılıp düşerdi.
+     */
+    suspend fun awaitCatalog(timeoutMs: Long = 30_000) {
+        val until = System.currentTimeMillis() + timeoutMs
+        while (db.bookDao().count() < 100 && System.currentTimeMillis() < until) kotlinx.coroutines.delay(250)
     }
 
     /** Hesap ve veri silme: tüm kişisel veriler ve ayarlar silinir, katalog kalır. */
@@ -350,6 +405,8 @@ class LibraryRepository(
             db.swipeEventDao().deleteAll()
             db.bookDao().deleteUserAdded()
         }
+        // V5: cihazdaki otomatik yedekler de kişisel veridir; "tüm verilerimi sil" onları da siler.
+        backupDir?.let { LocalBackups.deleteAll(it) }
         prefs.resetPersonal()
     }
 

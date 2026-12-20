@@ -194,6 +194,16 @@ jobs:
           retention-days: 14
         continue-on-error: true # yalnızca kota/rapor aktarımı; hiçbir kabul testi atlanmaz
 
+      - name: Room şema dosyalarını sakla (V5)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-semalari-${{ github.sha }}
+          path: app/schemas/
+          if-no-files-found: ignore
+          retention-days: 14
+        continue-on-error: true # yalnızca şema dosyalarını depoya almak için
+
       - name: Başarısız testlerin özeti
         if: failure()
         run: |

@@ -115,6 +115,10 @@ class MainActivity : ComponentActivity() {
                         onRouteHandled = { pendingRoute.value = null },
                     )
                 }
+                // V5: kayıt yokken cihazda iyi bir yedek varsa (bozulma ya da silinme sonrası) geri yükleme önerilir.
+                androidx.compose.runtime.LaunchedEffect(Unit) { vm.checkRestoreOffer() }
+                val offer by vm.restoreOffer.collectAsStateWithLifecycle()
+                offer?.let { RestoreOfferDialog(it, onAnswer = vm::answerRestoreOffer) }
             }
         }
     }
@@ -335,4 +339,23 @@ private fun TabContainer(content: @Composable () -> Unit) {
         // Telefonda tam genişlik; tablette içerik ortada ve en çok 840dp (V4: uyarlanabilir düzen).
         Box(Modifier.fillMaxHeight().widthIn(max = CONTENT_MAX_WIDTH)) { content() }
     }
+}
+
+/** V5: açılışta kurtarma önerisi. */
+@Composable
+private fun RestoreOfferDialog(entry: com.kitapkaydir.app.data.LocalBackups.Entry, onAnswer: (Boolean) -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { androidx.compose.material3.Text(L.t("Kayıtların geri yüklensin mi?", "Restore your records?")) },
+        text = {
+            androidx.compose.material3.Text(
+                L.t(
+                    "Bu telefonda okuma kaydı görünmüyor, ama ${entry.label} tarihli bir yedek var: ${entry.statuses} kitap durumu, ${entry.sessions} okuma oturumu.",
+                    "No reading records are showing on this phone, but there is a backup from ${entry.label}: ${entry.statuses} book statuses, ${entry.sessions} reading sessions.",
+                ),
+            )
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(true) }) { androidx.compose.material3.Text(L.t("Geri yükle", "Restore")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(false) }) { androidx.compose.material3.Text(L.t("Şimdi değil", "Not now")) } },
+    )
 }

@@ -371,7 +371,35 @@ class AppViewModel(
 
     suspend fun exportJson(): String = repo.exportJson()
     suspend fun exportCsv(): String = repo.exportCsv()
-    suspend fun importJson(text: String): Int = repo.importJson(text)
+    suspend fun importJson(text: String, mode: LibraryRepository.ImportMode = LibraryRepository.ImportMode.MERGE): Int =
+        repo.importJson(text, mode)
+
+    /** V5: cihazdaki otomatik yedekler. */
+    suspend fun localBackups(): List<com.kitapkaydir.app.data.LocalBackups.Entry> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.localBackups() }
+
+    suspend fun restoreLocal(entry: com.kitapkaydir.app.data.LocalBackups.Entry, mode: LibraryRepository.ImportMode): Int =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.restoreLocal(entry, mode) }
+
+    /** V5: kayıt yokken bulunan son iyi yedek (açılışta kurtarma önerisi); kullanıcı yanıtlayınca null. */
+    val restoreOffer = kotlinx.coroutines.flow.MutableStateFlow<com.kitapkaydir.app.data.LocalBackups.Entry?>(null)
+
+    fun checkRestoreOffer() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { restoreOffer.value = runCatching { repo.restoreOffer() }.getOrNull() }
+    }
+
+    fun answerRestoreOffer(restore: Boolean) {
+        val entry = restoreOffer.value ?: return
+        restoreOffer.value = null
+        if (restore) {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    repo.awaitCatalog()
+                    repo.restoreLocal(entry, LibraryRepository.ImportMode.MERGE)
+                }
+            }
+        }
+    }
 
     fun deleteAllData(onDone: () -> Unit) {
         viewModelScope.launch {

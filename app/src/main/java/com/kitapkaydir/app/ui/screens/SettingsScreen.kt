@@ -92,20 +92,29 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
     val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
         write(it, { vm.exportCsv() }, L.t("Kitap listesi kaydedildi.", "Book list saved."))
     }
-    val importJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    // V5: geri yükleme her zaman önce "birleştir / yerine koy" sorusunu sorar (dosyadan ya da cihazdaki yedekten).
+    var pendingImport by remember { mutableStateOf<(suspend () -> String)?>(null) }
+    var backups by remember { mutableStateOf<List<com.kitapkaydir.app.data.LocalBackups.Entry>?>(null) }
+
+    fun runImport(read: suspend () -> String, mode: com.kitapkaydir.app.data.LibraryRepository.ImportMode) {
         scope.launch {
             val message = try {
-                val text = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
-                } ?: error("okunamadı")
-                L.t("${vm.importJson(text)} kitap durumu geri yüklendi.", "${vm.importJson(text)} book statuses restored.")
+                val text = withContext(Dispatchers.IO) { read() }
+                val n = vm.importJson(text, mode)
+                L.t("$n kitap durumu geri yüklendi.", "$n book statuses restored.")
             } catch (e: IllegalArgumentException) {
                 e.message ?: L.t("Dosya okunamadı.", "Couldn't read the file.")
             } catch (e: Exception) {
-                L.t("Dosya okunamadı.", "Couldn't read the file.")
+                L.t("Dosya okunamadı; kayıtların değişmedi.", "Couldn't read the file; your records are unchanged.")
             }
             snackbar.showSnackbar(message)
+        }
+    }
+
+    val importJson = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        pendingImport = {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: error("okunamadı")
         }
     }
 
@@ -228,6 +237,9 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
             Item(L.t("Yedek al (JSON)", "Back up (JSON)"), L.t("Durumların, notların ve okuma oturumların", "Your statuses, notes and reading sessions")) { exportJson.launch("kitapkaydir-yedek.json") }
             Item(L.t("Kitap listesini dışa aktar (CSV)", "Export book list (CSV)"), L.t("Tablo programlarında açılabilir", "Opens in spreadsheet apps")) { exportCsv.launch("kitapkaydir-liste.csv") }
             Item(L.t("Yedekten geri yükle", "Restore from backup"), L.t("Daha önce aldığın JSON yedeği", "A JSON backup you saved earlier")) { importJson.launch(arrayOf("application/json", "text/plain", "*/*")) }
+            Item(L.t("Otomatik yedekler", "Automatic backups"), L.t("Telefonunda tutulan son 7 günün yedekleri", "Backups of the last 7 days kept on your phone")) {
+                scope.launch { backups = vm.localBackups() }
+            }
             Item(L.t("Tüm verilerimi sil", "Delete all my data"), L.t("Okuma geçmişin, notların ve ayarların kalıcı olarak silinir", "Your reading history, notes and settings are permanently deleted"), danger = true) {
                 dialog = SettingsDialog.DELETE
             }
@@ -348,6 +360,61 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 L.t(" Önerilenler ve Kütüphanem ekranlarında Google AdMob reklamı gösterilir; AB'de reklam onayı ayrıca sorulur. Okuma oturumunda reklam yoktur.", " Google AdMob ads appear on the For you and Library screens; in the EU ad consent is asked separately. There are no ads during reading sessions."),
         ) { dialog = null }
         null -> Unit
+    }
+
+    backups?.let { list ->
+        AlertDialog(
+            onDismissRequest = { backups = null },
+            title = { Text(L.t("Otomatik yedekler", "Automatic backups")) },
+            text = {
+                Column {
+                    if (list.isEmpty()) {
+                        Text(L.t("Henüz yedek yok. Kitap durumu ya da okuma oturumu kaydettiğinde her gün kendiliğinden alınır.", "No backups yet. One is taken automatically each day once you save a book status or reading session."))
+                    }
+                    list.forEach { e ->
+                        val kind = if (e.safety) L.t("Geri yükleme öncesi", "Before a restore") else e.label
+                        Text(
+                            "$kind · " + L.t("${e.statuses} kitap, ${e.sessions} oturum", "${e.statuses} books, ${e.sessions} sessions"),
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    backups = null
+                                    pendingImport = { e.file.readText() }
+                                }
+                                .padding(vertical = 14.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { backups = null }) { Text(L.t("Kapat", "Close")) } },
+        )
+    }
+
+    pendingImport?.let { read ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text(L.t("Nasıl geri yüklensin?", "How should it be restored?")) },
+            text = {
+                Text(
+                    L.t(
+                        "Birleştir: yedekteki kayıtlar eklenir, telefondakiler kalır. Yerine koy: telefondaki kayıtlar yedektekilerle değişir; önce bugünkü hâlin ayrıca yedeklenir.",
+                        "Merge: the backup's records are added and the ones on your phone stay. Replace: your phone's records are swapped for the backup's; your current state is backed up first.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingImport = null
+                    runImport(read, com.kitapkaydir.app.data.LibraryRepository.ImportMode.MERGE)
+                }) { Text(L.t("Birleştir", "Merge")) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingImport = null
+                    runImport(read, com.kitapkaydir.app.data.LibraryRepository.ImportMode.REPLACE)
+                }) { Text(L.t("Yerine koy", "Replace")) }
+            },
+        )
     }
 }
 
