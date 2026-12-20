@@ -8,7 +8,8 @@ Yol haritası V5–V10 yeniden düzenlendi (`docs/yol-haritasi/README.md`).
 V5 (veri güvenliği) taslak PR #26'da, 8/8 ölçüt (`docs/surumler/V5.md`); birleştirme Ekrem'in kararı.
 V6 (kişisel kütüphane) taslak PR #27'de, 8/8 ölçüt (`docs/surumler/V6.md`).
 V7 (okuma içgörüleri) taslak PR #28'de, 6/6 ölçüt (`docs/surumler/V7.md`).
-**Sıradaki:** V8 — Çocuk güvenliği ve gizlilik (`docs/yol-haritasi/V8.md`), dal `v8-cocuk-guvenligi`.
+V8 (çocuk güvenliği ve gizlilik) taslak PR #29'da, 9/9 ölçüt; gerçek okur ölçümü kapı içinde hafif düştü (`docs/surumler/V8.md`, KARARLAR #74).
+**Sıradaki:** V9 — yayın hazırlığı (`docs/yol-haritasi/V9.md`), dal `v9-yayin-hazirligi`; Play Console gerektiren kısımlar Ekrem'de.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -24,7 +25,7 @@ V7 (okuma içgörüleri) taslak PR #28'de, 6/6 ölçüt (`docs/surumler/V7.md`).
 | V5 | Veri güvenliği ve yedekleme | `v5-veri-guvenligi` (PR #26 taslak) | ✅ 8/8 ölçüt |
 | V6 | Kişisel kütüphane: raflar, notlar, alıntılar, tarihler, ISBN | `v6-kutuphane` (PR #27 taslak) | ✅ 8/8 ölçüt |
 | V7 | Okuma içgörüleri: yıllık hedef, "Yılım", takvim | `v7-icgoruler` (PR #28 taslak) | ✅ 6/6 ölçüt |
-| V8 | Çocuk güvenliği ve gizlilik | — | ⬜ |
+| V8 | Çocuk güvenliği ve gizlilik | `v8-cocuk-guvenligi` (PR #29 taslak) | ✅ 9/9 ölçüt (gerçek okur −0,009, kapı içinde) |
 | V9 | Performans, kararlılık, AAB, mağaza hazırlığı — **kapalı test başlar** | — | ⬜ |
 | V10 | Rahatsız etmeyen gelir ve 1.0.0 çıkış | — | ⬜ |
 
