@@ -241,6 +241,8 @@ jobs:
           mkdir -p preview-reports
           cp app/build/outputs/screenshots/*.md preview-reports/
           cp app/build/outputs/screenshots/*.png preview-reports/ 2>/dev/null || true
+          # V5: Room'un ürettiği şema dosyası önizleme sürümüne eklenir; depoya alınıp göç testlerine dayanak olur.
+          for f in app/schemas/*/*.json; do [ -f "$f" ] && cp "$f" "preview-reports/room-sema-$(basename "$f")"; done || true
 
       - name: Canlı veri testi (uygulama kodu → gerçek Open Library)
         if: env.AGIR == 'true'

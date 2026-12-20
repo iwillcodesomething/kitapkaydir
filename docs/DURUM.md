@@ -5,7 +5,8 @@
 **Son güncelleme:** 2026-12-20 — V1–V4 ve gerçek okur motoru kararlı sürümde (`0.14.0-v4`, derleme 266, PR #22, #23, #25).
 Yol haritası V5–V10 yeniden düzenlendi (`docs/yol-haritasi/README.md`).
 **Şu anki sürüm:** `0.14.0-v4` (main, kararlı). V4 kalan işleri taslak PR #24'te (tasarım taraması).
-**Sıradaki:** V5 — Veri güvenliği ve yedekleme (`docs/yol-haritasi/V5.md`), dal `v5-veri-guvenligi`.
+V5 (veri güvenliği) taslak PR #26'da, 8/8 ölçüt (`docs/surumler/V5.md`); birleştirme Ekrem'in kararı.
+**Sıradaki:** V6 — Kişisel kütüphane (`docs/yol-haritasi/V6.md`), dal `v6-kutuphane`.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -18,7 +19,7 @@ Yol haritası V5–V10 yeniden düzenlendi (`docs/yol-haritasi/README.md`).
 | V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | main | ✅ kararlı |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | main (PR #22, #23); PR #24 taslak | ✅ 6/8 ölçüt |
 | V4+ | Gerçek okur verisiyle öneri motoru (EASE, Open Library CC0) | main (PR #25) | ✅ ilk 100'de isabet %89 |
-| V5 | Veri güvenliği ve yedekleme | `v5-veri-guvenligi` | 🔄 |
+| V5 | Veri güvenliği ve yedekleme | `v5-veri-guvenligi` (PR #26 taslak) | ✅ 8/8 ölçüt |
 | V6 | Kişisel kütüphane: raflar, notlar, alıntılar, tarihler, ISBN | — | ⬜ |
 | V7 | Okuma içgörüleri: yıllık hedef, "Yılım", takvim | — | ⬜ |
 | V8 | Çocuk güvenliği ve gizlilik | — | ⬜ |
