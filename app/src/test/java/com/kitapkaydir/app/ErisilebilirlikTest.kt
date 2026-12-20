@@ -96,6 +96,11 @@ class ErisilebilirlikTest {
             ub("simyaci", ReadingStatus.READ)
             ub("tutunamayanlar", ReadingStatus.WANT)
             ub("anna-karenina", ReadingStatus.UNSURE)
+            // V6: raf, alıntı ve okuma tarihi olan kitap (kütüphane bölümleri de taransın).
+            val raf = repo.createShelf("Yaz tatili")!!
+            repo.setOnShelf("kucuk-prens", raf, true)
+            repo.addQuote("kucuk-prens", "İnsan yalnızca yüreğiyle iyi görebilir.", 72)
+            db.libraryDao().insertPeriod(com.kitapkaydir.app.data.ReadingPeriod(bookId = "kucuk-prens", startedAt = now - 10 * 86_400_000L, finishedAt = now))
         }
         vm = AppViewModel(repo)
     }
@@ -210,6 +215,7 @@ class ErisilebilirlikTest {
             Ekran("İlk açılış", "Başlayalım"),
             Ekran("Ayarlar", "Haftalık hedef"),
             Ekran("İstatistikler", "Son 8 hafta"),
+            Ekran("Kitap ayrıntısı: raf, alıntı, tarih (V6)", "Alıntılar"),
         )
         var sira by mutableIntStateOf(0)
         compose.setContent {
@@ -224,7 +230,8 @@ class ErisilebilirlikTest {
                         5 -> AddBookScreen(vm, onBack = {}, onOpenBook = {})
                         6 -> OnboardingScreen(vm, onDone = {})
                         7 -> SettingsScreen(vm, onBack = {}, onRestartOnboarding = {})
-                        else -> StatsScreen(vm, onBack = {})
+                        8 -> StatsScreen(vm, onBack = {})
+                        else -> BookDetailScreen(vm, bookId = "kucuk-prens", onBack = {}, onStartSession = {})
                     }
                 }
             }
@@ -262,7 +269,7 @@ class ErisilebilirlikTest {
                 }
             }
         }
-        yaz("etiketsiz-tiklanabilir", ihlal, "Denetlenen tıklanabilir öğe: $toplam (9 ekran).")
+        yaz("etiketsiz-tiklanabilir", ihlal, "Denetlenen tıklanabilir öğe: $toplam (${ekranlar.size} ekran).")
         yaz("dokunma-hedefi", kucuk, "Ölçülen (tam görünen) öğe: $olculen; kaydırma alanında kısmen görünen, ölçülmeyen: $kismi. Hedef ≥ 48×48 dp.")
         assertTrue("$toplam öğede ${ihlal.size} etiketsiz:\n" + ihlal.joinToString("\n"), ihlal.isEmpty())
         assertTrue("$olculen öğede ${kucuk.size} küçük dokunma alanı:\n" + kucuk.joinToString("\n"), kucuk.isEmpty())

@@ -70,7 +70,7 @@ class KitapKaydirApp : Application() {
         runCatching { com.kitapkaydir.app.widget.MidnightWorker.schedule(this) }
         // V5: kayıtlar değiştikçe (5 sn sakin kaldıktan sonra) bugünün yerel yedeği güncellenir; boşsa yazılmaz.
         appScope.launch(Dispatchers.IO) {
-            combine(repository.sessions, repository.userBooks) { s, u -> listOf(s.size, s.firstOrNull()?.id, u.hashCode()) }
+            combine(repository.sessions, repository.userBooks, repository.libraryChanges) { s, u, l -> listOf(s.size, s.firstOrNull()?.id, u.hashCode(), l) }
                 .distinctUntilChanged()
                 .debounce(5_000)
                 .collect { runCatching { repository.backupIfChanged() } }

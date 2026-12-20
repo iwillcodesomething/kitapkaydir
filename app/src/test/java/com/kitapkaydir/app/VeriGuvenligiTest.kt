@@ -265,7 +265,7 @@ class VeriGuvenligiTest {
             d.version = 2
         }
         val room = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5).allowMainThreadQueries().build()
         try {
             assertEquals(listOf(UserBook("Q1", "READING", 4, "Raskolnikov", 120, null, 55)), room.userBookDao().all())
             assertEquals(com.kitapkaydir.app.data.SwipeEvent(3, "Q1", "READING", "WANT", 44, "discover"), room.swipeEventDao().last())

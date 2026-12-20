@@ -232,6 +232,9 @@ fun BookDetailScreen(
                 }
             }
 
+            // V6: raflar, alıntılar, okuma tarihleri.
+            if (status != null) PersonalLibrarySections(vm, book, status)
+
             val notes = sessions.filter { it.note != null }
             if (notes.isNotEmpty()) {
                 Spacer(Modifier.height(20.dp))

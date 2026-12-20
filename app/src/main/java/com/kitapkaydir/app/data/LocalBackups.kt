@@ -17,8 +17,8 @@ object LocalBackups {
     private const val DAILY = "yedek-"
     private const val SAFETY = "guvenlik-"
 
-    data class Entry(val file: File, val label: String, val safety: Boolean, val statuses: Int, val sessions: Int) {
-        val isEmpty: Boolean get() = statuses == 0 && sessions == 0
+    data class Entry(val file: File, val label: String, val safety: Boolean, val statuses: Int, val sessions: Int, val quotes: Int = 0) {
+        val isEmpty: Boolean get() = statuses == 0 && sessions == 0 && quotes == 0
     }
 
     private val exportedAt = Regex("\"exportedAt\"\\s*:\\s*-?\\d+")
@@ -26,15 +26,15 @@ object LocalBackups {
     /** `exportedAt` dışında aynı içerik mi? */
     fun sameContent(a: String, b: String): Boolean = exportedAt.replace(a, "") == exportedAt.replace(b, "")
 
-    private fun counts(text: String): Pair<Int, Int>? = runCatching {
+    private fun counts(text: String): Triple<Int, Int, Int>? = runCatching {
         val o = JSONObject(text)
-        (o.optJSONArray("statuses")?.length() ?: 0) to (o.optJSONArray("sessions")?.length() ?: 0)
+        Triple(o.optJSONArray("statuses")?.length() ?: 0, o.optJSONArray("sessions")?.length() ?: 0, o.optJSONArray("quotes")?.length() ?: 0)
     }.getOrNull()
 
     /** Bugünün yedeğini yazar. Yazıldıysa true; içerik boşsa ya da en yeni yedekle aynıysa false. */
     fun saveDaily(dir: File, today: LocalDate, content: String): Boolean {
-        val (st, se) = counts(content) ?: return false
-        if (st == 0 && se == 0) return false
+        val (st, se, q) = counts(content) ?: return false
+        if (st == 0 && se == 0 && q == 0) return false
         dir.mkdirs()
         val newest = daily(dir).firstOrNull()
         if (newest != null && runCatching { sameContent(newest.readText(), content) }.getOrDefault(false)) return false
@@ -54,8 +54,8 @@ object LocalBackups {
 
     /** Tüm yedekler, en yeni önce (önce günlükler, sonra güvenlik yedekleri kendi içinde yeniden eskiye). */
     fun list(dir: File): List<Entry> {
-        val d = daily(dir).mapNotNull { f -> counts(f.readText())?.let { (a, b) -> Entry(f, f.name.removePrefix(DAILY).removeSuffix(".json"), false, a, b) } }
-        val s = safety(dir).mapNotNull { f -> counts(f.readText())?.let { (a, b) -> Entry(f, f.name.removePrefix(SAFETY).removeSuffix(".json"), true, a, b) } }
+        val d = daily(dir).mapNotNull { f -> counts(f.readText())?.let { (a, b, q) -> Entry(f, f.name.removePrefix(DAILY).removeSuffix(".json"), false, a, b, q) } }
+        val s = safety(dir).mapNotNull { f -> counts(f.readText())?.let { (a, b, q) -> Entry(f, f.name.removePrefix(SAFETY).removeSuffix(".json"), true, a, b, q) } }
         return d + s
     }
 

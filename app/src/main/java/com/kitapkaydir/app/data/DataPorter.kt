@@ -10,13 +10,23 @@ import org.json.JSONObject
 object DataPorter {
 
     const val FORMAT = "kitapkaydir-yedek"
-    const val FORMAT_VERSION = 1
+    /** 2 = V6: raflar, alıntılar ve okuma tarihleri de yedeğe girer. Sürüm 1 yedekleri okunmaya devam eder. */
+    const val FORMAT_VERSION = 2
+
+    /** V6 kişisel kütüphane verisi. */
+    data class LibraryData(
+        val shelves: List<Shelf> = emptyList(),
+        val shelfBooks: List<ShelfBook> = emptyList(),
+        val quotes: List<Quote> = emptyList(),
+        val periods: List<ReadingPeriod> = emptyList(),
+    )
 
     fun exportJson(
         books: List<Book>,
         userBooks: List<UserBook>,
         sessions: List<ReadingSession>,
         exportedAt: Long = System.currentTimeMillis(),
+        library: LibraryData = LibraryData(),
     ): String {
         val byId = books.associateBy { it.id }
         val root = JSONObject()
@@ -178,6 +188,19 @@ object DataPorter {
                 mood = o.int("mood"),
             )
         }
-        return Imported(books, statuses, sessions)
+        // V6 (formatVersion 2): sürüm 1 yedeklerinde bu alanlar yoktur, boş liste olarak okunur.
+        val shelves = root.optJSONArray("shelves").objects().map { o ->
+            Shelf(id = o.getLong("id"), name = o.getString("name").trim().take(40), createdAt = o.optLong("createdAt", 0L))
+        }.filter { it.name.isNotEmpty() }
+        val shelfBooks = root.optJSONArray("shelfBooks").objects().map { o ->
+            ShelfBook(shelfId = o.getLong("shelfId"), bookId = o.getString("bookId"), addedAt = o.optLong("addedAt", 0L))
+        }
+        val quotes = root.optJSONArray("quotes").objects().map { o ->
+            Quote(bookId = o.getString("bookId"), text = o.getString("text"), page = o.int("page"), createdAt = o.optLong("createdAt", 0L))
+        }.filter { it.text.isNotBlank() }
+        val periods = root.optJSONArray("readingPeriods").objects().map { o ->
+            ReadingPeriod(bookId = o.getString("bookId"), startedAt = o.long("startedAt"), finishedAt = o.long("finishedAt"))
+        }
+        return Imported(books, statuses, sessions, shelves, shelfBooks, quotes, periods)
     }
 }

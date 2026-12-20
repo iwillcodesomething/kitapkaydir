@@ -420,7 +420,7 @@ class AppViewModel(
     fun markFavorite(book: Book, on: Boolean) {
         viewModelScope.launch {
             if (on) {
-                repo.setStatus(book.id, ReadingStatus.READ)
+                repo.setStatus(book.id, ReadingStatus.READ, trackDates = false)
                 repo.setRating(book.id, 5)
             } else {
                 repo.clearStatus(book.id)
@@ -910,6 +910,43 @@ class AppViewModel(
         viewModelScope.launch { repo.setNote(bookId, note) }
     }
 
+    // ---- V6: raflar, alıntılar, okuma tarihleri ----
+
+    val shelves: StateFlow<List<com.kitapkaydir.app.data.Shelf>> =
+        repo.shelves.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val shelfMembership: StateFlow<Map<String, Set<Long>>> =
+        repo.shelfMembership.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun createShelf(name: String, addBookId: String? = null) {
+        viewModelScope.launch {
+            val id = repo.createShelf(name) ?: return@launch
+            if (addBookId != null) repo.setOnShelf(addBookId, id, true)
+        }
+    }
+
+    fun renameShelf(id: Long, name: String) { viewModelScope.launch { repo.renameShelf(id, name) } }
+
+    fun deleteShelf(id: Long) { viewModelScope.launch { repo.deleteShelf(id) } }
+
+    fun setOnShelf(bookId: String, shelfId: Long, on: Boolean) { viewModelScope.launch { repo.setOnShelf(bookId, shelfId, on) } }
+
+    fun quotesFor(bookId: String): StateFlow<List<com.kitapkaydir.app.data.Quote>> =
+        repo.quotesFor(bookId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addQuote(bookId: String, text: String, page: Int?) { viewModelScope.launch { repo.addQuote(bookId, text, page) } }
+
+    fun deleteQuote(id: Long) { viewModelScope.launch { repo.deleteQuote(id) } }
+
+    fun periodsFor(bookId: String): StateFlow<List<com.kitapkaydir.app.data.ReadingPeriod>> =
+        repo.periodsFor(bookId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun updatePeriod(period: com.kitapkaydir.app.data.ReadingPeriod) { viewModelScope.launch { repo.updatePeriod(period) } }
+
+    fun deletePeriod(id: Long) { viewModelScope.launch { repo.deletePeriod(id) } }
+
+    fun reread(bookId: String) { viewModelScope.launch { repo.reread(bookId) } }
+
     /** Önce yerel katalog, bulunamazsa Open Library'ye tek ISBN sorgusu (Yönerge v2, 6.5). */
     fun lookupIsbn(raw: String, onResult: (IsbnLookup) -> Unit) {
         val isbn = OpenLibraryClient.normalizeIsbn(raw)
@@ -921,6 +958,8 @@ class AppViewModel(
             val local = repo.findByIsbn(isbn)
             val result = when {
                 local != null -> IsbnLookup.InCatalog(local.id)
+                // V6: sağlama basamağı tutmayan numara (yazım hatası) internete sorulmaz.
+                com.kitapkaydir.app.domain.Isbn.forms(isbn).isEmpty() -> IsbnLookup.Invalid
                 else -> try {
                     OpenLibraryClient.lookup(isbn)?.let { IsbnLookup.Found(isbn, it) } ?: IsbnLookup.NotFound(isbn)
                 } catch (e: java.io.IOException) {
