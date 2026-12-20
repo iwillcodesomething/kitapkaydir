@@ -87,17 +87,15 @@ class MainActivity : ComponentActivity() {
         val repository = (application as KitapKaydirApp).repository
         // Reklam onayı ve SDK yalnızca ilk açılış rehberi bittikten sonra (rehberin üstüne form açılmasın).
         if (repository.prefs.settings.value.onboarded) {
-            // 13 yaş altı (7–12): reklam SDK'sı hiç başlatılmaz (kişiselleştirilmiş reklam yok); 13–17: "T" sınırı.
-            val age = repository.prefs.settings.value.ageRange
-            if (!com.kitapkaydir.app.domain.Ages.isChild(age)) {
-                com.kitapkaydir.app.ads.Ads.start(this, teen = com.kitapkaydir.app.domain.Ages.isMinor(age))
-            }
+            // V8: yaş bandına göre (domain/AdPolicy). 13 yaş altında SDK hiç başlamaz.
+            com.kitapkaydir.app.ads.Ads.start(this, repository.prefs.settings.value.ageRange)
         }
         setContent {
             val vm: AppViewModel = viewModel(
                 factory = viewModelFactory { initializer { AppViewModel(repository, cloudAvailable = com.kitapkaydir.app.cloud.Cloud.available(this@MainActivity)) } },
             )
             val settings by vm.settings.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(settings.ageRange) { com.kitapkaydir.app.ads.Ads.updateAge(settings.ageRange) }
             val dark = when (settings.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false

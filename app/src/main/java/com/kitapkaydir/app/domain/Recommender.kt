@@ -33,8 +33,24 @@ object Ages {
         else -> ageRange.substringBefore("–").toIntOrNull()
     }
 
-    /** 13 yaş altı: kişiselleştirilmiş reklam, satın alma bağlantısı ve yetişkin içerik yok. */
-    fun isChild(ageRange: String?): Boolean = ageRange == "7–12"
+    /** V8 yaş bantları: 13 yaş altı, 13–17, 18+, belirtilmemiş (güvenli varsayılan = 13–17 kuralları). */
+    enum class Band { CHILD, TEEN, ADULT, UNKNOWN }
+
+    fun band(ageRange: String?): Band = when (ageRange) {
+        null, "" -> Band.UNKNOWN
+        "7–12" -> Band.CHILD
+        "13–17" -> Band.TEEN
+        else -> Band.ADULT
+    }
+
+    /** 13 yaş altı: reklam, paylaşım menüsü, internet araması ve yetişkin içerik yok. */
+    fun isChild(ageRange: String?): Boolean = band(ageRange) == Band.CHILD
+
+    /** Paylaşım menüsü (sistem paylaşım sayfası) açılabilir mi; 13 yaş altında yalnızca galeriye kaydetme. */
+    fun canShare(ageRange: String?): Boolean = !isChild(ageRange)
+
+    /** Kitap aramasında internetten (Open Library) sonuç: yaş sinyali olmadığından 13 yaş altında kapalı. */
+    fun canSearchOnline(ageRange: String?): Boolean = !isChild(ageRange)
 
     /** Reşit olmayan (reklamda yaşa uygun içerik etiketi). */
     fun isMinor(ageRange: String?): Boolean = ageRange == "7–12" || ageRange == "13–17"
@@ -351,12 +367,12 @@ object Recommender {
      * "Buna benzer kitaplar" (kitap detayı): ortak temalar, aynı yazar, serinin devamı, eş-okuma ve kategori.
      * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; her 20 öneride aynı yazardan en çok [authorCap] kitap.
      */
-    fun similar(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int = 10): List<Recommendation> {
+    fun similar(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int = 10, ageRange: String? = null): List<Recommendation> {
         val hidden = setOf(ReadingStatus.READ, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
         val targetThemes = target.themeIds
         val co = CoReadingModel.neighbors[target.id].orEmpty().toMap()
         val scored = books.asSequence()
-            .filter { it.id != target.id && user[it.id]?.statusEnum !in hidden }
+            .filter { it.id != target.id && user[it.id]?.statusEnum !in hidden && Ages.suitable(it, ageRange) }
             .mapNotNull { b ->
                 val shared = b.themeIds.filter { it in targetThemes }
                 // Ortak temalar, her iki kitapta da öne çıkan temalarsa daha değerlidir.

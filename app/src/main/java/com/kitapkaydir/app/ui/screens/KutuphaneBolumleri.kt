@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ fun PersonalLibrarySections(vm: AppViewModel, book: Book, status: ReadingStatus?
     val periodsFlow = remember(book.id) { vm.periodsFor(book.id) }
     val periods by periodsFlow.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val child = com.kitapkaydir.app.domain.Ages.isChild(vm.settings.collectAsStateWithLifecycle().value.ageRange)
     var newShelf by remember { mutableStateOf(false) }
     var newQuote by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ReadingPeriod?>(null) }
@@ -106,9 +108,16 @@ fun PersonalLibrarySections(vm: AppViewModel, book: Book, status: ReadingStatus?
                     Text(L.t("sayfa $it", "page $it"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                 }
             }
-            IconButton(onClick = {
-                runCatching { context.startActivity(QuoteImage.shareIntent(context, q.text, q.page, book.title, book.author)) }
-            }) { Icon(Icons.Filled.Share, L.t("Alıntıyı paylaş", "Share quote")) }
+            if (child) {
+                // V8: 13 yaş altında paylaşım sayfası yerine galeriye kaydetme.
+                IconButton(onClick = { saveToGallery(context, QuoteImage.render(q.text, q.page, book.title, book.author), "alinti") }) {
+                    Icon(Icons.Filled.Download, L.t("Alıntıyı galeriye kaydet", "Save quote to gallery"))
+                }
+            } else {
+                IconButton(onClick = {
+                    runCatching { context.startActivity(QuoteImage.shareIntent(context, q.text, q.page, book.title, book.author)) }
+                }) { Icon(Icons.Filled.Share, L.t("Alıntıyı paylaş", "Share quote")) }
+            }
             IconButton(onClick = { vm.deleteQuote(q.id) }) { Icon(Icons.Filled.Delete, L.t("Alıntıyı sil", "Delete quote")) }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

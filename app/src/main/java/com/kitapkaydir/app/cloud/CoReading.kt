@@ -36,7 +36,9 @@ object CoReading {
     /** Onaya göre yükler ya da siler. */
     suspend fun sync(context: Context, repo: LibraryRepository) {
         if (!Cloud.available(context)) return
-        if (!repo.prefs.settings.value.dataConsent) {
+        // V8: 13 yaş altında onay verilmiş olsa da okuma listesi yüklenmez (varsa silinir).
+        val st = repo.prefs.settings.value
+        if (!st.dataConsent || com.kitapkaydir.app.domain.Ages.isChild(st.ageRange)) {
             Cloud.currentUid()?.let { runCatching { delete(it) } }
             return
         }

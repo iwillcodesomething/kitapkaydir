@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -153,7 +154,7 @@ fun DailyGoalChooser(selected: DailyGoal, onChoose: (DailyGoal) -> Unit) {
 
 /** Pazartesi gösterilen haftalık özet (V3, madde 5). */
 @Composable
-fun WeeklySummaryCard(report: WeeklyReport, onShare: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun WeeklySummaryCard(report: WeeklyReport, onShare: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, saveOnly: Boolean = false) {
     Card(
         modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
         shape = MaterialTheme.shapes.large,
@@ -178,10 +179,11 @@ fun WeeklySummaryCard(report: WeeklyReport, onShare: () -> Unit, onDismiss: () -
             Text(L.t("Bu hafta için tek öneri", "One tip for this week"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
             Text(LoopTexts.tip(report.tip), style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
+            // V8: 13 yaş altında paylaşım sayfası yok, yalnızca galeriye kaydetme.
             OutlinedButton(onClick = onShare) {
-                Icon(Icons.Filled.Share, null)
+                Icon(if (saveOnly) Icons.Filled.Download else Icons.Filled.Share, null)
                 Spacer(Modifier.width(6.dp))
-                Text(L.t("Paylaş", "Share"))
+                Text(if (saveOnly) L.t("Galeriye kaydet", "Save to gallery") else L.t("Paylaş", "Share"))
             }
         }
     }

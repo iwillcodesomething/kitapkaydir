@@ -46,7 +46,7 @@ class KitapKaydirApp : Application() {
         // Anonim katkı onayı değiştikçe buluttaki listeyi güncelle ya da sil.
         appScope.launch {
             repository.prefs.settings
-                .map { it.dataConsent }
+                .map { it.dataConsent to com.kitapkaydir.app.domain.Ages.isChild(it.ageRange) }
                 .distinctUntilChanged()
                 .collect { runCatching { com.kitapkaydir.app.cloud.CoReading.sync(this@KitapKaydirApp, repository) } }
         }

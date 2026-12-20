@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -227,6 +228,7 @@ fun YearScreen(vm: AppViewModel, year: Int, onBack: () -> Unit, onOpenBook: (Str
     val flow = remember(year) { vm.yearSummary(year) }
     val y by flow.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val child = com.kitapkaydir.app.domain.Ages.isChild(vm.settings.collectAsStateWithLifecycle().value.ageRange)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -235,8 +237,14 @@ fun YearScreen(vm: AppViewModel, year: Int, onBack: () -> Unit, onOpenBook: (Str
                 actions = {
                     val s = y
                     if (s != null && !s.isEmpty) {
-                        IconButton(onClick = { runCatching { context.startActivity(YearImage.shareIntent(context, s)) } }) {
-                            Icon(Icons.Filled.Share, L.t("Yılımı paylaş", "Share my year"))
+                        if (child) {
+                            IconButton(onClick = { saveToGallery(context, YearImage.render(s), "yilim") }) {
+                                Icon(Icons.Filled.Download, L.t("Yılımı galeriye kaydet", "Save my year to gallery"))
+                            }
+                        } else {
+                            IconButton(onClick = { runCatching { context.startActivity(YearImage.shareIntent(context, s)) } }) {
+                                Icon(Icons.Filled.Share, L.t("Yılımı paylaş", "Share my year"))
+                            }
                         }
                     }
                 },

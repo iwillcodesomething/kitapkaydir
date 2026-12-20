@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +60,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class SettingsDialog { GOAL, DAILY_GOAL, TIME, DELETE, SOURCES, PRIVACY }
+private enum class SettingsDialog { GOAL, DAILY_GOAL, TIME, DELETE, SOURCES, PRIVACY, AGE }
+
+private val settingsAgeRanges = listOf("7–12", "13–17", "18–24", "25–34", "35–44", "45–54", "55+")
 
 /** Ayarlar (Yönerge v2, Bölüm 5.F). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -69,6 +72,11 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
     val habit by vm.habit.collectAsStateWithLifecycle()
     val dailyGoal by vm.dailyGoal.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<SettingsDialog?>(null) }
+    // V8: korumaları gevşeten işlem (yaş bandını büyütmek, rehberi yeniden başlatmak) önce ebeveyn kapısından geçer.
+    var gate by remember { mutableStateOf<Pair<com.kitapkaydir.app.domain.ParentGate.Question, () -> Unit>?>(null) }
+    fun guarded(needed: Boolean, action: () -> Unit) {
+        if (needed) gate = com.kitapkaydir.app.domain.ParentGate.question() to action else action()
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -228,6 +236,10 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 L.t("Okuma listen adın olmadan, toplu olarak önerileri iyileştirmek için kullanılır.", "Your reading list is used in aggregate, without your name, to improve suggestions."),
                 settings.dataConsent,
             ) { v -> vm.updateSettings { it.copy(dataConsent = v) } }
+            Item(
+                L.t("Yaş aralığı", "Age range"),
+                (settings.ageRange ?: L.t("Belirtilmedi", "Not set")) + " · " + L.t("içerik, paylaşım ve reklam buna göre ayarlanır", "content, sharing and ads follow this"),
+            ) { dialog = SettingsDialog.AGE }
             Item(L.t("Okuma grupları", "Reading groups"), L.t("Arkadaşlarınla küçük, özel gruplar", "Small private groups with friends"), onClick = onOpenGroups)
             if (com.kitapkaydir.app.ads.Ads.privacyOptionsRequired()) {
                 Item(L.t("Reklam gizlilik seçenekleri", "Ad privacy options"), null) {
@@ -246,8 +258,10 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
 
             Group(L.t("Hakkında", "About"))
             Item(L.t("İlk açılış rehberini yeniden göster", "Show the welcome guide again"), null) {
-                vm.updateSettings { it.copy(onboarded = false) }
-                onRestartOnboarding()
+                guarded(com.kitapkaydir.app.domain.ParentGate.neededForRestart(settings.ageRange)) {
+                    vm.updateSettings { it.copy(onboarded = false) }
+                    onRestartOnboarding()
+                }
             }
             val catalogVersion = vm.catalogVersion()
             val catalogDate = catalogVersion.toString().takeIf { it.length >= 8 }?.let { "${it.substring(6, 8)}.${it.substring(4, 6)}.${it.substring(0, 4)}" }
@@ -353,13 +367,67 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
         ) { dialog = null }
         SettingsDialog.PRIVACY -> InfoDialog(
             title = L.t("Gizlilik", "Privacy"),
-            text = L.t("Okuma geçmişin, notların ve ayarların yalnızca bu telefonda tutulur. Hesap gerektirmez. Okuma grubuna katılırsan grup üyeleri yalnızca takma adını ve bu haftaki okuma gün/dakikanı görür. ", "Your reading history, notes and settings are kept only on this phone. No account needed. If you join a reading group, members only see your nickname and this week's reading days/minutes. ") +
-                L.t("İnternet; kitap kapaklarını yüklemek, katalogda olmayan kitapları Open Library'de aramak ve kataloğu güncellemek için kullanılır. Bu isteklerde kişisel verin gönderilmez. ", "The internet is used to load book covers, to search Open Library for books not in the catalog and to update the catalog. No personal data is sent with these requests. ") +
-                L.t("Anonim katkıyı açarsan okuduğun kitapların listesi adın olmadan toplu olarak işlenir. ", "If you turn on anonymous contribution, your list of read books is processed in aggregate without your name. ") +
-                L.t("Ayrıntılı gizlilik politikası Google Play sürümüyle birlikte yayımlanacaktır.", "A detailed privacy policy will be published with the Google Play release.") +
-                L.t(" Önerilenler ve Kütüphanem ekranlarında Google AdMob reklamı gösterilir; AB'de reklam onayı ayrıca sorulur. Okuma oturumunda reklam yoktur.", " Google AdMob ads appear on the For you and Library screens; in the EU ad consent is asked separately. There are no ads during reading sessions."),
+            text = privacySummary(com.kitapkaydir.app.domain.Ages.isChild(settings.ageRange)),
         ) { dialog = null }
+        SettingsDialog.AGE -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(L.t("Yaş aralığı", "Age range")) },
+            text = {
+                Column {
+                    Text(
+                        L.t("13 yaş altında yetişkin kitapları, paylaşım menüsü, internet araması ve reklam kapalıdır. Belirtilmezse 13–17 kuralları geçerlidir.", "Under 13: adult books, the share menu, online search and ads are off. If not set, the 13–17 rules apply."),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (settingsAgeRanges + listOf<String?>(null)).forEach { a ->
+                            FilterChip(
+                                selected = settings.ageRange == a,
+                                onClick = {
+                                    guarded(com.kitapkaydir.app.domain.ParentGate.needed(settings.ageRange, a)) {
+                                        vm.updateSettings { it.copy(ageRange = a) }
+                                    }
+                                    dialog = null
+                                },
+                                label = { Text(a ?: L.t("Belirtmek istemiyorum", "Prefer not to say")) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { dialog = null }) { Text(L.t("Kapat", "Close")) } },
+        )
         null -> Unit
+    }
+
+    gate?.let { (q, action) ->
+        var answer by remember(q) { mutableStateOf("") }
+        var wrong by remember(q) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { gate = null },
+            title = { Text(L.t("Bu adımı bir yetişkin yapsın", "Ask an adult for this step")) },
+            text = {
+                Column {
+                    Text(L.t("Devam etmek için soruyu yanıtla: ${q.a} × ${q.b} = ?", "Answer to continue: ${q.a} × ${q.b} = ?"))
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = answer,
+                        onValueChange = { v -> answer = v.filter { it.isDigit() }.take(4); wrong = false },
+                        singleLine = true,
+                        isError = wrong,
+                        label = { Text(L.t("Yanıt", "Answer")) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    )
+                    if (wrong) Text(L.t("Yanıt doğru değil.", "That's not right."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (com.kitapkaydir.app.domain.ParentGate.check(q, answer)) { gate = null; action() } else wrong = true
+                }) { Text(L.t("Devam", "Continue")) }
+            },
+            dismissButton = { TextButton(onClick = { gate = null }) { Text(L.t("Vazgeç", "Cancel")) } },
+        )
     }
 
     backups?.let { list ->
@@ -423,7 +491,8 @@ private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Text(text) },
+        // V8: gizlilik özeti uzun; küçük ekranda ve büyük yazıda kaydırılabilir.
+        text = { Text(text, Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(L.t("Tamam", "OK")) } },
     )
 }
@@ -480,3 +549,23 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
     }
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
+
+/**
+ * V8: gizlilik politikasının (hosting/gizlilik.html, privacy.html) çevrim dışı özeti. Politikadaki maddelerle aynı;
+ * `CocukGuvenligiTest` iki metnin anahtar maddelerini karşılaştırır.
+ */
+internal fun privacySummary(child: Boolean): String = listOf(
+    L.t("Hesap gerekmez. Okuma geçmişin, notların, alıntıların, rafların, hedeflerin ve okuma tarihlerin yalnızca bu telefonda tutulur.", "No account needed. Your reading history, notes, quotes, shelves, goals and reading dates are kept only on this phone."),
+    L.t("Günlük yedekler telefondaki uygulama alanındadır ve Android'in kendi yedeğine (Google hesabın) dahil olabilir; uygulamanın sunucusu yoktur.", "Daily backups are kept in the app's storage on this phone and may be part of Android's own backup (your Google account); the app has no server."),
+    L.t("Barkod görüntüsü telefonda çözülür; saklanmaz ve gönderilmez.", "Barcode images are decoded on the phone; they are not stored or sent."),
+    L.t("İnternet; kapak yüklemek, katalogda olmayan kitabı Open Library'de aramak ve kataloğu güncellemek için kullanılır. Bu isteklerde kişisel verin gönderilmez.", "The internet is used to load covers, search Open Library for books not in the catalog and update the catalog. No personal data is sent with these requests."),
+    L.t("Okuma grubunda üyeler yalnızca takma adını ve bu haftaki okuma gün/dakikanı görür; gruplara yalnızca davet koduyla katılınır.", "In a reading group, members only see your nickname and this week's reading days/minutes; groups are joined only with an invite code."),
+    L.t("Anonim katkıyı açarsan okuduğun katalog kitapları adın olmadan toplu olarak işlenir.", "If you turn on anonymous contribution, the catalog books you've read are processed in aggregate without your name."),
+    L.t("Reklam (Önerilenler ve Kütüphanem): 13 yaş altında yok; yaş belirtilmemişse ve 13–17 yaşta kişiselleştirilmez. Okuma oturumunda reklam yoktur.", "Ads (For you and Library): none under 13; not personalized if no age is set or for ages 13–17. No ads during reading sessions."),
+    if (child) {
+        L.t("13 yaş altı korumaları açık: yetişkin kitapları, reklam, internet araması ve paylaşım menüsü kapalı; anonim katkı gönderilmez.", "Under-13 protections are on: adult books, ads, online search and the share menu are off; no anonymous contribution is sent.")
+    } else {
+        L.t("13 yaş altı seçilirse yetişkin kitapları, reklam, internet araması ve paylaşım menüsü kapanır.", "If under 13 is selected, adult books, ads, online search and the share menu turn off.")
+    },
+    L.t("Ayarlar → Tüm verilerimi sil, telefondaki kayıtları ve yedekleri, buluttaki grup üyeliklerini ve anonim katkıyı siler.", "Settings → Delete all my data removes records and backups on the phone and your group memberships and anonymous contribution in the cloud."),
+).joinToString("\n\n")

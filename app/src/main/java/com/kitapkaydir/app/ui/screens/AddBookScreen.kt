@@ -100,15 +100,18 @@ fun AddBookScreen(
     val context = LocalContext.current
 
     val q = query.foldForSearch()
+    // V8: yaşa uygun olmayan katalog eserleri aramada da görünmez (kullanıcının kendi kayıtları hariç).
+    val age = settings.ageRange
+    val visible = library.filter { it.status != null || com.kitapkaydir.app.domain.Ages.suitable(it.book, age) }
     val results = if (q.length < 2) {
         // Arama yokken: henüz kütüphanede olmayan, en çok okunan eserler.
-        library.asSequence()
+        visible.asSequence()
             .filter { it.status == null }
             .sortedByDescending { it.book.popularity }
             .take(30)
             .toList()
     } else {
-        CatalogSearch.rank(library, query) { it.book }.take(60)
+        CatalogSearch.rank(visible, query) { it.book }.take(60)
     }
 
     // Katalogda az sonuç varsa internette de ara (yazmayı bırakınca).
@@ -116,7 +119,7 @@ fun AddBookScreen(
         if (q.length >= 3 && results.size < 8) vm.searchOnline(query) else vm.searchOnline("")
     }
     val onlineResults = if (online.query.foldForSearch() == q) online.results else emptyList()
-    val showOnline = settings.onlineDiscovery && q.length >= 3 && results.size < 8
+    val showOnline = settings.onlineDiscovery && com.kitapkaydir.app.domain.Ages.canSearchOnline(age) && q.length >= 3 && results.size < 8
 
     fun handleLookup(result: IsbnLookup) {
         loading = false
@@ -214,7 +217,7 @@ fun AddBookScreen(
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (q.length < 2) {
                         item {
-                            Hint(L.t("Katalogda ${library.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.", "The catalog has ${library.size} books. Search by title, author or ISBN."))
+                            Hint(L.t("Katalogda ${visible.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.", "The catalog has ${visible.size} books. Search by title, author or ISBN."))
                             Text(
                                 L.t("Sık okunanlar", "Widely read"),
                                 style = MaterialTheme.typography.titleMedium,

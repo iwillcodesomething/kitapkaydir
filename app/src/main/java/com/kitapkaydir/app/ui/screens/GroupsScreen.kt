@@ -293,6 +293,9 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    // V8: 13 yaş altında paylaşım sayfası açılmaz; davet kodu ekranda gösterilir, aile yüz yüze paylaşır.
+    val child = com.kitapkaydir.app.domain.Ages.isChild(vm.settings.collectAsState().value.ageRange)
+    var showCode by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -302,6 +305,7 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
                 actions = {
                     if (group != null) {
                         IconButton(onClick = {
+                            if (child) { showCode = true; return@IconButton }
                             val text = L.t(
                                 "KitapKaydır'da \"${group.name}\" okuma grubuma katıl! Davet kodu: ${group.code}",
                                 "Join my \"${group.name}\" reading group on KitapKaydır! Invite code: ${group.code}",
@@ -403,6 +407,14 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
         )
     }
 
+    if (showCode && group != null) {
+        AlertDialog(
+            onDismissRequest = { showCode = false },
+            title = { Text(L.t("Davet kodu", "Invite code")) },
+            text = { Text(L.t("Kod: ${group.code}\nBu kodu ailene yüz yüze söyle; uygulamada \"Koda katıl\" ile katılırlar.", "Code: ${group.code}\nTell your family this code in person; they join with \"Join with code\".")) },
+            confirmButton = { TextButton(onClick = { showCode = false }) { Text(L.t("Tamam", "OK")) } },
+        )
+    }
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },

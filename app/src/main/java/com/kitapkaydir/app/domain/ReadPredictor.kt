@@ -87,9 +87,18 @@ object ReadPredictor {
         }
     }
 
-    /** 13 yaş altı okura yetişkin kitlesi/yetişkin içerik işaretli kitap hiç gösterilmez. */
-    fun allowedFor(b: Book, ageRange: String?): Boolean =
-        ageRange != "7–12" || (!b.adult && b.audience != "yetiskin" && (b.minAge ?: 0) < 13)
+    /**
+     * Yaşa uygunluk (V8, KARARLAR #74):
+     * - 13 yaş altı (7–12): yetişkin içerik/kitle ve `minAge` ≥ 13 hiç gösterilmez; yaş sinyali olmayan eserlerden
+     *   yalnızca çocuk/genç kitlesi ve okul klasikleri (beyaz liste).
+     * - 13–17 ve yaş belirtilmemiş: yetişkin içerik işaretli eser gösterilmez (belirtilmemiş = 13–17 kuralları).
+     */
+    fun allowedFor(b: Book, ageRange: String?): Boolean = when (Ages.band(ageRange)) {
+        Ages.Band.CHILD -> !b.adult && b.audience != "yetiskin" && (b.minAge ?: 0) < 13 &&
+            (b.audience == "cocuk" || b.audience == "genc" || b.minAge != null || SchoolClassics.contains(b))
+        Ages.Band.TEEN, Ages.Band.UNKNOWN -> !b.adult
+        Ages.Band.ADULT -> true
+    }
 
 
     // Tek kartta tür/popülerlik/tema birlikte öğrenilir; ayrı oranların birbirini

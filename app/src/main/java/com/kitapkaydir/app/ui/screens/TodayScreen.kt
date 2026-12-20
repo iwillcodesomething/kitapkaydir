@@ -95,9 +95,17 @@ fun TodayScreen(
         val habit = state.habit
         // V3: pazartesi haftalık özet, 66. gün mezuniyeti, 7+ gün sonra suçlamasız dönüş.
         loop.weekly?.let { report ->
+            val child = com.kitapkaydir.app.domain.Ages.isChild(vm.settings.collectAsStateWithLifecycle().value.ageRange)
             WeeklySummaryCard(
                 report = report,
-                onShare = { runCatching { context.startActivity(SummaryImage.shareIntent(context, report)) } },
+                saveOnly = child,
+                onShare = {
+                    if (child) {
+                        saveToGallery(context, SummaryImage.render(report), "haftalik-ozet")
+                    } else {
+                        runCatching { context.startActivity(SummaryImage.shareIntent(context, report)) }
+                    }
+                },
                 onDismiss = { vm.dismissWeeklySummary() },
             )
             Spacer(Modifier.height(16.dp))

@@ -567,7 +567,8 @@ class AppViewModel(
     fun searchOnline(query: String) {
         searchJob?.cancel()
         val q = query.trim()
-        if (q.length < 3 || !repo.prefs.settings.value.onlineDiscovery) {
+        // V8: 13 yaş altında internetten kitap aranmaz (sonuçların yaş sinyali yok).
+        if (q.length < 3 || !repo.prefs.settings.value.onlineDiscovery || !com.kitapkaydir.app.domain.Ages.canSearchOnline(repo.prefs.settings.value.ageRange)) {
             _onlineSearch.value = OnlineSearchState(query = q)
             return
         }
@@ -658,9 +659,9 @@ class AppViewModel(
 
     /** Kitap detayındaki "Buna benzer kitaplar". */
     fun similarTo(bookId: String): kotlinx.coroutines.flow.Flow<List<com.kitapkaydir.app.domain.Recommendation>> =
-        combine(repo.books, userBooks) { books, user ->
+        combine(repo.books, userBooks, repo.prefs.settings) { books, user, st ->
             val target = books.firstOrNull { it.id == bookId } ?: return@combine emptyList()
-            Recommender.similar(target, books, user)
+            Recommender.similar(target, books, user, ageRange = st.ageRange)
         }
 
     private val _rateCandidate = MutableStateFlow<Book?>(null)
@@ -1005,6 +1006,8 @@ class AppViewModel(
                 local != null -> IsbnLookup.InCatalog(local.id)
                 // V6: sağlama basamağı tutmayan numara (yazım hatası) internete sorulmaz.
                 com.kitapkaydir.app.domain.Isbn.forms(isbn).isEmpty() -> IsbnLookup.Invalid
+                // V8: 13 yaş altında internete sorulmaz; elle ekleme formu ISBN dolu açılır.
+                !com.kitapkaydir.app.domain.Ages.canSearchOnline(repo.prefs.settings.value.ageRange) -> IsbnLookup.NotFound(isbn)
                 else -> try {
                     OpenLibraryClient.lookup(isbn)?.let { IsbnLookup.Found(isbn, it) } ?: IsbnLookup.NotFound(isbn)
                 } catch (e: java.io.IOException) {
