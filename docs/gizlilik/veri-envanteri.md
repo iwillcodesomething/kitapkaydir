@@ -14,6 +14,7 @@ bağımlılıklarıyla karşılaştırır: ağ kullanabilen her SDK burada olmal
 | Yıllık hedef, haftalık/günlük hedef, okuma anı, yaş aralığı (V3, V7) | SharedPreferences | Yaş aralığı yalnızca bant olarak (ör. 13–17) |
 | Günlük otomatik yedekler (V5) | Uygulama dosya alanı `yedekler/` | Android'in kendi bulut yedeğine (Google hesabı) dahildir; uygulama sunucusu yoktur |
 | Barkod görüntüsü | Saklanmaz | Google kod tarayıcısı cihazda çözer; uygulamaya yalnızca numara gelir, görüntü cihazdan çıkmaz |
+| Yerel çökme günlüğü (V9) | Uygulama dosya alanı `cokmeler/`, son 5 çökme | Gönderilmez; kullanıcı "Geri bildirim gönder" e-posta taslağına ekleyebilir |
 | Paylaşım görselleri | Önbellek `paylasim/` | Yalnızca kullanıcı paylaşınca sistem paylaşım sayfasına verilir; 13 yaş altında yalnızca galeriye kaydedilir |
 
 ## SDK tablosu
@@ -26,7 +27,7 @@ bağımlılıklarıyla karşılaştırır: ağ kullanabilen her SDK burada olmal
 | `libs.ump` | Reklamla birlikte | Onay durumu | AB/İngiltere reklam onayı | Reklamla aynı |
 | `libs.firebase.auth` | Yalnızca `google-services.json` ile derlenirse; gruba katılınca ya da anonim katkı açılınca | Anonim, cihaza özel kimlik | Grup ve katkı için ad gerektirmeyen kimlik | Evet |
 | `libs.firebase.firestore` | Aynı | Grup: grup adı, takma ad, bu haftanın okuma günü/dakikası. Anonim katkı: okunan katalog kitaplarının kimlikleri (ad yok, not/tarih yok) | Okuma grupları, "okuyanlar bunu da okudu" | Evet; 13 yaş altında katkı yüklenmez |
-| `libs.firebase.crashlytics` | Firebase varsa, yalnızca yayın sürümünde | Çökme yığını, cihaz modeli, uygulama sürümü | Hata düzeltme | Ayarlarda kapatılabilir hale V9'da gelir |
+X
 
 ## Uygulamanın kendi ağ istekleri
 

@@ -34,12 +34,14 @@ android {
         targetSdk = 36
         // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
         versionCode = cfg("versionCode", "8").toInt()
-        versionName = "0.18.0-v8"
+        versionName = "0.19.0-v9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.
         buildConfigField("String", "CATALOG_URL", "\"${cfg("catalogUrl")}\"")
         buildConfigField("boolean", "HAS_FIREBASE", hasFirebase.toString())
+        // V9: geri bildirim e-postasının alıcısı (Ekrem tanımlar; boşsa kullanıcı e-posta uygulamasında yazar).
+        buildConfigField("String", "FEEDBACK_EMAIL", "\"${cfg("feedbackEmail")}\"")
 
         // AdMob uygulama kimliği manifest için zorunludur; tanımlı değilse Google'ın resmî TEST kimliği kullanılır.
         manifestPlaceholders["admobAppId"] = cfg("admobAppId", "ca-app-pub-3940256099942544~3347511713")

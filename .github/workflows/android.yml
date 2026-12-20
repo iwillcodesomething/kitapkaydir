@@ -283,8 +283,28 @@ jobs:
           KITAPKAYDIR_KEYPASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           export KITAPKAYDIR_VERSIONCODE=$((1000 + GITHUB_RUN_NUMBER))
-          ./gradlew --stacktrace :app:assembleRelease
+          # V9: Play'e yüklenecek AAB de aynı imzayla üretilir.
+          ./gradlew --stacktrace :app:assembleRelease :app:bundleRelease
           rm -f "$RUNNER_TEMP/release.keystore"
+
+      # V9: yayın-hazırlığı dallarında da AAB (test imzasıyla) üretilir ki boyut bütçesi her değişiklikte ölçülsün.
+      - name: AAB derle (V9 dalı, test imzası)
+        if: ${{ !cancelled() && env.AGIR != 'true' && startsWith(github.ref, 'refs/heads/v9-') }}
+        run: |
+          export KITAPKAYDIR_VERSIONCODE=$((1000 + GITHUB_RUN_NUMBER))
+          ./gradlew --stacktrace :app:bundleRelease
+
+      - name: AAB boyut bütçesi (≤ 15 MB)
+        if: ${{ !cancelled() && (env.AGIR == 'true' || startsWith(github.ref, 'refs/heads/v9-')) }}
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          [ -f "$AAB" ] || { echo "::error::AAB üretilmedi"; exit 1; }
+          SIZE=$(stat -c %s "$AAB")
+          MB=$(awk "BEGIN{printf \"%.2f\", $SIZE/1048576}")
+          mkdir -p preview-reports
+          printf '# AAB (V9)\n\n- Boyut: %s MB (%s bayt), bütçe 15 MB\n- İmza: %s\n' "$MB" "$SIZE" "$([ "${SIGNED:-0}" = 1 ] && echo gerçek anahtar || echo test anahtarı)" > preview-reports/aab-raporu.md
+          cat preview-reports/aab-raporu.md >> "$GITHUB_STEP_SUMMARY"
+          [ "$SIZE" -le 15728640 ] || { echo "::error::AAB $MB MB, 15 MB bütçesini aşıyor"; exit 1; }
 
       # "Çalışan sürüm" ölçütü 2 (docs/SURUM.md): yayın APK'sı geçerli bir v2+ imzası taşır.
       - name: Yayın APK'sı imza doğrulaması
@@ -325,13 +345,15 @@ jobs:
           # Sabit adlı kopya: .../releases/latest/download/KitapKaydir.apk her zaman en yeni sürümü indirir.
           cp app/build/outputs/apk/release/app-release.apk release/KitapKaydir.apk
           cp app/build/outputs/apk/release/app-release.apk "release/KitapKaydir-${VN}-${GITHUB_RUN_NUMBER}.apk"
+          # V9: Google Play'e yüklenecek paket (telefona kurulmaz).
+          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then cp app/build/outputs/bundle/release/app-release.aab "release/KitapKaydir-${VN}-${GITHUB_RUN_NUMBER}-play.aab"; fi
           FLAGS="--latest"
           if [ "$SIGNED" = "1" ]; then
             NOTE="Yayın anahtarıyla imzalı sürüm."
           else
             NOTE="Test anahtarıyla imzalı sürüm: telefona kurulabilir, Google Play'e yüklenemez. Gerçek imza için KEYSTORE_* gizli değişkenlerini tanımlayın."
           fi
-          gh release create "$TAG" release/*.apk $FLAGS \
+          gh release create "$TAG" release/* $FLAGS \
             --target "$GITHUB_SHA" \
             --title "KitapKaydır ${VN} (derleme ${GITHUB_RUN_NUMBER})" \
             --notes "${NOTE}" --generate-notes
@@ -356,6 +378,7 @@ jobs:
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then cp app/build/outputs/apk/release/app-release.apk dist/KitapKaydir-surum-adayi.apk; fi
           cp preview-reports/* dist/
           if [ -f app/build/outputs/screenshots/canli-veri-raporu.md ]; then cp app/build/outputs/screenshots/canli-veri-raporu.md dist/; fi
+          if [ -f app/build/outputs/bundle/release/app-release.aab ]; then cp app/build/outputs/bundle/release/app-release.aab dist/KitapKaydir.aab; fi
           gh release delete "$TAG" --yes --cleanup-tag || true
           gh release create "$TAG" dist/* \
             --prerelease \

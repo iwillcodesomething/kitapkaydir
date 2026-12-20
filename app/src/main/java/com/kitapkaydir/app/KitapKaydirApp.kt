@@ -41,7 +41,14 @@ class KitapKaydirApp : Application() {
             }
         }
         CatalogUpdater.schedule(this)
-        com.kitapkaydir.app.cloud.Cloud.initCrashReporting(this)
+        // V9: yerel çökme günlüğü (cihazda kalır); Firebase çökme raporu yalnızca kullanıcı açarsa.
+        com.kitapkaydir.app.diag.CrashLog.install(this)
+        appScope.launch {
+            repository.prefs.settings
+                .map { it.crashReports && !com.kitapkaydir.app.domain.Ages.isChild(it.ageRange) }
+                .distinctUntilChanged()
+                .collect { com.kitapkaydir.app.cloud.Cloud.initCrashReporting(this@KitapKaydirApp, it) }
+        }
         com.kitapkaydir.app.cloud.CoReading.loadLocal(this)
         // Anonim katkı onayı değiştikçe buluttaki listeyi güncelle ya da sil.
         appScope.launch {

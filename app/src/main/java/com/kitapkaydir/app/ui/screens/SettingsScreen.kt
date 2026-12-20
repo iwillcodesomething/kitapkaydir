@@ -286,6 +286,26 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                     }
                 }
             }
+            // V9: geri bildirim (e-posta taslağı) ve isteğe bağlı çökme raporu. 13 yaş altında gösterilmez (V8: dış uygulama yok).
+            if (!com.kitapkaydir.app.domain.Ages.isChild(settings.ageRange)) {
+                val crashes = remember { com.kitapkaydir.app.diag.CrashLog.entries(context).size }
+                Item(
+                    L.t("Geri bildirim gönder", "Send feedback"),
+                    if (crashes > 0) L.t("E-posta taslağı; son çökme kaydı da eklenir", "Email draft; the latest crash log is attached") else L.t("E-posta taslağı: cihaz ve sürüm bilgisi eklenir", "Email draft with device and version info"),
+                ) {
+                    val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "-"
+                    runCatching {
+                        context.startActivity(com.kitapkaydir.app.diag.CrashLog.feedbackIntent(context, com.kitapkaydir.app.BuildConfig.FEEDBACK_EMAIL, version, includeCrashes = crashes > 0))
+                    }.onFailure { scope.launch { snackbar.showSnackbar(L.t("E-posta uygulaması bulunamadı.", "No email app found.")) } }
+                }
+                if (com.kitapkaydir.app.cloud.Cloud.available(context)) {
+                    Toggle(
+                        L.t("Çökme raporu gönder", "Send crash reports"),
+                        L.t("Uygulama çökerse hata kaydı, cihaz modeli ve sürüm Google Firebase'e gönderilir.", "If the app crashes, the error log, device model and version are sent to Google Firebase."),
+                        settings.crashReports,
+                    ) { v -> vm.updateSettings { it.copy(crashReports = v) } }
+                }
+            }
             Item(L.t("Veri kaynakları ve lisanslar", "Data sources and licenses"), null) { dialog = SettingsDialog.SOURCES }
             Item(L.t("Gizlilik", "Privacy"), null) { dialog = SettingsDialog.PRIVACY }
             val version = remember {
