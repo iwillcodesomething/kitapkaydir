@@ -2,9 +2,10 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-09 — V3 tamamlandı: 7/7 ölçüt + ek ölçüt CI'da yeşil, V2 taban değerleri birebir korundu.
-**Şu anki sürüm:** V3 = `0.13.0-v3` (v3, PR → v2; V2 = `0.12.0-v2` PR #15 → v1 açık; `yol-haritasi` → main PR #13 açık; main henüz V0 = `0.10.0-faz10`).
-**Sıradaki:** V4 — Tasarım, erişilebilirlik, tablet, targetSdk 36 (`docs/yol-haritasi/V4.md`), moderatör kabulünden sonra.
+**Son güncelleme:** 2026-12-20 — V1–V4 ve gerçek okur motoru kararlı sürümde (`0.14.0-v4`, derleme 266, PR #22, #23, #25).
+Yol haritası V5–V10 yeniden düzenlendi (`docs/yol-haritasi/README.md`).
+**Şu anki sürüm:** `0.14.0-v4` (main, kararlı). V4 kalan işleri taslak PR #24'te (tasarım taraması).
+**Sıradaki:** V5 — Veri güvenliği ve yedekleme (`docs/yol-haritasi/V5.md`), dal `v5-veri-guvenligi`.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -12,16 +13,17 @@
 | Sürüm | Konu | Dal / PR | Durum |
 |---|---|---|---|
 | V0 | Faz 1–10 (alışkanlık çekirdeği, katalog, öneri, tahmin motoru, 6'lı tarama) | main | ✅ |
-| V1 | Katalog kapsamı ve arama | v1 / PR #14 | ✅ PR #14 `yol-haritasi`'na birleşti (2026-12-09) |
-| V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | v2 / PR #15 (→ v1) | ✅ 9/10 ölçüt; ölçüt 5 KARŞILANAMADI; moderatör kabulü bekliyor |
-| V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | v3 / PR (→ v2) | ✅ 7/7 ölçüt; moderatör kabulü bekliyor |
-| V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | — | ⬜ |
-| V5 | Veri güvenliği, yedekleme, isteğe bağlı senkron | — | ⬜ |
-| V6 | Çocuk güvenliği, içerik uygunluğu, gizlilik | — | ⬜ |
-| V7 | Performans, kararlılık, AAB — **kapalı test başlar** | — | ⬜ |
-| V8 | Reklam ve ölçüm (gizlilik dostu) | — | ⬜ |
-| V9 | Mağaza hazırlığı, kapalı test geri bildirimleri | — | ⬜ |
-| V10 | 1.0.0 çıkış | — | ⬜ |
+| V1 | Katalog kapsamı ve arama | main | ✅ kararlı |
+| V2 | Öneri ve tahmin motoru v3, yaşa duyarlılık | main | ✅ kararlı (ölçüt 5 karşılanamadı, KARARLAR #20) |
+| V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | main | ✅ kararlı |
+| V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | main (PR #22, #23); PR #24 taslak | ✅ 6/8 ölçüt |
+| V4+ | Gerçek okur verisiyle öneri motoru (EASE, Open Library CC0) | main (PR #25) | ✅ ilk 100'de isabet %89 |
+| V5 | Veri güvenliği ve yedekleme | `v5-veri-guvenligi` | 🔄 |
+| V6 | Kişisel kütüphane: raflar, notlar, alıntılar, tarihler, ISBN | — | ⬜ |
+| V7 | Okuma içgörüleri: yıllık hedef, "Yılım", takvim | — | ⬜ |
+| V8 | Çocuk güvenliği ve gizlilik | — | ⬜ |
+| V9 | Performans, kararlılık, AAB, mağaza hazırlığı — **kapalı test başlar** | — | ⬜ |
+| V10 | Rahatsız etmeyen gelir ve 1.0.0 çıkış | — | ⬜ |
 
 ## Ölçüm geçmişi
 
