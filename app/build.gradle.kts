@@ -34,7 +34,7 @@ android {
         targetSdk = 36
         // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
         versionCode = cfg("versionCode", "8").toInt()
-        versionName = "0.16.0-v6"
+        versionName = "0.17.0-v7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.

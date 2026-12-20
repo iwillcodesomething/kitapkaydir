@@ -286,7 +286,15 @@ internal fun AppRoot(
                 )
             }
             composable("stats") {
-                StatsScreen(vm = vm, onBack = { nav.popBackStack() })
+                StatsScreen(vm = vm, onBack = { nav.popBackStack() }, onOpenYear = { nav.navigate("yil/$it") })
+            }
+            composable("yil/{year}") { entry ->
+                com.kitapkaydir.app.ui.screens.YearScreen(
+                    vm = vm,
+                    year = entry.arguments?.getString("year")?.toIntOrNull() ?: java.time.LocalDate.now().year,
+                    onBack = { nav.popBackStack() },
+                    onOpenBook = { nav.navigate("book/$it") },
+                )
             }
             composable("add") {
                 AddBookScreen(

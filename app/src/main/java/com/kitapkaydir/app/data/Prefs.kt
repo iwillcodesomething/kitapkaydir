@@ -95,6 +95,7 @@ class Prefs(context: Context) {
         sp.edit().clear().putLong(KEY_CATALOG_VERSION, catalog).putLong(KEY_START, LocalDate.now().toEpochDay()).apply()
         _settings.value = readSettings()
         _weeklyGoal.value = DEFAULT_GOAL
+        _yearlyGoal.value = 0
         _goalChosen.value = false
         _dailyGoal.value = readDailyGoal()
         _moments.value = readMoments()
@@ -107,6 +108,17 @@ class Prefs(context: Context) {
         sp.edit().putInt(KEY_GOAL, v).putBoolean(KEY_GOAL_CHOSEN, true).apply()
         _weeklyGoal.value = v
         _goalChosen.value = true
+    }
+
+    // ---- V7: yıllık kitap hedefi (0 = seçilmedi) ----
+
+    private val _yearlyGoal = MutableStateFlow(sp.getInt(KEY_YEARLY_GOAL, 0))
+    val yearlyGoal: StateFlow<Int> = _yearlyGoal.asStateFlow()
+
+    fun setYearlyGoal(books: Int) {
+        val v = books.coerceIn(0, 365)
+        sp.edit().putInt(KEY_YEARLY_GOAL, v).apply()
+        _yearlyGoal.value = v
     }
 
     // ---- V3: günlük hedef ve alışkanlık döngüsü ----
@@ -194,6 +206,7 @@ class Prefs(context: Context) {
 
     companion object {
         const val DEFAULT_GOAL = 5
+        const val KEY_YEARLY_GOAL = "yearly_goal"
         const val DAILY_CARD_BREAK = 30
         private const val KEY_GOAL = "weekly_goal"
         private const val KEY_GOAL_CHOSEN = "weekly_goal_chosen"

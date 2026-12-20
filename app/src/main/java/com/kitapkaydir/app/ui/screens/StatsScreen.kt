@@ -47,7 +47,7 @@ import java.util.Locale
 /** Okur kimliği istatistikleri (Yönerge v2, 5.D). Bilinmeyen okuma tarihleri için sahte tarih üretilmez. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StatsScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun StatsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenYear: (Int) -> Unit = {}) {
     val s by vm.fullStats.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
@@ -76,7 +76,11 @@ fun StatsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Tile(hours(s.totalMinutes), L.t("kitapla geçen", "with books"), Modifier.weight(1f))
                 Tile("${s.pagesTotal}", L.t("sayfa kaydettin", "pages logged"), Modifier.weight(1f))
             }
+            // V7: yıllık hedef, okuma takvimi, "Yılım".
+            YearlyGoalCard(vm)
             WeeksCard(s)
+            ReadingCalendarCard(vm)
+            YearsCard(vm, onOpenYear)
             if (s.categories.isNotEmpty()) {
                 SectionCard(L.t("Okuduğun türler", "Genres you've read")) {
                     val max = s.categories.maxOf { it.second }.coerceAtLeast(1)

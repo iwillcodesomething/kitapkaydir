@@ -12,6 +12,7 @@ import com.kitapkaydir.app.data.ReadingSession
 import com.kitapkaydir.app.data.ReadingStatus
 import com.kitapkaydir.app.data.SwipeMode
 import com.kitapkaydir.app.data.UserBook
+import com.kitapkaydir.app.data.themeIds
 import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.domain.Recommendation
 import com.kitapkaydir.app.domain.Recommender
@@ -909,6 +910,50 @@ class AppViewModel(
     fun setNote(bookId: String, note: String?) {
         viewModelScope.launch { repo.setNote(bookId, note) }
     }
+
+    // ---- V7: okuma içgörüleri (hesaplar domain/Insights.kt'de, cihazda) ----
+
+    val yearlyGoal: StateFlow<Int> = repo.prefs.yearlyGoal
+
+    fun setYearlyGoal(books: Int) = repo.prefs.setYearlyGoal(books)
+
+    private val insightInputs = combine(library, sessions, repo.allPeriods) { lib, ses, per ->
+        val books = lib.associate { b ->
+            b.book.id to com.kitapkaydir.app.domain.Insights.BookInfo(
+                id = b.book.id, title = b.book.title, author = b.book.author, category = b.book.category,
+                pages = b.book.pages, themes = b.book.themeIds, rating = b.user?.rating,
+            )
+        }
+        Triple(
+            books,
+            per.map { com.kitapkaydir.app.domain.Insights.Period(it.bookId, it.startedAt, it.finishedAt) },
+            ses.map { com.kitapkaydir.app.domain.Insights.Session(it.startedAt, it.minutes, it.pagesRead) },
+        )
+    }
+
+    data class InsightsState(
+        val goal: com.kitapkaydir.app.domain.Insights.GoalProgress,
+        val calendar: com.kitapkaydir.app.domain.Insights.Calendar,
+        val years: List<Int>,
+    )
+
+    val insights: StateFlow<InsightsState?> =
+        combine(insightInputs, repo.prefs.yearlyGoal) { (books, periods, ses), goal ->
+            val zone = java.time.ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            InsightsState(
+                goal = com.kitapkaydir.app.domain.Insights.goal(today.year, goal, today, periods, books, zone),
+                calendar = com.kitapkaydir.app.domain.Insights.calendar(ses, today, zone),
+                years = com.kitapkaydir.app.domain.Insights.years(periods, ses, zone),
+            )
+        }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun yearSummary(year: Int): StateFlow<com.kitapkaydir.app.domain.Insights.YearSummary?> =
+        insightInputs.map { (books, periods, ses) ->
+            com.kitapkaydir.app.domain.Insights.year(year, periods, ses, books, java.time.ZoneId.systemDefault())
+        }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // ---- V6: raflar, alıntılar, okuma tarihleri ----
 
