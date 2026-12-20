@@ -40,7 +40,7 @@ class RecommenderTest {
     }
 
     @Test
-    fun `oneriler okunmus ve listedeki kitaplari icermez ve ayni yazardan en fazla bes tane icerir`() {
+    fun `oneriler okunmus ve listedeki kitaplari icermez ve her 20 oneride ayni yazardan en fazla bes tane icerir`() {
         val user = mapOf(
             status("kurk-mantolu-madonna", ReadingStatus.READ),
             status("hobbit", ReadingStatus.WANT),
@@ -49,8 +49,8 @@ class RecommenderTest {
         val ids = recs.map { it.book.id }
         assertFalse("kurk-mantolu-madonna" in ids)
         assertFalse("hobbit" in ids)
-        // Ürün kuralı: aynı yazardan en çok 5 öneri (KARARLAR #67, Ekrem'in kararı).
-        assertTrue(recs.groupBy { it.book.author }.values.all { it.size <= 5 })
+        // Ürün kuralı: her 20 öneride aynı yazardan en çok 5 (KARARLAR #70, Ekrem'in kararı).
+        assertTrue(recs.chunked(20).all { dilim -> dilim.groupBy { it.book.author }.values.all { it.size <= 5 } })
     }
 
     @Test

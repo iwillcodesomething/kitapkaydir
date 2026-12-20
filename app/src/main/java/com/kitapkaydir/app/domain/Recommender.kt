@@ -349,7 +349,7 @@ object Recommender {
 
     /**
      * "Buna benzer kitaplar" (kitap detayı): ortak temalar, aynı yazar, serinin devamı, eş-okuma ve kategori.
-     * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; aynı yazardan en çok [authorCap] kitap.
+     * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; her 20 öneride aynı yazardan en çok [authorCap] kitap.
      */
     fun similar(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int = 10): List<Recommendation> {
         val hidden = setOf(ReadingStatus.READ, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
@@ -397,15 +397,30 @@ object Recommender {
     @Volatile
     var authorCap: Int = 5
 
+    /** Yazar sınırının uygulandığı dilim uzunluğu (her 20 öneride en çok [authorCap]; KARARLAR #70). */
+    const val AUTHOR_WINDOW = 20
+
+    /**
+     * Çeşitlilik: sıra [AUTHOR_WINDOW]'lik dilimlerle doldurulur; her dilimde aynı yazardan en çok [authorCap] eser.
+     * Dilime sığmayan eser sırasını korur ve sonraki dilime geçer (KARARLAR #70, Ekrem: "Her 20'de 5 olsun").
+     */
     private fun diversify(list: List<Recommendation>, limit: Int): List<Recommendation> {
-        val perAuthor = HashMap<String, Int>()
         val result = ArrayList<Recommendation>()
-        for (r in list) {
-            val c = perAuthor[r.book.author] ?: 0
-            if (c >= authorCap) continue
-            perAuthor[r.book.author] = c + 1
-            result += r
-            if (result.size >= limit) break
+        val remaining = ArrayList(list)
+        while (remaining.isNotEmpty() && result.size < limit) {
+            val perAuthor = HashMap<String, Int>()
+            val slice = ArrayList<Recommendation>()
+            val iter = remaining.iterator()
+            while (iter.hasNext() && slice.size < AUTHOR_WINDOW && result.size + slice.size < limit) {
+                val r = iter.next()
+                val c = perAuthor[r.book.author] ?: 0
+                if (c >= authorCap) continue
+                perAuthor[r.book.author] = c + 1
+                slice += r
+                iter.remove()
+            }
+            if (slice.isEmpty()) break
+            result += slice
         }
         return result
     }
