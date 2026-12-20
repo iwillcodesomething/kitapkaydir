@@ -86,9 +86,9 @@ class GercekOkurTest {
         assertTrue("Test okuru en az 400 olmalı: ${test.size}", test.size >= 400)
         assertTrue("Gerçek okur recall@10 ≥ 0,33 olmalı: $modelli", modelli.r10 / modelli.n >= 0.33)
         assertTrue("Gerçek okur isabet@10 ≥ 0,55 olmalı: $modelli", modelli.hit10 / modelli.n >= 0.55)
-        // İlk 100 öneri (KARARLAR #69): ölçülen recall@100 0,616, isabet@100 0,871.
-        assertTrue("Gerçek okur recall@100 ≥ 0,60 olmalı: $modelli", modelli.r100 / modelli.n >= 0.60)
-        assertTrue("Gerçek okur isabet@100 ≥ 0,85 olmalı: $modelli", modelli.hit100 / modelli.n >= 0.85)
+        // İlk 100 öneri (KARARLAR #69, #70): ölçülen recall@100 0,651, isabet@100 0,889 (her 20'de 5 yazar sınırıyla).
+        assertTrue("Gerçek okur recall@100 ≥ 0,64 olmalı: $modelli", modelli.r100 / modelli.n >= 0.64)
+        assertTrue("Gerçek okur isabet@100 ≥ 0,87 olmalı: $modelli", modelli.hit100 / modelli.n >= 0.87)
         assertTrue("Model, motoru recall@10'da en az 0,13 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.13)
     }
 }
