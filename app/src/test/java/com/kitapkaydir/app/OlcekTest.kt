@@ -25,7 +25,10 @@ import java.time.ZoneId
 @Config(sdk = [34], application = Application::class)
 class OlcekTest {
 
-    private val bean = java.lang.management.ManagementFactory.getThreadMXBean()
+    // java.lang.management Android derleme yolunda yok; testler masaüstü JVM'de koştuğu için yansımayla alınır.
+    private val bean: Any = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)!!
+    private val cpuTime = Class.forName("java.lang.management.ThreadMXBean").getMethod("getCurrentThreadCpuTime")
+    private fun cpuNanos(): Long = cpuTime.invoke(bean) as Long
 
     /**
      * İş parçacığının işlemci süresi (ms) ortancası. CI'da testler paralel koştuğu için duvar saati çekirdek paylaşımına
@@ -37,11 +40,11 @@ class OlcekTest {
         val cpu = ArrayList<Double>()
         val w = ArrayList<Double>()
         repeat(n) {
-            val c0 = bean.currentThreadCpuTime
+            val c0 = cpuNanos()
             val t0 = System.nanoTime()
             f()
             w += (System.nanoTime() - t0) / 1e6
-            cpu += (bean.currentThreadCpuTime - c0) / 1e6
+            cpu += (cpuNanos() - c0) / 1e6
         }
         wall[name] = w.sorted()[n / 2]
         return cpu.sorted()[n / 2]
