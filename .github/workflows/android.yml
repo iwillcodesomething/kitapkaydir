@@ -309,7 +309,7 @@ jobs:
           MB=$(awk "BEGIN{printf \"%.2f\", $SIZE/1048576}")
           mkdir -p preview-reports
           printf '# AAB (V9)\n\n- Boyut: %s MB (%s bayt), bütçe 15 MB\n- İmza: %s\n' "$MB" "$SIZE" "$([ "${SIGNED:-0}" = 1 ] && echo gerçek anahtar || echo test anahtarı)" > preview-reports/aab-raporu.md
-          cat preview-reports/aab-raporu.md >> "$GITHUB_STEP_SUMMARY"
+          cat preview-reports/aab-raporu.md | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$SIZE" -le 15728640 ] || { echo "::error::AAB $MB MB, 15 MB bütçesini aşıyor"; exit 1; }
 
       # "Çalışan sürüm" ölçütü 2 (docs/SURUM.md): yayın APK'sı geçerli bir v2+ imzası taşır.

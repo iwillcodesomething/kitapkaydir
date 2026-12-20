@@ -27,7 +27,7 @@ bağımlılıklarıyla karşılaştırır: ağ kullanabilen her SDK burada olmal
 | `libs.ump` | Reklamla birlikte | Onay durumu | AB/İngiltere reklam onayı | Reklamla aynı |
 | `libs.firebase.auth` | Yalnızca `google-services.json` ile derlenirse; gruba katılınca ya da anonim katkı açılınca | Anonim, cihaza özel kimlik | Grup ve katkı için ad gerektirmeyen kimlik | Evet |
 | `libs.firebase.firestore` | Aynı | Grup: grup adı, takma ad, bu haftanın okuma günü/dakikası. Anonim katkı: okunan katalog kitaplarının kimlikleri (ad yok, not/tarih yok) | Okuma grupları, "okuyanlar bunu da okudu" | Evet; 13 yaş altında katkı yüklenmez |
-X
+| `libs.firebase.crashlytics` | Firebase varsa, yalnızca yayın sürümünde ve kullanıcı Ayarlar'da açtıysa (V9; varsayılan kapalı, 13 yaş altında kapalı) | Çökme yığını, cihaz modeli, uygulama sürümü | Hata düzeltme | Evet |
 
 ## Uygulamanın kendi ağ istekleri
 
