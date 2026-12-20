@@ -207,8 +207,10 @@ fun YearsCard(vm: AppViewModel, onOpenYear: (Int) -> Unit) {
     val years = state?.years.orEmpty()
     if (years.isEmpty()) return
     InsightCard(L.t("Yılım", "My year")) {
+        val child = com.kitapkaydir.app.domain.Ages.isChild(vm.settings.collectAsStateWithLifecycle().value.ageRange)
         Text(
-            L.t("Bir yılın okuma özetini aç ve paylaş.", "Open and share a year's reading summary."),
+            if (child) L.t("Bir yılın okuma özetini aç ve galeriye kaydet.", "Open a year's reading summary and save it to your gallery.")
+            else L.t("Bir yılın okuma özetini aç ve paylaş.", "Open and share a year's reading summary."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
