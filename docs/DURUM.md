@@ -9,7 +9,8 @@ V5 (veri güvenliği) taslak PR #26'da, 8/8 ölçüt (`docs/surumler/V5.md`); bi
 V6 (kişisel kütüphane) taslak PR #27'de, 8/8 ölçüt (`docs/surumler/V6.md`).
 V7 (okuma içgörüleri) taslak PR #28'de, 6/6 ölçüt (`docs/surumler/V7.md`).
 V8 (çocuk güvenliği ve gizlilik) taslak PR #29'da, 9/9 ölçüt; gerçek okur ölçümü kapı içinde hafif düştü (`docs/surumler/V8.md`, KARARLAR #74).
-**Sıradaki:** V9 — yayın hazırlığı (`docs/yol-haritasi/V9.md`), dal `v9-yayin-hazirligi`; Play Console gerektiren kısımlar Ekrem'de.
+V9'un hesap gerektirmeyen kısmı (AAB, hız, çökme günlüğü, geri bildirim, mağaza metinleri, kapalı test kılavuzu) taslak PR'da (`docs/surumler/V9.md`).
+**Sıradaki:** Ekrem: Play Console hesabı ve kapalı test (`docs/yayin/kapali-test.md`); V10 reklam birimi ve 1.0.0.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -26,7 +27,7 @@ V8 (çocuk güvenliği ve gizlilik) taslak PR #29'da, 9/9 ölçüt; gerçek okur
 | V6 | Kişisel kütüphane: raflar, notlar, alıntılar, tarihler, ISBN | `v6-kutuphane` (PR #27 taslak) | ✅ 8/8 ölçüt |
 | V7 | Okuma içgörüleri: yıllık hedef, "Yılım", takvim | `v7-icgoruler` (PR #28 taslak) | ✅ 6/6 ölçüt |
 | V8 | Çocuk güvenliği ve gizlilik | `v8-cocuk-guvenligi` (PR #29 taslak) | ✅ 9/9 ölçüt (gerçek okur −0,009, kapı içinde) |
-| V9 | Performans, kararlılık, AAB, mağaza hazırlığı — **kapalı test başlar** | — | ⬜ |
+| V9 | Performans, kararlılık, AAB, mağaza hazırlığı — **kapalı test başlar** | `v9-yayin-hazirligi` (taslak) | 🔄 hesap gerektirmeyen kısım hazır; kapalı test Ekrem'de |
 | V10 | Rahatsız etmeyen gelir ve 1.0.0 çıkış | — | ⬜ |
 
 ## Ölçüm geçmişi

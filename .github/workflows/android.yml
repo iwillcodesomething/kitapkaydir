@@ -236,6 +236,10 @@ jobs:
             --title "Önizleme (testler başarısız): ${GITHUB_REF_NAME} (${GITHUB_SHA::7})" \
             --notes "Testler başarısız; yalnızca ölçüm raporları."
 
+      - name: Mağaza metinleri denetimi (V9)
+        if: ${{ !cancelled() }}
+        run: python3 tools/store/validate.py docs/yayin/listeleme | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Ölçüm raporlarını koru
         run: |
           mkdir -p preview-reports

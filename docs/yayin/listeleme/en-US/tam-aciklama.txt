@@ -1,0 +1,21 @@
+KitapKaydır helps you log the books you've read in seconds and build a habit of reading a little every day.
+
+SWIPE AND LOG
+A catalog of more than 3,400 books comes with the app. Swipe cards to sort what you've read, what you want to read and what doesn't interest you. The six-book screen makes it quick to mark past reads.
+
+SUGGESTIONS FOR YOU
+Suggestions come from what you've read and from similarities learned from readers' public lists. Every suggestion says why: "readers of this also read", "same author", "same series".
+
+READING HABIT
+Daily and weekly goals, a forgiving reading streak, a session timer, the page you're on and an estimate of when you'll finish. A home screen widget and gentle reminders timed to when you usually read.
+
+PERSONAL LIBRARY
+Your own shelves, notes, favourite quotes and reading dates. Rereads are logged separately. Add books by scanning the barcode.
+
+MY YEAR
+A yearly book goal, a reading calendar and a summary of your year: books finished, pages, your favourite book. Share your summary as an image.
+
+PRIVACY AND CHILDREN
+No account needed; your records stay on your phone and are backed up daily. When under 13 is selected, books for adults, ads, online search and the share menu are turned off.
+
+Book information comes from Wikidata and Open Library.

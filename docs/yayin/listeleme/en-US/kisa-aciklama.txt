@@ -1,0 +1,1 @@
+Swipe to log the books you have read and build a reading habit. Works offline.
