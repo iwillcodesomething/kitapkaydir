@@ -74,6 +74,16 @@ class InsightsTest {
     }
 
     @Test
+    fun `sayfasi bilinmeyen kitapta oturum sayfasi esas`() {
+        val p = listOf(Period("d", ms(2026, 5, 1), ms(2026, 5, 3)))
+        val s = listOf(Session(ms(2026, 5, 1), 30, 40), Session(ms(2026, 5, 2), 30, 35))
+        assertEquals(75, Insights.year(2026, p, s, books, ist).pages)
+        // Sayfası bilinen kitapta kitabın sayfası (oturumda daha az kaydedildiyse).
+        assertEquals(160, Insights.year(2026, listOf(Period("a", ms(2026, 5, 1), ms(2026, 5, 3))), s, books, ist).pages)
+        rapor("Sayfa: sayfası bilinmeyen kitapta oturumlarda kaydedilen 75 sayfa; bilinen kitapta 160")
+    }
+
+    @Test
     fun `yil donumu ve saat dilimi`() {
         // 31 Aralık 2025 23:30 İstanbul = 20:30 UTC → 2025. 1 Ocak 2026 01:30 İstanbul = 31 Aralık 22:30 UTC.
         val p = listOf(

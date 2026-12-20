@@ -143,10 +143,10 @@ object Insights {
         val perMonth = IntArray(12)
         finished.forEach { perMonth[it.finishedOn.monthValue - 1]++ }
         val distinct = finished.map { it.book.id }.toSet().size
-        // Sayfa: bitirilen kitapların sayfası; sayfası bilinmeyen kitap için kaydedilen oturum sayfası eklenmez
-        // (çift sayım olmasın). Hiç bitirilen yoksa oturum sayfaları.
+        // Sayfa: bitirilen kitapların sayfa toplamı ile yıl içinde oturumlarda kaydedilen sayfadan büyüğü. İkisi
+        // aynı okumayı sayabildiği için toplanmaz; sayfa sayısı bilinmeyen kitaplarda oturum kaydı esas olur.
         val bookPages = finished.sumOf { it.book.pages ?: 0 }
-        val pages = if (finished.isEmpty()) yearSessions.sumOf { it.pagesRead } else bookPages
+        val pages = maxOf(bookPages, yearSessions.sumOf { it.pagesRead })
         val favourite = finished.filter { (it.book.rating ?: 0) > 0 }
             .maxWithOrNull(compareBy<Finished>({ it.book.rating ?: 0 }, { it.finishedOn }))
         val longest = finished.filter { it.book.pages != null }.maxWithOrNull(compareBy<Finished>({ it.book.pages ?: 0 }, { it.finishedOn }))
