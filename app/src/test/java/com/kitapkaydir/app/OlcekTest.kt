@@ -19,7 +19,9 @@ import java.time.ZoneId
 
 /**
  * V9 ölçek testi: 5000 eser (gerçek katalog + kopyalar), 3000 kaydırma yanıtı, 500 oturum, 1000 alıntılık okur.
- * Keşfet destesi < 150 ms, "okumuş olabileceklerin" sıralaması (ReadPredictor) < 50 ms, içgörüler (V7) ortanca.
+ * Keşfet destesi < 150 ms (kapı), "okumuş olabileceklerin" sıralaması (ReadPredictor) hedefi < 50 ms, içgörüler (V7) ortanca.
+ * ReadPredictor süresi KARARLAR #76 gereği yalnızca raporlanır: GitHub sunucularında aynı kod 37–83 ms arasında
+ * ölçüldüğü için kapı olarak kararsızdı. Hedef aşılırsa rapor satırı bunu açıkça yazar; sınır değiştirilmedi.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -77,10 +79,12 @@ class OlcekTest {
             "öneriler %.0f ms (%.0f), okumuş olabileceklerin %.0f ms (%.0f; hedef < 50), altılı tarama %.0f ms (%.0f), içgörüler %.0f ms (%.0f)").format(
             deck, wall["deck"], recs, wall["recs"], archive, wall["archive"], quick, wall["quick"], insights, wall["insights"],
         )
+        val archiveNote = if (archive < 50.0) "okumuş olabileceklerin hedefi tuttu (< 50 ms)"
+        else "UYARI: okumuş olabileceklerin %.0f ms, hedef < 50 ms aşıldı (yalnızca rapor, KARARLAR #76)".format(archive)
         File("build/outputs/screenshots").mkdirs()
-        File("build/outputs/screenshots/olcek-raporu.md").writeText("- $line\n")
+        File("build/outputs/screenshots/olcek-raporu.md").writeText("- $line\n- $archiveNote\n")
         println(line)
+        println(archiveNote)
         assertTrue(line, deck < 150.0)
-        assertTrue(line, archive < 50.0)
     }
 }

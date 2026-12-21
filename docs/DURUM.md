@@ -82,4 +82,4 @@ V9'un hesap gerektirmeyen kısmı (AAB, hız, çökme günlüğü, geri bildirim
 - [ ] Google Play geliştirici hesabı (kişisel; kimlik doğrulama). V7'de kapalı teste **en az 12 test kullanıcısı
       14 gün kesintisiz** gerekir — listeyi şimdiden topla.
 - [ ] AdMob hesabı ve uygulama/birim kimlikleri (V8). Firebase projesi isteğe bağlı (V5).
-- [ ] Gizlilik politikası için iletişim e-postası (V6).
+- [ ] Play Console mağaza kaydı için iletişim e-postası (gizlilik sayfası kişisel bilgi içermez, iletişim GitHub Issues; KARARLAR #76).

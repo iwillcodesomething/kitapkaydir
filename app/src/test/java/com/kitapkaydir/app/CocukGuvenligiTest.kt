@@ -287,12 +287,19 @@ class CocukGuvenligiTest {
             tr to listOf("Veri sorumlusu", "Çocuklar", "13 yaş altında", "Barkod", "Tüm verilerimi sil", "KVKK"),
             en to listOf("Data controller", "Children", "under 13", "barcode", "Delete all my data", "rights"),
         )) keys.forEach { k -> assertTrue("'$k' yok", html.contains(k, ignoreCase = true)) }
+        // Yayın öncesi: yer tutucu kalmadı, kişisel ad/e-posta yok, iletişim reponun Issues sayfası.
+        for (html in listOf(tr, en)) {
+            assertFalse("yer tutucu kaldı", Regex("""\[[^\]]*\]""").containsMatchIn(html))
+            assertFalse("taslak ibaresi kaldı", Regex("Taslak|Draft").containsMatchIn(html))
+            assertFalse("e-posta adresi olmamalı", Regex("""[\w.+-]+@[\w-]+\.[\w.]+""").containsMatchIn(html))
+            assertTrue("iletişim bağlantısı yok", "github.com/iwillcodesomething/kitapkaydir/issues" in html)
+        }
         L.override = "tr"
         val ozet = com.kitapkaydir.app.ui.screens.privacySummary(child = true)
         listOf("Hesap gerekmez", "Barkod", "13 yaş altı", "Tüm verilerimi sil", "Okuma grubunda").forEach { assertTrue("özette '$it' yok", it in ozet) }
         L.override = "en"
         val en2 = com.kitapkaydir.app.ui.screens.privacySummary(child = false)
         listOf("No account", "Barcode", "under 13", "Delete all my data").forEach { assertTrue("summary lacks '$it'", it in en2) }
-        rapor("Gizlilik: hosting/gizlilik.html ve privacy.html (karşılıklı bağlantılı, veri sorumlusu yer tutucu), Ayarlar → Gizlilik çevrim dışı özet TR/EN")
+        rapor("Gizlilik: hosting/gizlilik.html ve privacy.html (karşılıklı bağlantılı, yürürlük 21.12.2026, iletişim GitHub Issues, yer tutucu yok), Ayarlar → Gizlilik çevrim dışı özet TR/EN")
     }
 }
