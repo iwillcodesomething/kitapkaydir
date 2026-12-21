@@ -487,7 +487,10 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
 private fun FavoritesStep(vm: AppViewModel, onDone: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf(listOf<com.kitapkaydir.app.data.Book>()) }
-    val results = remember(query) { vm.searchFavorites(query) }
+    // Kitaplık ilk açılışta henüz toplanmıyor olabilir (StateFlow WhileSubscribed): burada toplanır ve yüklendikçe
+    // arama yenilenir. Önceden library.value boş kalıyor, "1984" gibi aramalar hiç sonuç vermiyordu.
+    val lib by vm.library.collectAsStateWithLifecycle()
+    val results = remember(query, lib) { vm.searchFavorites(query, lib.map { it.book }) }
     Page(
         title = L.t("En sevdiğin kitaplar hangileri?", "Which books do you love most?"),
         body = L.t("1–3 kitap ara ve seç. Sana uygun kitapları bulmamıza en çok bunlar yardım eder.", "Search and pick 1–3 books. They help us most in finding books for you."),

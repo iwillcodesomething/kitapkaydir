@@ -181,6 +181,19 @@ object ReadPredictor {
         preferred: Set<String> = emptySet(),
         quickScan: Boolean = false,
     ): List<Book> {
+        // Aynı eserin kayıtları tek kart (KARARLAR #78).
+        val (b, u) = Works.collapse(books, user)
+        return rankWorks(b, u, seed, ageRange, preferred, quickScan)
+    }
+
+    private fun rankWorks(
+        books: List<Book>,
+        user: Map<String, UserBook>,
+        seed: Long,
+        ageRange: String?,
+        preferred: Set<String>,
+        quickScan: Boolean,
+    ): List<Book> {
         val young = ageRange == "13–17" || ageRange == "18–24"
         val schoolPrior = if (young) 1.8 else 1.2
         val school = HashMap<String, Boolean>(books.size)
@@ -332,6 +345,7 @@ object ReadPredictor {
                 var s = 0.9 * (ln(1.0 + b.popularity) - 2.5) + (if (isSchool) schoolPrior else 0.0) +
                     (if (b.category in preferred) 1.0 else 0.0)
                 s += audiencePrior(b, ageRange)
+                s += TurkTanin.deckWeight * (TurkTanin.score(b) - 0.4)
                 s *= priorScale
                 for (f in features(b, isSchool, quickScan)) {
                     val sh = seen[f.key] ?: continue
