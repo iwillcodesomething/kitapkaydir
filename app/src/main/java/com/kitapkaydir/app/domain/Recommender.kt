@@ -233,6 +233,22 @@ object Recommender {
 
     @Volatile var popWeight = 0.5
 
+    /** Profille ilişkisiz eserde tanınırlık teriminin payı (KARARLAR #81). */
+    @Volatile var trUnrelated = 0.2
+
+    /**
+     * Tanınırlık terimi profille ilişkili eserlerde tam, ilişkisizlerde [trUnrelated] oranında etkir: ünlü ama okurun
+     * zevkine uzak kitaplar (Türk edebiyatı okuruna Gazap Üzümleri) öneriyi doldurmaz; ilişkili adaylar arasında ise
+     * Türk okurun tanıdığı öne geçer. Hiç sinyal yokken (ilk açılış, tercih yok) her eser ilişkili sayılır.
+     */
+    private fun trGate(book: Book, p: Profile, f: Fit, preferred: Set<String>): Double {
+        val anySignal = preferred.isNotEmpty() || p.category.values.any { it > 0 } || p.coread.isNotEmpty()
+        if (!anySignal) return 1.0
+        val related = book.category in preferred || (p.category[book.category] ?: 0.0) > 0.0 ||
+            (p.author[book.author] ?: 0.0) > 0.0 || (p.coread[book.id] ?: 0.0) > 0.05 || f.theme > 0.2
+        return if (related) 1.0 else trUnrelated
+    }
+
     private fun pop(book: Book): Double = kotlin.math.ln(1.0 + book.popularity)
 
     /** Sıralamayı günden güne hafifçe değiştiren, ama gün içinde sabit kalan küçük bir çeşitlilik değeri. */
@@ -326,7 +342,7 @@ object Recommender {
                     T_COOL to if (coolHit) -3.0 else 0.0,
                     T_POP to pop(book) * popWeight,
                     // Merkezlenmiş (−0,5): sıralamayı değiştirmez, ama açıklama seçiminde diğer terimleri ezmez.
-                    T_TR to (TurkTanin.score(book) - 0.5) * TurkTanin.recWeight,
+                    T_TR to (TurkTanin.capped(book) - 0.5) * TurkTanin.recWeight * trGate(book, p, f, preferred),
                     T_JITTER to jitter(book.id, seed),
                 )
                 val score = terms.values.sum()

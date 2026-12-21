@@ -69,10 +69,11 @@ oranı, tek tür payı, gizlenen okunanları bulma, eşleşmeyen yazımlar. Open
 | + aynı eser birleştirme | 0,53 | 0,27 / 0,17 | 0,600 | 8 | 0,638 |
 | + Türk önseli 2/1 | 0,72 | 0,38 | 0,644 | 9 | — |
 | **+ Türk önseli 8/4 (seçilen)** | **0,95** | **0,73 / 0,00** | **0,733** | **11** | **0,611** |
+| **8/4 + ilişkisiz esere %20 (son, KARARLAR #81)** | **0,95** | **0,66 / 0,00** | **0,667** | **11** | **0,617** |
 | Türk önseli 12/6 | 0,97 | 0,84 | 0,756 | 11 | 0,586 |
 | Türk önseli 24/12 | 0,99 | 1,00 | 0,778 | 14 | 0,508 |
 | 8/4, dil sayısı terimi yok | 0,94 | 0,78 | 0,622 | 11 | 0,600 |
 | 8/4 + her 20'de aynı türden ≤ 8 | 0,95 | 0,76 | 0,733 | 11 | 0,591 |
 
-Seçim gerekçesi: 8/4, Türk okur ölçütlerinin kazancının büyük kısmını alıyor; daha yüksek ağırlık öneriyi yalnızca en
+Seçim gerekçesi: 8/4 (son hâlinde profille ilişkisiz eserde %20, persona kuralları için), Türk okur ölçütlerinin kazancının büyük kısmını alıyor; daha yüksek ağırlık öneriyi yalnızca en
 ünlülere daraltıyor ve İngilizce okur ölçütünü hızla düşürüyor. Kesin karar Ekrem'in kör listesiyle (aşama 6).

@@ -88,7 +88,7 @@ class GercekOkurTest {
         assertTrue("Gerçek okur recall@10 ≥ 0,33 olmalı: $modelli", modelli.r10 / modelli.n >= 0.33)
         assertTrue("Gerçek okur isabet@10 ≥ 0,55 olmalı: $modelli", modelli.hit10 / modelli.n >= 0.55)
         // İlk 100 öneri (KARARLAR #69, #70): ölçülen recall@100 0,651, isabet@100 0,889 (her 20'de 5 yazar sınırıyla).
-        // KARARLAR #79: Türk okur tanınırlığı önseliyle ölçülen recall@100 0,611, isabet@100 0,856 (önce 0,642 / 0,886).
+        // KARARLAR #79, #81: Türk okur tanınırlığı önseliyle ölçülen recall@100 0,617, isabet@100 0,864 (önce 0,642 / 0,886).
         // Bu okurlar çoğunlukla İngilizce okuyor; düşüş bilinçli bir değiş tokuştur, eşik ölçülenin hemen altında kilitlidir.
         assertTrue("Gerçek okur recall@100 ≥ 0,60 olmalı: $modelli", modelli.r100 / modelli.n >= 0.60)
         assertTrue("Gerçek okur isabet@100 ≥ 0,85 olmalı: $modelli", modelli.hit100 / modelli.n >= 0.85)

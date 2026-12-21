@@ -345,7 +345,7 @@ object ReadPredictor {
                 var s = 0.9 * (ln(1.0 + b.popularity) - 2.5) + (if (isSchool) schoolPrior else 0.0) +
                     (if (b.category in preferred) 1.0 else 0.0)
                 s += audiencePrior(b, ageRange)
-                s += TurkTanin.deckWeight * (TurkTanin.score(b) - 0.4)
+                s += TurkTanin.deckWeight * (TurkTanin.capped(b) - 0.4)
                 s *= priorScale
                 for (f in features(b, isSchool, quickScan)) {
                     val sh = seen[f.key] ?: continue

@@ -21,7 +21,7 @@ import java.io.File
  * Tanınır = Türkçe Vikipedi maddesi ayda ≥ 100 görüntülenen eser; "adını duymadım" = Türkçe maddesi ayda < 5 ve
  * Vikipedi dil sayısı < 10. Senaryo herkese açıktır: ilk açılışta 3 sevilen kitap (Harry Potter ve Felsefe Taşı,
  * Sefiller, Bin Dokuz Yüz Seksen Dört). Eski motor (21 Aralık 2026, 0.19.0): öneri 0,72, Keşfet 1–100 0,69,
- * Keşfet 101–300 0,48. Yeni motor: 0,96 / 0,95 / 0,85.
+ * Keşfet 101–300 0,48. Yeni motor (KARARLAR #81): 0,96 / 0,94 / 0,79.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -44,7 +44,7 @@ class TurkOkurTest {
         println(satir)
         assertTrue("Öneri@100 tanınır ≥ 0,93: $satir", tanınır(oneri) >= 0.93)
         assertTrue("Keşfet 1–100 tanınır ≥ 0,92: $satir", tanınır(kesfet.take(100)) >= 0.92)
-        assertTrue("Keşfet 101–300 tanınır ≥ 0,80: $satir", tanınır(kesfet.drop(100).take(200)) >= 0.80)
+        assertTrue("Keşfet 101–300 tanınır ≥ 0,77: $satir", tanınır(kesfet.drop(100).take(200)) >= 0.77)
         assertTrue("Keşfet 101–300 duymadım ≤ 0,02: $satir", duymadım(kesfet.drop(100).take(200)) <= 0.02)
     }
 

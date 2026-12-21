@@ -20,6 +20,12 @@ object TurkTanin {
     /** "Okumuş olabileceklerin" destesinde tanınırlık önselinin ağırlığı (log-odds). */
     @Volatile var deckWeight = 4.0
 
+    /** Bu değerin üstündeki tanınırlık ek puan getirmez: terim az bilineni iter, ünlüyü kişisel sinyallerin önüne geçirmez. */
+    @Volatile var cap = 1.0
+
+    /** Motorların kullandığı, [cap] ile kırpılmış puan. */
+    fun capped(b: Book): Double = minOf(score(b), cap)
+
     val monthly: Map<String, Int> by lazy { load() }
 
     fun score(b: Book): Double {
