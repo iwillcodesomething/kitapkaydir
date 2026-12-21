@@ -63,15 +63,32 @@ object ReadPredictor {
 
     private data class Feat(val key: String, val weight: Double)
 
+    /**
+     * V9 hız: özellik anahtarları ("c:roman", "t:ask" …) her kitap için yeniden birleştirilmez; aynı dize nesnesi
+     * önbellekten gelir (karma kodu bir kez hesaplanır). Anahtarların metni ve sonuç aynıdır.
+     */
+    private class KeyCache(private val prefix: String) {
+        private val map = java.util.concurrent.ConcurrentHashMap<String, String>()
+        fun of(v: String): String = map.getOrPut(v) { prefix + v }
+    }
+    private val catKey = KeyCache("c:")
+    private val eraKey = KeyCache("e:")
+    private val themeKey = KeyCache("t:")
+    private val audKey = KeyCache("a:")
+    private val mCatKey = KeyCache("cat:")
+    private val mEraKey = KeyCache("era:")
+    private val mThemeKey = KeyCache("theme:")
+    private val popKeys = Array(10) { "p:$it" }
+
     private fun features(b: Book, school: Boolean, quickScan: Boolean): List<Feat> = buildList {
         // Altılı taramada seri/yazar soruları aynı popülerlik diliminden kümelenmiş gözlemler getirir.
         // Bu nedenle kişisel tür sinyaline daha fazla, dilim tekrarı sinyaline daha az ağırlık verilir.
-        add(Feat("c:" + b.category, if (quickScan) 2.5 else 1.7))
-        add(Feat("p:" + popBucket(b), if (quickScan) 1.0 else 1.5))
-        add(Feat("e:" + era(b), 0.6))
+        add(Feat(catKey.of(b.category), if (quickScan) 2.5 else 1.7))
+        add(Feat(popKeys[popBucket(b)], if (quickScan) 1.0 else 1.5))
+        add(Feat(eraKey.of(era(b)), 0.6))
         if (school) add(Feat("school", 1.0))
-        b.themeIds.take(3).forEach { add(Feat("t:$it", 0.3)) }
-        add(Feat("a:" + (b.audience ?: "-"), AUDIENCE_WEIGHT))
+        b.themeIds.take(3).forEach { add(Feat(themeKey.of(it), 0.3)) }
+        add(Feat(audKey.of(b.audience ?: "-"), AUDIENCE_WEIGHT))
     }
     /** Kitle (çocuk/genç/yetişkin/bilinmiyor) özelliğinin ağırlığı: kategori gibi okur başına öğrenilir. */
     private const val AUDIENCE_WEIGHT = 1.0
@@ -87,9 +104,18 @@ object ReadPredictor {
         }
     }
 
-    /** 13 yaş altı okura yetişkin kitlesi/yetişkin içerik işaretli kitap hiç gösterilmez. */
-    fun allowedFor(b: Book, ageRange: String?): Boolean =
-        ageRange != "7–12" || (!b.adult && b.audience != "yetiskin" && (b.minAge ?: 0) < 13)
+    /**
+     * Yaşa uygunluk (V8, KARARLAR #74):
+     * - 13 yaş altı (7–12): yetişkin içerik/kitle ve `minAge` ≥ 13 hiç gösterilmez; yaş sinyali olmayan eserlerden
+     *   yalnızca çocuk/genç kitlesi ve okul klasikleri (beyaz liste).
+     * - 13–17 ve yaş belirtilmemiş: yetişkin içerik işaretli eser gösterilmez (belirtilmemiş = 13–17 kuralları).
+     */
+    fun allowedFor(b: Book, ageRange: String?): Boolean = when (Ages.band(ageRange)) {
+        Ages.Band.CHILD -> !b.adult && b.audience != "yetiskin" && (b.minAge ?: 0) < 13 &&
+            (b.audience == "cocuk" || b.audience == "genc" || b.minAge != null || SchoolClassics.contains(b))
+        Ages.Band.TEEN, Ages.Band.UNKNOWN -> !b.adult
+        Ages.Band.ADULT -> true
+    }
 
 
     // Tek kartta tür/popülerlik/tema birlikte öğrenilir; ayrı oranların birbirini
@@ -98,11 +124,11 @@ object ReadPredictor {
 
     private fun modelFeatures(b: Book, school: Boolean): List<Pair<String, Double>> = buildList {
         add("bias" to 1.0)
-        add("cat:" + b.category to 1.0)
+        add(mCatKey.of(b.category) to 1.0)
         add("pop" to (ln(b.popularity + 2.0) - 3.0))
-        add("era:" + era(b) to 0.5)
+        add(mEraKey.of(era(b)) to 0.5)
         if (school) add("school" to 1.0)
-        b.themeIds.take(3).forEach { add("theme:" + it to 0.7) }
+        b.themeIds.take(3).forEach { add(mThemeKey.of(it) to 0.7) }
     }
 
     private fun modelPrior(b: Book, school: Boolean): Double =
@@ -201,19 +227,89 @@ object ReadPredictor {
         }
         // Komşuluk: aday, okunan kitaplara tema/yazar/tür bakımından ne kadar benziyor (okunmayanlara göre).
         val misses = shown.filter { !isHit(user.getValue(it.id)) }
-        fun sim(a: Book, h: Book): Double {
-            val ta = a.themeIds.take(4); val th = h.themeIds.take(4)
+        // V9 hız: kitabın tema/yazar/tür bilgisi bir kez tamsayı kimliklere çevrilir; benzerlik aynı formülle,
+        // aynı toplama sırasıyla hesaplanır (sonuç birebir aynı; 5000 eser + 3000 yanıtta sıralama ~10 kat hızlı).
+        val ids = HashMap<String, Int>()
+        fun idOf(x: String): Int = ids.getOrPut(x) { ids.size }
+        class Sig(val themes: IntArray, val author: Int, val category: Int)
+        val sigCache = HashMap<String, Sig>()
+        fun sigOf(b: Book): Sig = sigCache.getOrPut(b.id) {
+            Sig(b.themeIds.take(4).map { idOf("t:$it") }.toIntArray(), idOf("a:" + b.author), idOf("c:" + b.category))
+        }
+        fun sim(a: Sig, h: Sig): Double {
+            val ta = a.themes; val th = h.themes
             var x = 0.0
-            for ((i, t) in ta.withIndex()) { val j = th.indexOf(t); if (j >= 0) x += (1.0 - 0.15 * i) * (1.0 - 0.15 * j) }
+            for (i in ta.indices) {
+                var j = -1
+                for (k in th.indices) if (th[k] == ta[i]) { j = k; break }
+                if (j >= 0) x += (1.0 - 0.15 * i) * (1.0 - 0.15 * j)
+            }
             if (ta.isNotEmpty() && th.isNotEmpty()) x /= sqrt(ta.size.toDouble() * th.size)
             if (a.author == h.author) x += 0.6
             if (a.category == h.category) x += 0.15
             return x
         }
+        // Havuz dizini: ortak teması ya da yazarı olmayan bir kitapla benzerlik yalnızca tür eşleşmesidir (0,15 ya da 0),
+        // bu yüzden yalnız tema/yazar dizininden gelenler tek tek hesaplanır; gerisi sayılarak eklenir.
+        class Pool(val sigs: List<Sig>) {
+            val byTheme = HashMap<Int, IntArray>()
+            val byAuthor = HashMap<Int, IntArray>()
+            val catCount = HashMap<Int, Int>()
+            val mark = IntArray(sigs.size)
+            var stamp = 0
+            val buf = IntArray(sigs.size)
+            init {
+                val t = HashMap<Int, MutableList<Int>>()
+                val a = HashMap<Int, MutableList<Int>>()
+                sigs.forEachIndexed { i, g ->
+                    g.themes.forEach { th -> t.getOrPut(th) { ArrayList() }.add(i) }
+                    a.getOrPut(g.author) { ArrayList() }.add(i)
+                    catCount[g.category] = (catCount[g.category] ?: 0) + 1
+                }
+                t.forEach { (k, v) -> byTheme[k] = v.toIntArray() }
+                a.forEach { (k, v) -> byAuthor[k] = v.toIntArray() }
+            }
+        }
+        val hitPool by lazy { Pool(hits.map { sigOf(it) }) }
+        val missPool by lazy { Pool(misses.map { sigOf(it) }) }
+        fun top5Sum(b: Sig, pool: Pool): Double {
+            val top = DoubleArray(5) { Double.NEGATIVE_INFINITY }
+            fun offer(v: Double) {
+                if (v > top[4]) {
+                    var k = 4
+                    while (k > 0 && top[k - 1] < v) { top[k] = top[k - 1]; k-- }
+                    top[k] = v
+                }
+            }
+            // Tema ya da yazar ortak olan havuz kitapları (yinelenmeden) tek tek hesaplanır.
+            val st = ++pool.stamp
+            var n = 0
+            fun collect(list: IntArray?) {
+                if (list == null) return
+                for (i in list) if (pool.mark[i] != st) { pool.mark[i] = st; pool.buf[n++] = i }
+            }
+            for (t in b.themes) collect(pool.byTheme[t])
+            collect(pool.byAuthor[b.author])
+            var sameCatSpecial = 0
+            for (k in 0 until n) {
+                val o = pool.sigs[pool.buf[k]]
+                if (o.category == b.category) sameCatSpecial++
+                offer(sim(b, o))
+            }
+            val sameCatOthers = (pool.catCount[b.category] ?: 0) - sameCatSpecial
+            val zeroOthers = pool.sigs.size - n - sameCatOthers
+            repeat(minOf(5, sameCatOthers)) { offer(0.15) }
+            repeat(minOf(5, zeroOthers)) { offer(0.0) }
+            val count = n + sameCatOthers + zeroOthers
+            var sum = 0.0
+            for (k in 0 until minOf(5, count)) sum += top[k]
+            return sum
+        }
         fun knn(b: Book): Double {
             if (hits.isEmpty()) return 0.0
-            val hs = hits.map { sim(b, it) }.sortedDescending().take(5).sum() / 5.0
-            val ms = if (misses.isEmpty()) 0.0 else misses.map { sim(b, it) }.sortedDescending().take(5).sum() / 5.0
+            val sb = sigOf(b)
+            val hs = top5Sum(sb, hitPool) / 5.0
+            val ms = if (misses.isEmpty()) 0.0 else top5Sum(sb, missPool) / 5.0
             return hs - 0.5 * ms
         }
         val coread = HashMap<String, Double>()

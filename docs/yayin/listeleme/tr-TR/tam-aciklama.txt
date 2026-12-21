@@ -1,0 +1,21 @@
+KitapKaydır, okuduğun kitapları hızla kaydetmen ve her gün biraz okuma alışkanlığı kurman için tasarlandı.
+
+KAYDIR, KAYDET
+3.400'den fazla kitaptan oluşan katalog telefonunda gelir. Kartları kaydırarak okuduklarını, okumak istediklerini ve ilgini çekmeyenleri saniyeler içinde ayırırsın. Altılı tarama ekranı geçmişte okuduğun kitapları toplu işaretlemeni kolaylaştırır.
+
+SANA GÖRE ÖNERİLER
+Öneriler okuduklarından ve okurların herkese açık listelerinden öğrenilen benzerliklerden gelir. Her önerinin nedeni yazar: "Bunu okuyanlar şunu da okudu", "aynı yazar", "aynı seri".
+
+OKUMA ALIŞKANLIĞI
+Günlük ve haftalık hedef, affedici okuma serisi, okuma oturumu sayacı, kaldığın sayfa ve "bu hızla kaç günde biter" tahmini. Ana ekran widget'ı ve okuma saatine göre ayarlanan nazik hatırlatmalar.
+
+KİŞİSEL KÜTÜPHANE
+Kendi rafların, notların, sevdiğin alıntılar ve okuma tarihlerin. Yeniden okuduğun kitaplar ayrı kaydedilir. Barkodu okutarak kitap ekleyebilirsin.
+
+YILIM
+Yıllık kitap hedefi, okuma takvimi ve yılın özeti: bitirdiğin kitaplar, sayfa, en sevdiğin kitap. Özetini görsel olarak paylaşabilirsin.
+
+GİZLİLİK VE ÇOCUKLAR
+Hesap gerekmez; kayıtların telefonunda kalır ve her gün otomatik yedeklenir. 13 yaş altı seçildiğinde yetişkin kitapları, reklam, internet araması ve paylaşım menüsü kapanır.
+
+Kitap bilgileri Wikidata ve Open Library'den alınır.

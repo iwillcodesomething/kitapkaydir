@@ -72,10 +72,21 @@ fun LibraryScreen(
     val stats by vm.stats.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
+    // V6: kullanıcının rafları. Bir raf seçiliyken sekmeden bağımsız olarak o raftaki kitaplar görünür.
+    val userShelves by vm.shelves.collectAsStateWithLifecycle()
+    val membership by vm.shelfMembership.collectAsStateWithLifecycle()
+    var shelfId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val activeShelf = userShelves.firstOrNull { it.id == shelfId }
 
     val trCollator = Collator.getInstance(Locale.forLanguageTag("tr-TR"))
     val status = tabs[selected].first
-    val shelf = library.filter { it.status == status }
+    val shelf = if (activeShelf != null) {
+        library.filter { activeShelf.id in membership[it.book.id].orEmpty() }
+    } else {
+        library.filter { it.status == status }
+    }
     val filtered = if (query.isBlank()) {
         shelf.sortedWith { a, b -> trCollator.compare(a.book.title, b.book.title) }
     } else {
@@ -123,6 +134,25 @@ fun LibraryScreen(
                     placeholder = { Text(L.t("Kitap ya da yazar ara", "Search books or authors")) },
                     shape = MaterialTheme.shapes.medium,
                 )
+                if (userShelves.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(userShelves.size) { i ->
+                            val sh = userShelves[i]
+                            androidx.compose.material3.FilterChip(
+                                selected = sh.id == shelfId,
+                                onClick = { shelfId = if (sh.id == shelfId) null else sh.id },
+                                label = { Text("${sh.name} (${membership.count { sh.id in it.value }})") },
+                            )
+                        }
+                    }
+                    if (activeShelf != null) {
+                        Row {
+                            androidx.compose.material3.TextButton(onClick = { renaming = true }) { Text(L.t("Adını değiştir", "Rename")) }
+                            androidx.compose.material3.TextButton(onClick = { confirmDelete = true }) { Text(L.t("Rafı sil", "Delete shelf")) }
+                        }
+                    }
+                }
             }
         }
         if (filtered.isEmpty()) {
@@ -132,6 +162,7 @@ fun LibraryScreen(
                     title = if (query.isBlank()) L.t("Bu raf henüz boş", "This shelf is empty for now") else L.t("Sonuç bulunamadı", "No results"),
                     body = when {
                         query.isNotBlank() -> L.t("Farklı bir kelimeyle aramayı dene.", "Try a different word.")
+                        activeShelf != null -> L.t("Bir kitabın ayrıntısındaki \"Raflarım\" bölümünden bu rafa ekleyebilirsin.", "Add books to this shelf from \"My shelves\" on a book's page.")
                         status == ReadingStatus.READ -> L.t("Keşfet'teki \"Okuduklarımı ekle\" ile geçmişte okuduğun kitapları hızlıca kaydedebilirsin.", "Use \"Add books I've read\" in Discover to log past reads quickly.")
                         status == ReadingStatus.DROPPED -> L.t("Bıraktığın kitaplar burada durur. Bir kitabı bırakmak başarısızlık değil, doğru kitabı aramaktır.", "Books you drop live here. Dropping a book isn't failure; it's looking for the right one.")
                         else -> L.t("Keşfet ekranında kaydırdıkça burası dolacak.", "This fills up as you swipe in Discover.")
@@ -154,6 +185,27 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+    if (renaming && activeShelf != null) {
+        NameDialog(
+            title = L.t("Rafın adı", "Shelf name"),
+            initial = activeShelf.name,
+            onDismiss = { renaming = false },
+            onSave = { vm.renameShelf(activeShelf.id, it); renaming = false },
+        )
+    }
+    if (confirmDelete && activeShelf != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(L.t("\"${activeShelf.name}\" silinsin mi?", "Delete \"${activeShelf.name}\"?")) },
+            text = { Text(L.t("Yalnızca raf silinir; kitapların ve durumları kütüphanende kalır.", "Only the shelf is deleted; your books and their statuses stay.")) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { vm.deleteShelf(activeShelf.id); shelfId = null; confirmDelete = false }) {
+                    Text(L.t("Sil", "Delete"))
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(L.t("Vazgeç", "Cancel")) } },
+        )
     }
     val addLabel = L.t("Kitap ekle", "Add a book")
     ExtendedFloatingActionButton(

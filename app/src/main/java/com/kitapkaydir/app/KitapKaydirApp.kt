@@ -28,7 +28,10 @@ class KitapKaydirApp : Application() {
         super.onCreate()
         val prefs = Prefs(this)
         com.kitapkaydir.app.ui.L.override = prefs.settings.value.language
-        repository = LibraryRepository(AppDatabase.create(this), prefs)
+        repository = LibraryRepository(
+            AppDatabase.create(this), prefs,
+            backupDir = java.io.File(filesDir, com.kitapkaydir.app.data.LocalBackups.DIR),
+        )
         appScope.launch(Dispatchers.IO) {
             repository.installCatalog {
                 CatalogUpdater.newest(
@@ -38,12 +41,19 @@ class KitapKaydirApp : Application() {
             }
         }
         CatalogUpdater.schedule(this)
-        com.kitapkaydir.app.cloud.Cloud.initCrashReporting(this)
+        // V9: yerel çökme günlüğü (cihazda kalır); Firebase çökme raporu yalnızca kullanıcı açarsa.
+        com.kitapkaydir.app.diag.CrashLog.install(this)
+        appScope.launch {
+            repository.prefs.settings
+                .map { it.crashReports && !com.kitapkaydir.app.domain.Ages.isChild(it.ageRange) }
+                .distinctUntilChanged()
+                .collect { com.kitapkaydir.app.cloud.Cloud.initCrashReporting(this@KitapKaydirApp, it) }
+        }
         com.kitapkaydir.app.cloud.CoReading.loadLocal(this)
         // Anonim katkı onayı değiştikçe buluttaki listeyi güncelle ya da sil.
         appScope.launch {
             repository.prefs.settings
-                .map { it.dataConsent }
+                .map { it.dataConsent to com.kitapkaydir.app.domain.Ages.isChild(it.ageRange) }
                 .distinctUntilChanged()
                 .collect { runCatching { com.kitapkaydir.app.cloud.CoReading.sync(this@KitapKaydirApp, repository) } }
         }
@@ -65,5 +75,12 @@ class KitapKaydirApp : Application() {
                 .collect { com.kitapkaydir.app.widget.Widgets.refresh(this@KitapKaydirApp) }
         }
         runCatching { com.kitapkaydir.app.widget.MidnightWorker.schedule(this) }
+        // V5: kayıtlar değiştikçe (5 sn sakin kaldıktan sonra) bugünün yerel yedeği güncellenir; boşsa yazılmaz.
+        appScope.launch(Dispatchers.IO) {
+            combine(repository.sessions, repository.userBooks, repository.libraryChanges) { s, u, l -> listOf(s.size, s.firstOrNull()?.id, u.hashCode(), l) }
+                .distinctUntilChanged()
+                .debounce(5_000)
+                .collect { runCatching { repository.backupIfChanged() } }
+        }
     }
 }

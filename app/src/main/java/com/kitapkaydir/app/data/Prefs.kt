@@ -20,6 +20,8 @@ data class Settings(
     val momentPlace: String = "Evde",
     val remindersEnabled: Boolean = true,
     val weeklySummary: Boolean = false,
+    /** V9: Firebase çökme raporu yalnızca kullanıcı açarsa (varsayılan kapalı). */
+    val crashReports: Boolean = false,
     val dataConsent: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val cardBreak: Int = Prefs.DAILY_CARD_BREAK,
@@ -58,6 +60,7 @@ class Prefs(context: Context) {
         momentPlace = sp.getString("moment_place", null) ?: L.t("Evde", "At home"),
         remindersEnabled = sp.getBoolean("reminders", true),
         weeklySummary = sp.getBoolean("weekly_summary", false),
+        crashReports = sp.getBoolean("crash_reports", false),
         dataConsent = sp.getBoolean("data_consent", false),
         theme = runCatching { ThemeMode.valueOf(sp.getString("theme", "SYSTEM")!!) }.getOrDefault(ThemeMode.SYSTEM),
         cardBreak = sp.getInt("card_break", DAILY_CARD_BREAK),
@@ -78,6 +81,7 @@ class Prefs(context: Context) {
             .putString("moment_place", s.momentPlace)
             .putBoolean("reminders", s.remindersEnabled)
             .putBoolean("weekly_summary", s.weeklySummary)
+            .putBoolean("crash_reports", s.crashReports)
             .putBoolean("data_consent", s.dataConsent)
             .putString("theme", s.theme.name)
             .putInt("card_break", s.cardBreak)
@@ -95,6 +99,7 @@ class Prefs(context: Context) {
         sp.edit().clear().putLong(KEY_CATALOG_VERSION, catalog).putLong(KEY_START, LocalDate.now().toEpochDay()).apply()
         _settings.value = readSettings()
         _weeklyGoal.value = DEFAULT_GOAL
+        _yearlyGoal.value = 0
         _goalChosen.value = false
         _dailyGoal.value = readDailyGoal()
         _moments.value = readMoments()
@@ -107,6 +112,17 @@ class Prefs(context: Context) {
         sp.edit().putInt(KEY_GOAL, v).putBoolean(KEY_GOAL_CHOSEN, true).apply()
         _weeklyGoal.value = v
         _goalChosen.value = true
+    }
+
+    // ---- V7: yıllık kitap hedefi (0 = seçilmedi) ----
+
+    private val _yearlyGoal = MutableStateFlow(sp.getInt(KEY_YEARLY_GOAL, 0))
+    val yearlyGoal: StateFlow<Int> = _yearlyGoal.asStateFlow()
+
+    fun setYearlyGoal(books: Int) {
+        val v = books.coerceIn(0, 365)
+        sp.edit().putInt(KEY_YEARLY_GOAL, v).apply()
+        _yearlyGoal.value = v
     }
 
     // ---- V3: günlük hedef ve alışkanlık döngüsü ----
@@ -194,6 +210,7 @@ class Prefs(context: Context) {
 
     companion object {
         const val DEFAULT_GOAL = 5
+        const val KEY_YEARLY_GOAL = "yearly_goal"
         const val DAILY_CARD_BREAK = 30
         private const val KEY_GOAL = "weekly_goal"
         private const val KEY_GOAL_CHOSEN = "weekly_goal_chosen"

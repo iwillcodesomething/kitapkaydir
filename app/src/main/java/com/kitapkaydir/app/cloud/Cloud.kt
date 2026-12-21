@@ -31,10 +31,13 @@ object Cloud {
 
     fun currentUid(): String? = runCatching { FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
 
-    /** Çökme raporları yalnızca yayın sürümünde ve Firebase varsa toplanır. */
-    fun initCrashReporting(context: Context) {
+    /**
+     * Çökme raporları yalnızca yayın sürümünde, Firebase varsa ve kullanıcı Ayarlar'da açtıysa toplanır (V9;
+     * varsayılan kapalı). 13 yaş altında kapalı.
+     */
+    fun initCrashReporting(context: Context, enabled: Boolean) {
         if (!available(context)) return
-        runCatching { FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG) }
+        runCatching { FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(!BuildConfig.DEBUG && enabled) }
     }
 
     /** Hesabı ve buluttaki tüm izleri siler: anonim katkı belgesi, grup üyelikleri, kimlik. */

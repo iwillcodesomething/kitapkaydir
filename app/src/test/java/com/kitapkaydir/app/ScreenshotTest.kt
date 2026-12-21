@@ -42,6 +42,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -108,6 +110,16 @@ class ScreenshotTest {
                 }
                 d = d.plusDays(1)
             }
+            // V6/V7: raf, alıntı ve bu yıl bitirilmiş okumalar (Yılım ve yıllık hedef ekranları için).
+            val raf = repo.createShelf("Yaz tatili")!!
+            repo.setOnShelf("kucuk-prens", raf, true)
+            repo.addQuote("kucuk-prens", "İnsan yalnızca yüreğiyle iyi görebilir. Asıl görülmesi gereken gözle görülmez.", 72)
+            val yearStart = LocalDate.of(today.year, 1, 1)
+            listOf("kucuk-prens" to 10L, "hayvan-ciftligi" to 40L, "hp-felsefe-tasi" to 70L).forEach { (id, offset) ->
+                val start = yearStart.plusDays(offset).atTime(20, 0).atZone(zone).toInstant().toEpochMilli()
+                db.libraryDao().insertPeriod(com.kitapkaydir.app.data.ReadingPeriod(bookId = id, startedAt = start, finishedAt = start + 6 * 86_400_000L))
+            }
+            prefs.setYearlyGoal(12)
         }
         vm = AppViewModel(repo)
     }
@@ -184,6 +196,27 @@ class ScreenshotTest {
     @Test
     fun istatistikler() = shoot("11-istatistikler", waitText = "Son 8 hafta") {
         StatsScreen(vm, onBack = {})
+    }
+
+    @Test
+    fun yilim() = shoot("14-yilim", waitText = "kitap bitirdin") {
+        com.kitapkaydir.app.ui.screens.YearScreen(vm, year = LocalDate.now().year, onBack = {})
+    }
+
+    @Test
+    fun yilimKoyu() = shoot("15-yilim-koyu", waitText = "kitap bitirdin", dark = true) {
+        com.kitapkaydir.app.ui.screens.YearScreen(vm, year = LocalDate.now().year, onBack = {})
+    }
+
+    @Test
+    fun icgoruKartlari() = shoot("16-istatistik-icgoruler", waitText = "Okuma takvimi") {
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        ) {
+            com.kitapkaydir.app.ui.screens.YearlyGoalCard(vm)
+            com.kitapkaydir.app.ui.screens.ReadingCalendarCard(vm)
+            com.kitapkaydir.app.ui.screens.YearsCard(vm) {}
+        }
     }
 
     @Test

@@ -87,17 +87,15 @@ class MainActivity : ComponentActivity() {
         val repository = (application as KitapKaydirApp).repository
         // Reklam onayı ve SDK yalnızca ilk açılış rehberi bittikten sonra (rehberin üstüne form açılmasın).
         if (repository.prefs.settings.value.onboarded) {
-            // 13 yaş altı (7–12): reklam SDK'sı hiç başlatılmaz (kişiselleştirilmiş reklam yok); 13–17: "T" sınırı.
-            val age = repository.prefs.settings.value.ageRange
-            if (!com.kitapkaydir.app.domain.Ages.isChild(age)) {
-                com.kitapkaydir.app.ads.Ads.start(this, teen = com.kitapkaydir.app.domain.Ages.isMinor(age))
-            }
+            // V8: yaş bandına göre (domain/AdPolicy). 13 yaş altında SDK hiç başlamaz.
+            com.kitapkaydir.app.ads.Ads.start(this, repository.prefs.settings.value.ageRange)
         }
         setContent {
             val vm: AppViewModel = viewModel(
                 factory = viewModelFactory { initializer { AppViewModel(repository, cloudAvailable = com.kitapkaydir.app.cloud.Cloud.available(this@MainActivity)) } },
             )
             val settings by vm.settings.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(settings.ageRange) { com.kitapkaydir.app.ads.Ads.updateAge(settings.ageRange) }
             val dark = when (settings.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -115,6 +113,10 @@ class MainActivity : ComponentActivity() {
                         onRouteHandled = { pendingRoute.value = null },
                     )
                 }
+                // V5: kayıt yokken cihazda iyi bir yedek varsa (bozulma ya da silinme sonrası) geri yükleme önerilir.
+                androidx.compose.runtime.LaunchedEffect(Unit) { vm.checkRestoreOffer() }
+                val offer by vm.restoreOffer.collectAsStateWithLifecycle()
+                offer?.let { RestoreOfferDialog(it, onAnswer = vm::answerRestoreOffer) }
             }
         }
     }
@@ -282,7 +284,15 @@ internal fun AppRoot(
                 )
             }
             composable("stats") {
-                StatsScreen(vm = vm, onBack = { nav.popBackStack() })
+                StatsScreen(vm = vm, onBack = { nav.popBackStack() }, onOpenYear = { nav.navigate("yil/$it") })
+            }
+            composable("yil/{year}") { entry ->
+                com.kitapkaydir.app.ui.screens.YearScreen(
+                    vm = vm,
+                    year = entry.arguments?.getString("year")?.toIntOrNull() ?: java.time.LocalDate.now().year,
+                    onBack = { nav.popBackStack() },
+                    onOpenBook = { nav.navigate("book/$it") },
+                )
             }
             composable("add") {
                 AddBookScreen(
@@ -335,4 +345,23 @@ private fun TabContainer(content: @Composable () -> Unit) {
         // Telefonda tam genişlik; tablette içerik ortada ve en çok 840dp (V4: uyarlanabilir düzen).
         Box(Modifier.fillMaxHeight().widthIn(max = CONTENT_MAX_WIDTH)) { content() }
     }
+}
+
+/** V5: açılışta kurtarma önerisi. */
+@Composable
+private fun RestoreOfferDialog(entry: com.kitapkaydir.app.data.LocalBackups.Entry, onAnswer: (Boolean) -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { androidx.compose.material3.Text(L.t("Kayıtların geri yüklensin mi?", "Restore your records?")) },
+        text = {
+            androidx.compose.material3.Text(
+                L.t(
+                    "Bu telefonda okuma kaydı görünmüyor, ama ${entry.label} tarihli bir yedek var: ${entry.statuses} kitap durumu, ${entry.sessions} okuma oturumu.",
+                    "No reading records are showing on this phone, but there is a backup from ${entry.label}: ${entry.statuses} book statuses, ${entry.sessions} reading sessions.",
+                ),
+            )
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(true) }) { androidx.compose.material3.Text(L.t("Geri yükle", "Restore")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { onAnswer(false) }) { androidx.compose.material3.Text(L.t("Şimdi değil", "Not now")) } },
+    )
 }

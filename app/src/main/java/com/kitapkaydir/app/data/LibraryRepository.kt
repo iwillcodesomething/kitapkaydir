@@ -17,7 +17,16 @@ class LibraryRepository(
     val prefs: Prefs,
     /** V3: tarih hesapları için saat (testlerde sabit). */
     val clock: java.time.Clock = java.time.Clock.systemDefaultZone(),
+    /** V5: otomatik yerel yedeklerin dizini; null ise yedek alınmaz (eski testler). */
+    val backupDir: java.io.File? = null,
 ) {
+    /** V5: içe aktarmanın nasıl uygulanacağı. */
+    enum class ImportMode { MERGE, REPLACE }
+
+    /** V5 testleri için: içe aktarmada her yazmadan sonra çağrılır (yarıda kesilme benzetimi). */
+    @androidx.annotation.VisibleForTesting
+    internal var importFault: ((Int) -> Unit)? = null
+
     private val zone: ZoneId get() = clock.zone
 
     val books: Flow<List<Book>> = db.bookDao().observeAll()
@@ -100,6 +109,11 @@ class LibraryRepository(
             if (existing == null) db.userBookDao().moveTo(b.id, target) else db.userBookDao().delete(b.id)
             db.sessionDao().moveTo(b.id, target)
             db.swipeEventDao().moveTo(b.id, target)
+            // V6: raf, alıntı ve okuma tarihleri de katalog eserine taşınır (aynı rafta zaten varsa yinelenen silinir).
+            db.libraryDao().moveShelfBooks(b.id, target)
+            db.libraryDao().deleteShelfBooksOf(b.id)
+            db.libraryDao().moveQuotes(b.id, target)
+            db.libraryDao().movePeriods(b.id, target)
             db.bookDao().deleteById(b.id)
         }
     }
@@ -125,7 +139,17 @@ class LibraryRepository(
     suspend fun setAnalysis(id: String, themes: List<String>, pages: Int?, coverId: Long?) =
         db.bookDao().setAnalysis(id, themes.joinToString("|"), pages, coverId)
 
-    suspend fun findByIsbn(isbn: String): Book? = db.bookDao().findByIsbn(isbn)
+    /**
+     * V6: ISBN ile kitap. ISBN-10 ve ISBN-13 karşılıkları birlikte aranır; aday kayıtta numaranın tam olarak
+     * geçtiği doğrulanır (LIKE başka bir numaranın içinde geçen parçayı da bulabilirdi).
+     */
+    suspend fun findByIsbn(isbn: String): Book? {
+        val forms = com.kitapkaydir.app.domain.Isbn.forms(isbn).ifEmpty { listOfNotNull(com.kitapkaydir.app.domain.Isbn.clean(isbn)) }
+        for (f in forms) {
+            db.bookDao().findAllByIsbn(f).firstOrNull { b -> f in com.kitapkaydir.app.domain.Isbn.tokens(b.isbns) }?.let { return it }
+        }
+        return null
+    }
 
     /**
      * Çevrim içi gelen eserleri ekler; zaten olanları (aynı kimlik ya da aynı ad + yazar) atlar.
@@ -240,8 +264,100 @@ class LibraryRepository(
         last.bookId
     }
 
-    suspend fun setStatus(bookId: String, status: ReadingStatus) {
-        upsertStatus(bookId, status, db.userBookDao().get(bookId))
+    /** [trackDates] false: geçmişte okunmuş kitabın işaretlenmesi (ör. ilk açılıştaki sevilen kitaplar); tarih yazılmaz. */
+    suspend fun setStatus(bookId: String, status: ReadingStatus, trackDates: Boolean = true) = db.withTransaction {
+        val previous = db.userBookDao().get(bookId)
+        upsertStatus(bookId, status, previous)
+        if (trackDates) trackPeriod(bookId, previous?.statusEnum, status)
+    }
+
+    /**
+     * V6: okuma tarihleri. "Okuyorum"a geçiş açık bir okuma başlatır; "okudum"a geçiş açık okumayı bitirir, açık okuma
+     * yoksa bugün bitmiş bir okuma ekler (tarih ayrıntıdan düzeltilebilir). Keşfet/tarama işaretlemeleri tarih yazmaz.
+     */
+    private suspend fun trackPeriod(bookId: String, previous: ReadingStatus?, status: ReadingStatus, at: Long = now()) {
+        if (previous == status) return
+        val lib = db.libraryDao()
+        val open = lib.periodsFor(bookId).firstOrNull { it.finishedAt == null }
+        when (status) {
+            ReadingStatus.READING -> if (open == null) lib.insertPeriod(ReadingPeriod(bookId = bookId, startedAt = at, finishedAt = null))
+            ReadingStatus.READ ->
+                if (open != null) lib.upsertPeriod(open.copy(finishedAt = now()))
+                else lib.insertPeriod(ReadingPeriod(bookId = bookId, startedAt = null, finishedAt = now()))
+            else -> Unit
+        }
+    }
+
+    /** V6: okunmuş kitabı yeniden okumaya başla (yeni bir okuma kaydı). */
+    suspend fun reread(bookId: String) = db.withTransaction {
+        val previous = db.userBookDao().get(bookId)
+        upsertStatus(bookId, ReadingStatus.READING, previous)
+        val lib = db.libraryDao()
+        if (lib.periodsFor(bookId).none { it.finishedAt == null }) {
+            lib.insertPeriod(ReadingPeriod(bookId = bookId, startedAt = now(), finishedAt = null))
+        }
+    }
+
+    // ---- V6: raflar, alıntılar, okuma tarihleri ----
+
+    val shelves: Flow<List<Shelf>> = db.libraryDao().observeShelves()
+
+    /** Kitap → bulunduğu raf kimlikleri. */
+    val shelfMembership: Flow<Map<String, Set<Long>>> =
+        db.libraryDao().observeShelfBooks().map { list -> list.groupBy { it.bookId }.mapValues { e -> e.value.map { it.shelfId }.toSet() } }
+
+    val allPeriods: Flow<List<ReadingPeriod>> = db.libraryDao().observeAllPeriods()
+
+    val allQuotes: Flow<List<Quote>> = db.libraryDao().observeAllQuotes()
+
+    /** Yedek tetikleyicisi için: raf, alıntı ya da tarih değişince değişen özet. */
+    val libraryChanges: Flow<Int> = combine(shelves, db.libraryDao().observeShelfBooks(), allQuotes, allPeriods) { a, b, c, d ->
+        listOf(a, b, c, d).hashCode()
+    }
+
+    suspend fun createShelf(name: String): Long? {
+        val n = name.trim().take(40)
+        if (n.isEmpty()) return null
+        val lib = db.libraryDao()
+        return lib.shelves().firstOrNull { it.name.equals(n, ignoreCase = true) }?.id ?: lib.insertShelf(Shelf(name = n, createdAt = now()))
+    }
+
+    suspend fun renameShelf(id: Long, name: String) {
+        val n = name.trim().take(40)
+        if (n.isNotEmpty()) db.libraryDao().renameShelf(id, n)
+    }
+
+    suspend fun deleteShelf(id: Long) = db.withTransaction {
+        db.libraryDao().clearShelf(id)
+        db.libraryDao().deleteShelf(id)
+    }
+
+    suspend fun setOnShelf(bookId: String, shelfId: Long, on: Boolean) {
+        if (on) db.libraryDao().addToShelf(ShelfBook(shelfId, bookId, now())) else db.libraryDao().removeFromShelf(shelfId, bookId)
+    }
+
+    fun quotesFor(bookId: String): Flow<List<Quote>> = db.libraryDao().observeQuotes(bookId)
+
+    suspend fun addQuote(bookId: String, text: String, page: Int?): Long? {
+        val t = text.trim()
+        if (t.isEmpty()) return null
+        return db.libraryDao().insertQuote(Quote(bookId = bookId, text = t.take(2000), page = page?.takeIf { it > 0 }, createdAt = now()))
+    }
+
+    suspend fun deleteQuote(id: Long) = db.libraryDao().deleteQuote(id)
+
+    fun periodsFor(bookId: String): Flow<List<ReadingPeriod>> = db.libraryDao().observePeriods(bookId)
+
+    suspend fun updatePeriod(period: ReadingPeriod) = db.libraryDao().upsertPeriod(period)
+
+    suspend fun deletePeriod(id: Long) = db.libraryDao().deletePeriod(id)
+
+    private suspend fun clearLibraryTables() {
+        val lib = db.libraryDao()
+        lib.deleteAllShelfBooks()
+        lib.deleteAllShelves()
+        lib.deleteAllQuotes()
+        lib.deleteAllPeriods()
     }
 
     suspend fun clearStatus(bookId: String) = db.userBookDao().delete(bookId)
@@ -289,6 +405,8 @@ class LibraryRepository(
             )
             if (bookId != null) {
                 val current = db.userBookDao().get(bookId)
+                // V6: okuma oturumu açık bir okuma kaydı yoksa başlatır (başlangıç = oturumun başlangıcı).
+                if (current?.statusEnum != ReadingStatus.READ) trackPeriod(bookId, null, ReadingStatus.READING, at = startedAt)
                 val base = current ?: UserBook(bookId = bookId, status = ReadingStatus.READING.name, updatedAt = now())
                 db.userBookDao().upsert(
                     base.copy(
@@ -323,23 +441,93 @@ class LibraryRepository(
         return days to minutes
     }
 
-    suspend fun exportJson(): String =
-        DataPorter.exportJson(db.bookDao().all(), db.userBookDao().all(), db.sessionDao().all())
+    suspend fun exportJson(): String {
+        val lib = db.libraryDao()
+        return DataPorter.exportJson(
+            db.bookDao().all(), db.userBookDao().all(), db.sessionDao().all(),
+            library = DataPorter.LibraryData(lib.shelves(), lib.shelfBooks(), lib.quotes(), lib.periods()),
+        )
+    }
 
-    suspend fun exportCsv(): String = DataPorter.exportCsv(db.bookDao().all(), db.userBookDao().all())
+    suspend fun exportCsv(): String = DataPorter.exportCsvFile(db.bookDao().all(), db.userBookDao().all())
 
-    /** Yedeği içe aktarır; mevcut kayıtların üzerine yazar, oturumları tekrar eklemez. Eklenen durum sayısını döndürür. */
-    suspend fun importJson(text: String): Int {
+    /**
+     * Yedeği içe aktarır ve eklenen durum sayısını döndürür. Tek transaction: herhangi bir hata olursa veritabanı
+     * işlem öncesiyle aynı kalır (V5).
+     *  - [ImportMode.MERGE]: mevcut kayıtların üzerine yazar, oturumları tekrar eklemez.
+     *  - [ImportMode.REPLACE]: önce güvenlik yedeği alır, sonra kişisel kayıtları yedektekilerle değiştirir.
+     */
+    suspend fun importJson(text: String, mode: ImportMode = ImportMode.MERGE): Int {
         val data = DataPorter.parseJson(text)
+        if (mode == ImportMode.REPLACE) backupDir?.let { LocalBackups.saveSafety(it, System.currentTimeMillis(), exportJson()) }
         return db.withTransaction {
-            data.books.forEach { db.bookDao().upsert(it) }
+            var writes = 0
+            fun step() {
+                writes++
+                importFault?.invoke(writes)
+            }
+            if (mode == ImportMode.REPLACE) {
+                db.userBookDao().deleteAll()
+                db.sessionDao().deleteAll()
+                db.bookDao().deleteUserAdded()
+                clearLibraryTables()
+            }
+            data.books.forEach { db.bookDao().upsert(it); step() }
             val known = db.bookDao().all().map { it.id }.toSet()
             val statuses = data.statuses.filter { it.bookId in known }
-            statuses.forEach { db.userBookDao().upsert(it) }
+            statuses.forEach { db.userBookDao().upsert(it); step() }
             val existing = db.sessionDao().all().map { it.bookId to it.startedAt }.toSet()
-            data.sessions.filter { (it.bookId to it.startedAt) !in existing }.forEach { db.sessionDao().insert(it) }
+            data.sessions.filter { (it.bookId to it.startedAt) !in existing }.forEach { db.sessionDao().insert(it); step() }
+            // V6: raflar ada göre birleşir; alıntı ve okuma tarihleri yinelenmeden eklenir.
+            val lib = db.libraryDao()
+            val shelfIds = HashMap<Long, Long>()
+            val byName = lib.shelves().associateBy { it.name }
+            data.shelves.forEach { sh ->
+                shelfIds[sh.id] = byName[sh.name]?.id ?: lib.insertShelf(sh.copy(id = 0)).also { step() }
+            }
+            data.shelfBooks.forEach { sb ->
+                val sid = shelfIds[sb.shelfId] ?: return@forEach
+                if (sb.bookId in known) { lib.addToShelf(sb.copy(shelfId = sid)); step() }
+            }
+            val quoteKeys = lib.quotes().map { Triple(it.bookId, it.text, it.createdAt) }.toHashSet()
+            data.quotes.filter { it.bookId in known && Triple(it.bookId, it.text, it.createdAt) !in quoteKeys }
+                .forEach { lib.insertQuote(it.copy(id = 0)); step() }
+            val periodKeys = lib.periods().map { Triple(it.bookId, it.startedAt, it.finishedAt) }.toHashSet()
+            data.periods.filter { it.bookId in known && Triple(it.bookId, it.startedAt, it.finishedAt) !in periodKeys }
+                .forEach { lib.insertPeriod(it.copy(id = 0)); step() }
             statuses.size
         }
+    }
+
+    /** V5: kişisel kayıt (durum ya da oturum) var mı? */
+    suspend fun hasPersonalData(): Boolean =
+        db.userBookDao().all().isNotEmpty() || db.sessionDao().all().isNotEmpty() || db.libraryDao().quotes().isNotEmpty()
+
+    /** V5: bugünün otomatik yedeğini gerekiyorsa yazar (içerik değiştiyse, boş değilse). */
+    suspend fun backupIfChanged(today: LocalDate = LocalDate.now(clock)): Boolean {
+        val dir = backupDir ?: return false
+        return LocalBackups.saveDaily(dir, today, exportJson())
+    }
+
+    /** V5: cihazdaki otomatik yedekler, en yeni önce. */
+    fun localBackups(): List<LocalBackups.Entry> = backupDir?.let { LocalBackups.list(it) }.orEmpty()
+
+    /** V5: kayıt yokken geri yüklemeye değer bir yedek varsa onu döndürür (bozulma/silinme sonrası kurtarma). */
+    suspend fun restoreOffer(): LocalBackups.Entry? {
+        val dir = backupDir ?: return null
+        if (hasPersonalData()) return null
+        return LocalBackups.latestUseful(dir)
+    }
+
+    suspend fun restoreLocal(entry: LocalBackups.Entry, mode: ImportMode): Int = importJson(entry.file.readText(), mode)
+
+    /**
+     * V5: veritabanı yeniden kurulduysa katalog kurulumu bitene kadar bekler (en çok [timeoutMs]); yoksa katalog
+     * eserlerine ait durumlar içe aktarmada "bilinmeyen kitap" sayılıp düşerdi.
+     */
+    suspend fun awaitCatalog(timeoutMs: Long = 30_000) {
+        val until = System.currentTimeMillis() + timeoutMs
+        while (db.bookDao().count() < 100 && System.currentTimeMillis() < until) kotlinx.coroutines.delay(250)
     }
 
     /** Hesap ve veri silme: tüm kişisel veriler ve ayarlar silinir, katalog kalır. */
@@ -349,7 +537,10 @@ class LibraryRepository(
             db.sessionDao().deleteAll()
             db.swipeEventDao().deleteAll()
             db.bookDao().deleteUserAdded()
+            clearLibraryTables()
         }
+        // V5: cihazdaki otomatik yedekler de kişisel veridir; "tüm verilerimi sil" onları da siler.
+        backupDir?.let { LocalBackups.deleteAll(it) }
         prefs.resetPersonal()
     }
 

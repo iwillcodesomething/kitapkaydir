@@ -12,6 +12,7 @@ import com.kitapkaydir.app.data.ReadingSession
 import com.kitapkaydir.app.data.ReadingStatus
 import com.kitapkaydir.app.data.SwipeMode
 import com.kitapkaydir.app.data.UserBook
+import com.kitapkaydir.app.data.themeIds
 import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.domain.Recommendation
 import com.kitapkaydir.app.domain.Recommender
@@ -371,7 +372,35 @@ class AppViewModel(
 
     suspend fun exportJson(): String = repo.exportJson()
     suspend fun exportCsv(): String = repo.exportCsv()
-    suspend fun importJson(text: String): Int = repo.importJson(text)
+    suspend fun importJson(text: String, mode: LibraryRepository.ImportMode = LibraryRepository.ImportMode.MERGE): Int =
+        repo.importJson(text, mode)
+
+    /** V5: cihazdaki otomatik yedekler. */
+    suspend fun localBackups(): List<com.kitapkaydir.app.data.LocalBackups.Entry> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.localBackups() }
+
+    suspend fun restoreLocal(entry: com.kitapkaydir.app.data.LocalBackups.Entry, mode: LibraryRepository.ImportMode): Int =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.restoreLocal(entry, mode) }
+
+    /** V5: kayıt yokken bulunan son iyi yedek (açılışta kurtarma önerisi); kullanıcı yanıtlayınca null. */
+    val restoreOffer = kotlinx.coroutines.flow.MutableStateFlow<com.kitapkaydir.app.data.LocalBackups.Entry?>(null)
+
+    fun checkRestoreOffer() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { restoreOffer.value = runCatching { repo.restoreOffer() }.getOrNull() }
+    }
+
+    fun answerRestoreOffer(restore: Boolean) {
+        val entry = restoreOffer.value ?: return
+        restoreOffer.value = null
+        if (restore) {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    repo.awaitCatalog()
+                    repo.restoreLocal(entry, LibraryRepository.ImportMode.MERGE)
+                }
+            }
+        }
+    }
 
     fun deleteAllData(onDone: () -> Unit) {
         viewModelScope.launch {
@@ -392,7 +421,7 @@ class AppViewModel(
     fun markFavorite(book: Book, on: Boolean) {
         viewModelScope.launch {
             if (on) {
-                repo.setStatus(book.id, ReadingStatus.READ)
+                repo.setStatus(book.id, ReadingStatus.READ, trackDates = false)
                 repo.setRating(book.id, 5)
             } else {
                 repo.clearStatus(book.id)
@@ -538,7 +567,8 @@ class AppViewModel(
     fun searchOnline(query: String) {
         searchJob?.cancel()
         val q = query.trim()
-        if (q.length < 3 || !repo.prefs.settings.value.onlineDiscovery) {
+        // V8: 13 yaş altında internetten kitap aranmaz (sonuçların yaş sinyali yok).
+        if (q.length < 3 || !repo.prefs.settings.value.onlineDiscovery || !com.kitapkaydir.app.domain.Ages.canSearchOnline(repo.prefs.settings.value.ageRange)) {
             _onlineSearch.value = OnlineSearchState(query = q)
             return
         }
@@ -629,9 +659,9 @@ class AppViewModel(
 
     /** Kitap detayındaki "Buna benzer kitaplar". */
     fun similarTo(bookId: String): kotlinx.coroutines.flow.Flow<List<com.kitapkaydir.app.domain.Recommendation>> =
-        combine(repo.books, userBooks) { books, user ->
+        combine(repo.books, userBooks, repo.prefs.settings) { books, user, st ->
             val target = books.firstOrNull { it.id == bookId } ?: return@combine emptyList()
-            Recommender.similar(target, books, user)
+            Recommender.similar(target, books, user, ageRange = st.ageRange)
         }
 
     private val _rateCandidate = MutableStateFlow<Book?>(null)
@@ -882,6 +912,87 @@ class AppViewModel(
         viewModelScope.launch { repo.setNote(bookId, note) }
     }
 
+    // ---- V7: okuma içgörüleri (hesaplar domain/Insights.kt'de, cihazda) ----
+
+    val yearlyGoal: StateFlow<Int> = repo.prefs.yearlyGoal
+
+    fun setYearlyGoal(books: Int) = repo.prefs.setYearlyGoal(books)
+
+    private val insightInputs = combine(library, sessions, repo.allPeriods) { lib, ses, per ->
+        val books = lib.associate { b ->
+            b.book.id to com.kitapkaydir.app.domain.Insights.BookInfo(
+                id = b.book.id, title = b.book.title, author = b.book.author, category = b.book.category,
+                pages = b.book.pages, themes = b.book.themeIds, rating = b.user?.rating,
+            )
+        }
+        Triple(
+            books,
+            per.map { com.kitapkaydir.app.domain.Insights.Period(it.bookId, it.startedAt, it.finishedAt) },
+            ses.map { com.kitapkaydir.app.domain.Insights.Session(it.startedAt, it.minutes, it.pagesRead) },
+        )
+    }
+
+    data class InsightsState(
+        val goal: com.kitapkaydir.app.domain.Insights.GoalProgress,
+        val calendar: com.kitapkaydir.app.domain.Insights.Calendar,
+        val years: List<Int>,
+    )
+
+    val insights: StateFlow<InsightsState?> =
+        combine(insightInputs, repo.prefs.yearlyGoal) { (books, periods, ses), goal ->
+            val zone = java.time.ZoneId.systemDefault()
+            val today = LocalDate.now(zone)
+            InsightsState(
+                goal = com.kitapkaydir.app.domain.Insights.goal(today.year, goal, today, periods, books, zone),
+                calendar = com.kitapkaydir.app.domain.Insights.calendar(ses, today, zone),
+                years = com.kitapkaydir.app.domain.Insights.years(periods, ses, zone),
+            )
+        }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun yearSummary(year: Int): StateFlow<com.kitapkaydir.app.domain.Insights.YearSummary?> =
+        insightInputs.map { (books, periods, ses) ->
+            com.kitapkaydir.app.domain.Insights.year(year, periods, ses, books, java.time.ZoneId.systemDefault())
+        }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // ---- V6: raflar, alıntılar, okuma tarihleri ----
+
+    val shelves: StateFlow<List<com.kitapkaydir.app.data.Shelf>> =
+        repo.shelves.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val shelfMembership: StateFlow<Map<String, Set<Long>>> =
+        repo.shelfMembership.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun createShelf(name: String, addBookId: String? = null) {
+        viewModelScope.launch {
+            val id = repo.createShelf(name) ?: return@launch
+            if (addBookId != null) repo.setOnShelf(addBookId, id, true)
+        }
+    }
+
+    fun renameShelf(id: Long, name: String) { viewModelScope.launch { repo.renameShelf(id, name) } }
+
+    fun deleteShelf(id: Long) { viewModelScope.launch { repo.deleteShelf(id) } }
+
+    fun setOnShelf(bookId: String, shelfId: Long, on: Boolean) { viewModelScope.launch { repo.setOnShelf(bookId, shelfId, on) } }
+
+    fun quotesFor(bookId: String): StateFlow<List<com.kitapkaydir.app.data.Quote>> =
+        repo.quotesFor(bookId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addQuote(bookId: String, text: String, page: Int?) { viewModelScope.launch { repo.addQuote(bookId, text, page) } }
+
+    fun deleteQuote(id: Long) { viewModelScope.launch { repo.deleteQuote(id) } }
+
+    fun periodsFor(bookId: String): StateFlow<List<com.kitapkaydir.app.data.ReadingPeriod>> =
+        repo.periodsFor(bookId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun updatePeriod(period: com.kitapkaydir.app.data.ReadingPeriod) { viewModelScope.launch { repo.updatePeriod(period) } }
+
+    fun deletePeriod(id: Long) { viewModelScope.launch { repo.deletePeriod(id) } }
+
+    fun reread(bookId: String) { viewModelScope.launch { repo.reread(bookId) } }
+
     /** Önce yerel katalog, bulunamazsa Open Library'ye tek ISBN sorgusu (Yönerge v2, 6.5). */
     fun lookupIsbn(raw: String, onResult: (IsbnLookup) -> Unit) {
         val isbn = OpenLibraryClient.normalizeIsbn(raw)
@@ -893,6 +1004,10 @@ class AppViewModel(
             val local = repo.findByIsbn(isbn)
             val result = when {
                 local != null -> IsbnLookup.InCatalog(local.id)
+                // V6: sağlama basamağı tutmayan numara (yazım hatası) internete sorulmaz.
+                com.kitapkaydir.app.domain.Isbn.forms(isbn).isEmpty() -> IsbnLookup.Invalid
+                // V8: 13 yaş altında internete sorulmaz; elle ekleme formu ISBN dolu açılır.
+                !com.kitapkaydir.app.domain.Ages.canSearchOnline(repo.prefs.settings.value.ageRange) -> IsbnLookup.NotFound(isbn)
                 else -> try {
                     OpenLibraryClient.lookup(isbn)?.let { IsbnLookup.Found(isbn, it) } ?: IsbnLookup.NotFound(isbn)
                 } catch (e: java.io.IOException) {

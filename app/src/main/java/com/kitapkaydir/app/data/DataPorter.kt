@@ -10,14 +10,29 @@ import org.json.JSONObject
 object DataPorter {
 
     const val FORMAT = "kitapkaydir-yedek"
-    const val FORMAT_VERSION = 1
+    /** 2 = V6: raflar, alıntılar ve okuma tarihleri de yedeğe girer. Sürüm 1 yedekleri okunmaya devam eder. */
+    const val FORMAT_VERSION = 2
 
-    fun exportJson(books: List<Book>, userBooks: List<UserBook>, sessions: List<ReadingSession>): String {
+    /** V6 kişisel kütüphane verisi. */
+    data class LibraryData(
+        val shelves: List<Shelf> = emptyList(),
+        val shelfBooks: List<ShelfBook> = emptyList(),
+        val quotes: List<Quote> = emptyList(),
+        val periods: List<ReadingPeriod> = emptyList(),
+    )
+
+    fun exportJson(
+        books: List<Book>,
+        userBooks: List<UserBook>,
+        sessions: List<ReadingSession>,
+        exportedAt: Long = System.currentTimeMillis(),
+        library: LibraryData = LibraryData(),
+    ): String {
         val byId = books.associateBy { it.id }
         val root = JSONObject()
         root.put("format", FORMAT)
         root.put("formatVersion", FORMAT_VERSION)
-        root.put("exportedAt", System.currentTimeMillis())
+        root.put("exportedAt", exportedAt)
         root.put(
             "userBooks",
             JSONArray().apply {
@@ -80,6 +95,51 @@ object DataPorter {
                 }
             },
         )
+        root.put(
+            "shelves",
+            JSONArray().apply {
+                library.shelves.forEach { sh ->
+                    put(JSONObject().apply { put("id", sh.id); put("name", sh.name); put("createdAt", sh.createdAt) })
+                }
+            },
+        )
+        root.put(
+            "shelfBooks",
+            JSONArray().apply {
+                library.shelfBooks.forEach { sb ->
+                    put(JSONObject().apply { put("shelfId", sb.shelfId); put("bookId", sb.bookId); put("addedAt", sb.addedAt) })
+                }
+            },
+        )
+        root.put(
+            "quotes",
+            JSONArray().apply {
+                library.quotes.forEach { q ->
+                    put(
+                        JSONObject().apply {
+                            put("bookId", q.bookId)
+                            put("text", q.text)
+                            put("page", q.page ?: JSONObject.NULL)
+                            put("createdAt", q.createdAt)
+                        },
+                    )
+                }
+            },
+        )
+        root.put(
+            "readingPeriods",
+            JSONArray().apply {
+                library.periods.forEach { p ->
+                    put(
+                        JSONObject().apply {
+                            put("bookId", p.bookId)
+                            put("startedAt", p.startedAt ?: JSONObject.NULL)
+                            put("finishedAt", p.finishedAt ?: JSONObject.NULL)
+                        },
+                    )
+                }
+            },
+        )
         return root.toString(2)
     }
 
@@ -98,10 +158,21 @@ object DataPorter {
         return sb.toString()
     }
 
+    /** Dosyaya yazılacak CSV: UTF-8 BOM ile başlar, Excel Türkçe karakterleri doğru açar (V5). */
+    fun exportCsvFile(books: List<Book>, userBooks: List<UserBook>): String = "\uFEFF" + exportCsv(books, userBooks)
+
     private fun csv(value: String): String =
         if (value.any { it == ',' || it == '"' || it == '\n' }) "\"" + value.replace("\"", "\"\"") + "\"" else value
 
-    data class Imported(val books: List<Book>, val statuses: List<UserBook>, val sessions: List<ReadingSession>)
+    data class Imported(
+        val books: List<Book>,
+        val statuses: List<UserBook>,
+        val sessions: List<ReadingSession>,
+        val shelves: List<Shelf> = emptyList(),
+        val shelfBooks: List<ShelfBook> = emptyList(),
+        val quotes: List<Quote> = emptyList(),
+        val periods: List<ReadingPeriod> = emptyList(),
+    )
 
     private fun JSONObject.str(k: String): String? = if (!has(k) || isNull(k)) null else getString(k)
     private fun JSONObject.int(k: String): Int? = if (!has(k) || isNull(k)) null else getInt(k)
@@ -118,6 +189,10 @@ object DataPorter {
             throw IllegalArgumentException("Dosya okunamadı")
         }
         require(root.optString("format") == FORMAT) { "Bu bir KitapKaydır yedeği değil" }
+        // V5: daha yeni bir sürümün yedeği sessizce yarım yüklenmez.
+        require(root.optInt("formatVersion", 1) <= FORMAT_VERSION) {
+            "Bu yedek uygulamanın daha yeni bir sürümüyle alınmış; önce uygulamayı güncelle."
+        }
 
         val books = root.optJSONArray("userBooks").objects().map { o ->
             Book(
@@ -166,6 +241,19 @@ object DataPorter {
                 mood = o.int("mood"),
             )
         }
-        return Imported(books, statuses, sessions)
+        // V6 (formatVersion 2): sürüm 1 yedeklerinde bu alanlar yoktur, boş liste olarak okunur.
+        val shelves = root.optJSONArray("shelves").objects().map { o ->
+            Shelf(id = o.getLong("id"), name = o.getString("name").trim().take(40), createdAt = o.optLong("createdAt", 0L))
+        }.filter { it.name.isNotEmpty() }
+        val shelfBooks = root.optJSONArray("shelfBooks").objects().map { o ->
+            ShelfBook(shelfId = o.getLong("shelfId"), bookId = o.getString("bookId"), addedAt = o.optLong("addedAt", 0L))
+        }
+        val quotes = root.optJSONArray("quotes").objects().map { o ->
+            Quote(bookId = o.getString("bookId"), text = o.getString("text"), page = o.int("page"), createdAt = o.optLong("createdAt", 0L))
+        }.filter { it.text.isNotBlank() }
+        val periods = root.optJSONArray("readingPeriods").objects().map { o ->
+            ReadingPeriod(bookId = o.getString("bookId"), startedAt = o.long("startedAt"), finishedAt = o.long("finishedAt"))
+        }
+        return Imported(books, statuses, sessions, shelves, shelfBooks, quotes, periods)
     }
 }

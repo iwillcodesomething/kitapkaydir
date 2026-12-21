@@ -37,6 +37,9 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE isbns LIKE '%' || :isbn || '%' LIMIT 1")
     suspend fun findByIsbn(isbn: String): Book?
 
+    @Query("SELECT * FROM books WHERE isbns LIKE '%' || :isbn || '%' ORDER BY CASE source WHEN 'catalog' THEN 0 ELSE 1 END LIMIT 20")
+    suspend fun findAllByIsbn(isbn: String): List<Book>
+
     @Query("SELECT * FROM books WHERE source = 'user'")
     suspend fun userAdded(): List<Book>
 
@@ -132,8 +135,11 @@ interface SessionDao {
 }
 
 @Database(
-    entities = [Book::class, UserBook::class, SwipeEvent::class, ReadingSession::class],
-    version = 4,
+    entities = [
+        Book::class, UserBook::class, SwipeEvent::class, ReadingSession::class,
+        Shelf::class, ShelfBook::class, Quote::class, ReadingPeriod::class,
+    ],
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -141,6 +147,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userBookDao(): UserBookDao
     abstract fun swipeEventDao(): SwipeEventDao
     abstract fun sessionDao(): SessionDao
+    abstract fun libraryDao(): LibraryDao
 
     companion object {
         /** v1 -> v2: popülerlik, ISBN ve kaynak sütunları (Faz 2). */
@@ -169,9 +176,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4 -> v5: V6 kişisel kütüphane (raflar, alıntılar, okuma tarihleri); mevcut tablolar değişmez. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `shelves` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `shelf_books` (`shelfId` INTEGER NOT NULL, `bookId` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`shelfId`, `bookId`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `quotes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bookId` TEXT NOT NULL, `text` TEXT NOT NULL, `page` INTEGER, `createdAt` INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `reading_periods` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bookId` TEXT NOT NULL, `startedAt` INTEGER, `finishedAt` INTEGER)")
+            }
+        }
+
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "kitapkaydir.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(*ALL_MIGRATIONS)
                 .build()
     }
 }

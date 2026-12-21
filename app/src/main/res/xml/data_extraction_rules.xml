@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- V5: okuma kayıtları (veritabanı), ayarlar ve cihazdaki otomatik yedekler; katalog güncellemesi ve önbellek hariç. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="database" path="." />
         <include domain="sharedpref" path="." />
+        <include domain="file" path="yedekler/" />
     </cloud-backup>
     <device-transfer>
         <include domain="database" path="." />
         <include domain="sharedpref" path="." />
+        <include domain="file" path="yedekler/" />
     </device-transfer>
 </data-extraction-rules>
