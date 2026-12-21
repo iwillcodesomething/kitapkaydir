@@ -237,7 +237,8 @@ object Recommender {
     @Volatile var trUnrelated = 0.2
 
     /**
-     * Tanınırlık terimi profille ilişkili eserlerde tam, ilişkisizlerde [trUnrelated] oranında etkir: ünlü ama okurun
+     * Tanınırlığın artı katkısı profille ilişkili eserlerde tam, ilişkisizlerde [trUnrelated] oranındadır (az bilinen
+     * esere eksi katkı her zaman tamdır): ünlü ama okurun
      * zevkine uzak kitaplar (Türk edebiyatı okuruna Gazap Üzümleri) öneriyi doldurmaz; ilişkili adaylar arasında ise
      * Türk okurun tanıdığı öne geçer. Hiç sinyal yokken (ilk açılış, tercih yok) her eser ilişkili sayılır.
      */
@@ -342,7 +343,7 @@ object Recommender {
                     T_COOL to if (coolHit) -3.0 else 0.0,
                     T_POP to pop(book) * popWeight,
                     // Merkezlenmiş (−0,5): sıralamayı değiştirmez, ama açıklama seçiminde diğer terimleri ezmez.
-                    T_TR to (TurkTanin.capped(book) - 0.5) * TurkTanin.recWeight * trGate(book, p, f, preferred),
+                    T_TR to (TurkTanin.capped(book) - 0.5).let { d -> d * TurkTanin.recWeight * (if (d > 0) trGate(book, p, f, preferred) else 1.0) },
                     T_JITTER to jitter(book.id, seed),
                 )
                 val score = terms.values.sum()
