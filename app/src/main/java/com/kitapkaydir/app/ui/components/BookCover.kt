@@ -168,7 +168,7 @@ private fun coverTitleSize(title: String, size: CoverSize, widthPx: Int, heightP
         // Kapak genişliğiyle orantılı üst sınır (büyük kapakta büyük yazı, küçük kapakta küçük).
         var px = minOf(upper, widthPx * 0.2f).coerceAtLeast(6f * density.density)
         val minPx = 6f * density.density
-        val words = title.split(' ', '-').filter { it.isNotBlank() }
+        val words = title.split(' ').filter { it.isNotBlank() } // V9.3: kısa çizgili ad (Fatih-Harbiye) tek kelime: Android satırı çizgiden bölmeyebiliyor
         fun style(p: Float) = androidx.compose.ui.text.TextStyle(
             fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.SemiBold,
@@ -242,7 +242,7 @@ fun WholeWordText(
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         val w = constraints.maxWidth
         val (fitted, lines) = androidx.compose.runtime.remember(text, style, w) {
-            val longest = text.split(' ', '-').filter { it.isNotBlank() }.maxByOrNull { it.length } ?: text
+            val longest = text.split(' ').filter { it.isNotBlank() }.maxByOrNull { it.length } ?: text
             fun fits(st: androidx.compose.ui.text.TextStyle) =
                 measurer.measure(longest, st, softWrap = false, maxLines = 1).size.width <= w
             var st = style
