@@ -60,6 +60,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -349,14 +350,18 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
     val user = remember(lib) { lib.mapNotNull { it.user }.associateBy { it.bookId } }
     val restored by vm.restored.collectAsStateWithLifecycle()
     val undoDepth by vm.undoDepth.collectAsStateWithLifecycle()
-    val engineDeck = remember(lib, categories) {
+    // Tüm katalog kullanılır: seçilen kategoriler önsel olarak öne alınır, okul klasikleri gibi diğer
+    // raflardan okunanlar da yakalanır (motor her kaydırmada okurun kategorilerini kendisi öğrenir).
+    // Her kaydırmada yeniden hesaplanır; ana iş parçacığında değil (R8 duman testinde ANR'nin kaynağıydı).
+    val engineDeck by produceState(emptyList<com.kitapkaydir.app.data.Book>(), lib, categories, ageRange) {
         val all = lib.map { it.book }
-        // Tüm katalog kullanılır: seçilen kategoriler önsel olarak öne alınır, okul klasikleri gibi diğer
-        // raflardan okunanlar da yakalanır (motor her kaydırmada okurun kategorilerini kendisi öğrenir).
-        Recommender.archiveDeck(all, user, LocalDate.now().toEpochDay(), ageRange, categories).take(80)
+        value = vm.hesapla { Recommender.archiveDeck(all, user, LocalDate.now().toEpochDay(), ageRange, categories).take(80) }
     }
-    // Geri alınan kartlar, motor sırasından bağımsız olarak destenin en üstüne döner.
-    val books = remember(engineDeck, restored, user) { vm.withRestored(engineDeck, user.keys) }
+    // Geri alınan kartlar, motor sırasından bağımsız olarak destenin en üstüne döner. Yeni deste gelene kadar
+    // yanıtlanan kart eski destede kalmasın diye yanıtlananlar ayıklanır.
+    val books = remember(engineDeck, restored, user) {
+        vm.withRestored(engineDeck.filter { it.id !in user.keys }, user.keys)
+    }
     val readCount = lib.count { it.status == ReadingStatus.READ }
 
     Column(Modifier.fillMaxSize().padding(horizontal = Bosluk.xs)) {
@@ -568,7 +573,10 @@ private fun FavoritesStep(vm: AppViewModel, onDone: () -> Unit) {
     // Kitaplık ilk açılışta henüz toplanmıyor olabilir (StateFlow WhileSubscribed): burada toplanır ve yüklendikçe
     // arama yenilenir. Önceden library.value boş kalıyor, "1984" gibi aramalar hiç sonuç vermiyordu.
     val lib by vm.library.collectAsStateWithLifecycle()
-    val results = remember(query, lib) { vm.searchFavorites(query, lib.map { it.book }) }
+    val results by produceState(emptyList<com.kitapkaydir.app.data.Book>(), query, lib) {
+        val books = lib.map { it.book }
+        value = vm.hesapla { vm.searchFavorites(query, books) }
+    }
     Page(
         title = L.t("En sevdiğin kitaplar hangileri?", "Which books do you love most?"),
         body = L.t("1–3 kitap ara ve seç. Sana uygun kitapları bulmamıza en çok bunlar yardım eder.", "Search and pick 1–3 books. They help us most in finding books for you."),
@@ -609,7 +617,9 @@ private fun FavoritesStep(vm: AppViewModel, onDone: () -> Unit) {
 
 @Composable
 private fun FirstBookStep(vm: AppViewModel, categories: Set<String>, onDone: () -> Unit) {
-    val starters = remember(categories) { vm.onboardingStarters(categories) }
+    val starters by produceState(emptyList<com.kitapkaydir.app.domain.Recommendation>(), categories) {
+        value = vm.hesapla { vm.onboardingStarters(categories) }
+    }
     Page(
         title = L.t("İlk kitabını seç", "Pick your first book"),
         body = L.t("Kısa ve akıcı bir kitapla başlamak, devam etmeyi kolaylaştırır. Elindeki bir kitapla da başlayabilirsin.", "Starting with a short, gripping book makes it easier to keep going. You can also start with a book you already have."),

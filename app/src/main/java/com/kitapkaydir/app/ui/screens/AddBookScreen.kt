@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -104,24 +105,38 @@ fun AddBookScreen(
     val q = query.foldForSearch()
     // V8: yaşa uygun olmayan katalog eserleri aramada da görünmez (kullanıcının kendi kayıtları hariç).
     val age = settings.ageRange
-    val visible = library.filter { it.status != null || com.kitapkaydir.app.domain.Ages.suitable(it.book, age) }
-    val results = if (q.length < 2) {
-        // Arama yokken: henüz kütüphanede olmayan, en çok okunan eserler.
-        visible.asSequence()
-            .filter { it.status == null }
-            .sortedByDescending { it.book.popularity }
-            .take(30)
-            .toList()
-    } else {
-        CatalogSearch.rank(visible, query) { it.book }.take(60)
+    // Kataloğun tamamında süzme ve sıralama arka planda (yazarken dokunmalar bekletilmez). Yeni sonuç gelene kadar
+    // önceki liste görünür; internet araması yalnız bu sorgunun sonucu hazırken karar verir.
+    val arama by produceState(KatalogArama(), library, age, query) {
+        val lib = library
+        val sorgu = query
+        val foldQ = q
+        value = vm.hesapla {
+            val visible = lib.filter { it.status != null || com.kitapkaydir.app.domain.Ages.suitable(it.book, age) }
+            val sonuc = if (foldQ.length < 2) {
+                // Arama yokken: henüz kütüphanede olmayan, en çok okunan eserler.
+                visible.asSequence()
+                    .filter { it.status == null }
+                    .sortedByDescending { it.book.popularity }
+                    .take(30)
+                    .toList()
+            } else {
+                CatalogSearch.rank(visible, sorgu) { it.book }.take(60)
+            }
+            KatalogArama(foldQ, sonuc, visible.size, hazir = true)
+        }
     }
+    val results = arama.sonuclar
+    val visibleCount = arama.gorunen
+    val aramaHazir = arama.hazir && arama.sorgu == q
 
     // Katalogda az sonuç varsa internette de ara (yazmayı bırakınca).
-    LaunchedEffect(q, results.size >= 8) {
+    LaunchedEffect(q, aramaHazir, results.size >= 8) {
+        if (!aramaHazir) return@LaunchedEffect
         if (q.length >= 3 && results.size < 8) vm.searchOnline(query) else vm.searchOnline("")
     }
     val onlineResults = if (online.query.foldForSearch() == q) online.results else emptyList()
-    val showOnline = settings.onlineDiscovery && com.kitapkaydir.app.domain.Ages.canSearchOnline(age) && q.length >= 3 && results.size < 8
+    val showOnline = settings.onlineDiscovery && com.kitapkaydir.app.domain.Ages.canSearchOnline(age) && q.length >= 3 && aramaHazir && results.size < 8
 
     fun handleLookup(result: IsbnLookup) {
         loading = false
@@ -214,12 +229,12 @@ fun AddBookScreen(
             }
 
             when {
-                q.length >= 2 && results.isEmpty() && !showOnline ->
+                q.length >= 2 && aramaHazir && results.isEmpty() && !showOnline ->
                     Hint(L.t("Katalogda bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.", "Not in the catalog. You can scan its barcode or add it manually."))
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = Bosluk.xl)) {
                     if (q.length < 2) {
                         item {
-                            Hint(L.t("Katalogda ${visible.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.", "The catalog has ${visible.size} books. Search by title, author or ISBN."))
+                            Hint(L.t("Katalogda $visibleCount kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.", "The catalog has $visibleCount books. Search by title, author or ISBN."))
                             Text(
                                 L.t("Sık okunanlar", "Widely read"),
                                 style = MaterialTheme.typography.titleMedium,
@@ -393,3 +408,11 @@ private fun OnlineRow(book: Book, onAdd: () -> Unit) {
         TextButton(onClick = onAdd) { Text(L.t("Ekle", "Add")) }
     }
 }
+
+/** Katalog aramasının arka planda hesaplanan sonucu: hangi sorgu için olduğu, sonuçlar ve görünen eser sayısı. */
+private data class KatalogArama(
+    val sorgu: String = "",
+    val sonuclar: List<com.kitapkaydir.app.data.BookWithStatus> = emptyList(),
+    val gorunen: Int = 0,
+    val hazir: Boolean = false,
+)
