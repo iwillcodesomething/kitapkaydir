@@ -1,0 +1,8 @@
+# V9.4 Baseline Profile (elle yazılmış kurallar). Kurulumda ProfileInstaller bu yolları önceden derler: açılış,
+# Bugün / Keşfet / Önerilenler ekranları, öneri motoru ve katalog kurulumu. Joker: ** = her şey.
+HSPLcom/kitapkaydir/app/KitapKaydirApp;->**(**)**
+HSPLcom/kitapkaydir/app/MainActivity**;->**(**)**
+HSPLcom/kitapkaydir/app/ui/**;->**(**)**
+HSPLcom/kitapkaydir/app/domain/**;->**(**)**
+HSPLcom/kitapkaydir/app/data/**;->**(**)**
+Lcom/kitapkaydir/app/**;

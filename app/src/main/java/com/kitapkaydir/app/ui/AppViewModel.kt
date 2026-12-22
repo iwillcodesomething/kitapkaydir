@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import java.time.LocalDate
 
 data class TodayState(
@@ -125,7 +126,22 @@ class AppViewModel(
      * (aksi hâlde aynı okur farklı günlerde farklı sonuç alır — V2 bulgusu).
      */
     private val fixedSeed: Long? = null,
+    /**
+     * V9.4: ağır hesapların (Keşfet destesi, öneriler, okur profili) iş parçacığı. Uygulamada arka plan
+     * (`Dispatchers.Default`); Robolectric ekran testlerinde, görüntüler belirlenimci kalsın diye ana iş parçacığı.
+     * `IsParcacigiTest` uygulamadaki gibi arka planla çalışıp ana iş parçacığında hesap olmadığını doğrular.
+     */
+    private val hesap: kotlinx.coroutines.CoroutineDispatcher = varsayilanHesap(),
 ) : ViewModel() {
+
+    companion object {
+        /** Çok adımlı geri alın üst sınırı (adım). */
+        private const val UNDO_LIMIT = 200
+
+        fun varsayilanHesap(): kotlinx.coroutines.CoroutineDispatcher =
+            if (android.os.Build.FINGERPRINT == "robolectric") kotlinx.coroutines.Dispatchers.Main.immediate
+            else kotlinx.coroutines.Dispatchers.Default
+    }
 
     /** V3: bugünün tarihi depo saatinden gelir (testlerde sabit saat). */
     private val clock: java.time.Clock get() = repo.clock
@@ -155,7 +171,7 @@ class AppViewModel(
     /** Okuduklarından çıkarılan okur profili: temalar, yazarlar, uzunluk ve dönem eğilimi. */
     val taste: StateFlow<com.kitapkaydir.app.domain.TasteProfile> =
         combine(repo.books, userBooks) { books, user -> Recommender.taste(books, user) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, com.kitapkaydir.app.domain.TasteProfile.EMPTY)
+            .flowOn(hesap).stateIn(viewModelScope, SharingStarted.Eagerly, com.kitapkaydir.app.domain.TasteProfile.EMPTY)
 
     private val _analysis = MutableStateFlow(AnalysisState())
     val analysis: StateFlow<AnalysisState> = _analysis.asStateFlow()
@@ -304,7 +320,7 @@ class AppViewModel(
                 breakAt = cardBreak + extra,
                 loaded = books.isNotEmpty(),
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState())
+        }.flowOn(hesap).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DiscoverState())
 
     val recommendations: StateFlow<RecommendationsState> =
         combine(repo.books, userBooks, habit) { books, user, h ->
@@ -322,7 +338,7 @@ class AppViewModel(
                 wantList = books.filter { user[it.id]?.statusEnum == ReadingStatus.WANT }
                     .sortedByDescending { user[it.id]?.updatedAt ?: 0 },
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecommendationsState())
+        }.flowOn(hesap).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecommendationsState())
 
     val stats: StateFlow<LibraryStats> =
         combine(library, sessions) { lib, ses ->
@@ -896,7 +912,7 @@ class AppViewModel(
         val found: Int = 0,
     )
 
-    private companion object { const val UNDO_LIMIT = 200 }
+    // (UNDO_LIMIT tepedeki companion nesnesinde)
 
     private val undoStack = ArrayDeque<UndoStep>()
     /** Kayıt ve geri alma aynı sırayla işlenir (hızlı kaydır-geri al-kaydır dizisinde olaylar karışmaz). */

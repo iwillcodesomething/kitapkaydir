@@ -26,6 +26,16 @@ class KitapKaydirApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // V9.4: hata ayıklama derlemesinde ana iş parçacığındaki disk/ağ erişimi ve kapatılmayan kaynaklar günlüğe
+        // düşer (logcat "StrictMode"); yayın derlemesinde kapalı.
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build(),
+            )
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectLeakedSqlLiteObjects().penaltyLog().build(),
+            )
+        }
         val prefs = Prefs(this)
         com.kitapkaydir.app.ui.L.override = prefs.settings.value.language
         repository = LibraryRepository(

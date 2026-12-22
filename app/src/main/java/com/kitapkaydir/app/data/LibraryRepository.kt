@@ -67,7 +67,13 @@ class LibraryRepository(
      * Gömülü katalog varsa ve sürümü değiştiyse kurar; yoksa örnek kataloğa düşer.
      * Kullanıcının durumları ve kendi eklediği kitaplar korunur.
      */
-    suspend fun installCatalog(read: () -> CatalogInstaller.Catalog?) {
+    /** Katalog kurulumu her zaman arka planda (V9.4): çağıran ana iş parçacığında olsa da ayrıştırma ve yazma IO'da. */
+    suspend fun installCatalog(read: () -> CatalogInstaller.Catalog?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        com.kitapkaydir.app.domain.IsIzleyici.bildir("katalog-kurulumu")
+        installCatalogNow(read)
+    }
+
+    private suspend fun installCatalogNow(read: () -> CatalogInstaller.Catalog?) {
         val catalog = read()
         if (catalog == null || catalog.books.isEmpty()) {
             seedIfEmpty()
