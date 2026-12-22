@@ -77,3 +77,18 @@ oranı, tek tür payı, gizlenen okunanları bulma, eşleşmeyen yazımlar. Open
 
 Seçim gerekçesi: 8/4 (son hâlinde profille ilişkisiz eserde %20, persona kuralları için), Türk okur ölçütlerinin kazancının büyük kısmını alıyor; daha yüksek ağırlık öneriyi yalnızca en
 ünlülere daraltıyor ve İngilizce okur ölçütünü hızla düşürüyor. Kesin karar Ekrem'in kör listesiyle (aşama 6).
+
+## 6. Kör liste 1 sonucu (22 Aralık 2026)
+
+| | Eski motor (15) | Yeni motor (15) |
+|---|---|---|
+| Alakasız | 14 | 9 |
+| Tanıyorum | 1 | 5 |
+| Okudum | 0 | 1 |
+| İlgimi çeker | 0 | 0 |
+
+Okuma: yeni motor tanınan kitap getiriyor ama zevke uyan kitap getirmiyor. Liste, 3 favori ve 30 kartlık zayıf bir
+profille üretildi; Ekrem'in gerçek puanları (22.12 yedeği) gösterdi ki en güçlü terim (eş-okuma) düşük puanı olumlu
+sayıyordu (KARARLAR #82). Sıradaki iş zevk modeli: puanlı yedekle 5★ gizleme ölçütü CI dışı kişisel kapı, "alakasız"
+yanıtlarının tema/yazar düzeyinde öğrenilmesi, ünlü ama zevke uzak klasiklerin (Şehnâme, Mantıku't-Tayr) tanınırlık
+önselinden ayrılması.

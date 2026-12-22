@@ -207,7 +207,8 @@ object Recommender {
             val titles = books.associate { it.id to it.title }
             for ((id, u) in user) {
                 val w = when (u.statusEnum) {
-                    ReadingStatus.READ -> 1.0 + ((u.rating ?: 3) - 3) * 0.25
+                    // Puan yönü korunur (KARARLAR #82): 1 yıldızlı kitabın eş-okurları artık öne çıkmaz, geri itilir.
+                    ReadingStatus.READ -> readWeight(u.rating)
                     ReadingStatus.READING -> 0.8
                     ReadingStatus.DROPPED -> -0.3
                     else -> continue
@@ -227,6 +228,11 @@ object Recommender {
         if (coMax > 0) for (k in co.keys.toList()) co[k] = co.getValue(k) / coMax
         return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, Taste.build(books, user))
     }
+
+    /** Eş-okuma teriminde okunan kitabın ağırlığı; null = puansız. Önceden 1 yıldız bile +0,5 sayılıyordu. */
+    @Volatile var ratingWeights = doubleArrayOf(-0.6, 0.0, 0.8, 1.2, 1.5)
+
+    fun readWeight(rating: Int?): Double = if (rating == null || rating !in 1..5) 1.0 else ratingWeights[rating - 1]
 
     /** Popülerlik önseli (Vikipedi dil sayısı) logaritmik ölçekte; çok bilinen eserler baskın olmasın. */
     private fun damp(w: Double): Double = kotlin.math.sign(w) * kotlin.math.ln(1.0 + kotlin.math.abs(w))
