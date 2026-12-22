@@ -238,7 +238,7 @@ jobs:
 
       - name: Mağaza metinleri denetimi (V9)
         if: ${{ !cancelled() }}
-        run: python3 tools/store/validate.py docs/yayin/listeleme | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 tools/store/validate.py docs/yayin/listeleme --gorseller app/build/outputs/screenshots | tee app/build/outputs/screenshots/magaza-raporu.md | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
 
       - name: Ölçüm raporlarını koru
         run: |
