@@ -98,14 +98,15 @@ fun BookCover(
                 .width(radius)
                 .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent))),
         )
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .padding(start = pad + 2.dp, end = pad, top = pad * 1.6f, bottom = pad * 1.6f),
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+          // Kenar boşluğu kapağın çizildiği genişlikle orantılı: büyük türde ama küçük çizilen kapakta (ör. küçük
+          // ekranda deste kartı) yazı alanı boşluğa gitmez.
+          val p = minOf(pad, maxWidth * 0.085f)
+          val innerW = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { (p * 2 + 2.dp).roundToPx() }
+          val innerH = constraints.maxHeight - with(androidx.compose.ui.platform.LocalDensity.current) { (p * 3.2f).roundToPx() }
           val titleLines = if (size == CoverSize.Small) 4 else 5
-          val titleSize = coverTitleSize(book.title, size, constraints.maxWidth, (constraints.maxHeight * 0.62f).toInt(), titleLines)
-          Column(Modifier.fillMaxSize()) {
+          val titleSize = coverTitleSize(book.title, size, innerW.coerceAtLeast(1), (innerH * 0.62f).toInt(), titleLines)
+          Column(Modifier.fillMaxSize().padding(start = p + 2.dp, end = p, top = p * 1.6f, bottom = p * 1.6f)) {
             Text(
                 text = book.title,
                 color = Color.White,
@@ -124,13 +125,11 @@ fun BookCover(
                     .background(Color.White.copy(alpha = 0.7f)),
             )
             Spacer(Modifier.height(if (size == CoverSize.Large) 10.dp else 5.dp))
-            Text(
-                text = book.author,
+            WholeWordText(
+                book.author,
+                style = androidx.compose.ui.text.TextStyle(fontSize = authorSize, lineHeight = authorSize * 1.25f),
                 color = Color.White.copy(alpha = 0.88f),
-                fontSize = authorSize,
-                lineHeight = authorSize * 1.25f,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
           }

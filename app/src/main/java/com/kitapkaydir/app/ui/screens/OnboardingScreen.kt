@@ -348,17 +348,13 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
     val readCount = lib.count { it.status == ReadingStatus.READ }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-        Row(Modifier.padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(L.t("Hangilerini okudun?", "Which ones have you read?"), style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    L.t("Okuduysan sağa, okumadıysan sola kaydır. Yanlış kaydırırsan geri al; istediğin zaman bitirebilirsin.", "Swipe right if you've read it, left if not. Undo any slip; stop whenever you like."),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            com.kitapkaydir.app.ui.components.UndoButton(undoDepth, onUndo = vm::undo)
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text(L.t("Hangilerini okudun?", "Which ones have you read?"), style = MaterialTheme.typography.headlineSmall)
+            Text(
+                L.t("Okuduysan sağa, okumadıysan sola kaydır. Yanlış kaydırırsan geri al.", "Swipe right if you've read it, left if not. Slipped? Undo."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         SwipeDeck(
             books = books,
@@ -371,11 +367,15 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
         )
         val rateCandidate by vm.rateCandidate.collectAsStateWithLifecycle()
         com.kitapkaydir.app.ui.components.QuickRateBar(rateCandidate, onRate = vm::quickRate)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Alt sıra: geri al (kaç adım geri gidilebileceği yazar) · okunan sayısı · bitir. Geri al başparmağa yakın.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.kitapkaydir.app.ui.components.UndoButton(undoDepth, onUndo = vm::undo)
             Text(
-                if (readCount > 0) L.t("$readCount kitap okudun", if (readCount == 1) "1 book read" else "$readCount books read") else L.t("Henüz kitap seçmedin", "No books picked yet"),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
+                if (readCount > 0) L.t("$readCount okundu", "$readCount read") else "",
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
             Button(onClick = onDone, modifier = Modifier.height(52.dp)) { Text(L.t("Bitirdim", "Done")) }
         }
@@ -436,7 +436,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
 
     Page(
         title = L.t("Ne zaman ve nerede okuyacaksın?", "When and where will you read?"),
-        body = L.t("Okumayı günün bir anına bağlamak, \"vakit bulunca\" demekten çok daha iyi işler.", "Tying reading to a moment in your day works much better than \"when I find time\"."),
+        body = L.t("Günün bir anına bağlanan okuma, \"vakit bulunca\"dan iyi işler.", "Reading tied to a moment beats \"when I find time\"."),
         primary = L.t("Devam", "Continue"),
         onPrimary = {
             if (draft.remindersEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -453,9 +453,9 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth().testTag("okuma-sozu"),
         ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Text(L.t("Okuma sözün", "Your reading promise"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Text(L.t("Okuma sözün", "Your reading promise"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     L.t("${draft.momentAnchor}, ${draft.momentPlace.lowercase()} en az 1 sayfa okuyacağım.", "${draft.momentAnchor}, ${draft.momentPlace.lowercase()}, I'll read at least 1 page."),
                     style = MaterialTheme.typography.titleMedium,
@@ -463,7 +463,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 )
             }
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
         Text(L.t("Ne zaman?", "When?"), style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -475,7 +475,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Text(L.t("Nerede?", "Where?"), style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -483,7 +483,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 FilterChip(selected = draft.momentPlace == p, onClick = { onChange(draft.copy(momentPlace = p)) }, label = { Text(p) })
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Schedule, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
