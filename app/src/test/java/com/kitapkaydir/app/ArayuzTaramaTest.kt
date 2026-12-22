@@ -15,7 +15,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -124,7 +130,121 @@ class ArayuzTaramaTest {
             repeat(10) { compose.mainClock.advanceTimeByFrame() }
             compose.waitForIdle()
             save("ux-$device-$name")
+            denetle(device, name)
         }
+        rapor(device)
+    }
+
+    // ---- V9.3: otomatik arayüz denetimi (KARARLAR #87) ----
+
+    private val sorunlar = mutableListOf<String>()
+    private var metinSayisi = 0
+    private var ucNoktali = 0
+    private var tiklanabilir = 0
+
+    private fun tumDugumler(): List<SemanticsNode> {
+        val kok = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()
+        val out = ArrayList<SemanticsNode>()
+        fun gez(n: SemanticsNode) { out += n; n.children.forEach { gez(it) } }
+        gez(kok)
+        return out
+    }
+
+    private fun yatayKaydirmaIcinde(n: SemanticsNode): Boolean {
+        var p = n.parent
+        while (p != null) {
+            if (p.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null) return true
+            p = p.parent
+        }
+        return false
+    }
+
+    private fun dokunmaAlani(n: SemanticsNode): androidx.compose.ui.geometry.Rect? = runCatching {
+        n.javaClass.methods.first { it.name.startsWith("getTouchBoundsInRoot") }.invoke(n) as androidx.compose.ui.geometry.Rect
+    }.getOrNull()
+
+    private fun etiket(n: SemanticsNode): String? {
+        val c = n.config
+        return buildList {
+            c.getOrNull(SemanticsProperties.ContentDescription)?.let { addAll(it) }
+            c.getOrNull(SemanticsProperties.Text)?.let { t -> addAll(t.map { it.text }) }
+            c.getOrNull(SemanticsProperties.EditableText)?.let { add(it.text) }
+            c.getOrNull(SemanticsActions.OnClick)?.label?.let { add(it) }
+        }.firstOrNull { it.isNotBlank() }
+    }
+
+    /**
+     * Ekrandaki her metin için: kesik (sığmayan ve üç noktası olmayan metin), bölünmüş kelime (satır sonu bir kelimenin
+     * ortasına düşüyor), taşma (yatay kaydırma alanı dışında ekran kenarını aşan metin). Her tam görünen tıklanabilir
+     * öğe için: ≥ 48×48 dp dokunma alanı ve okunabilir etiket.
+     */
+    private fun denetle(device: String, ekran: String) {
+        val kok = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()
+        val genislik = kok.size.width
+        val d = compose.activity.resources.displayMetrics.density
+        for (n in tumDugumler()) {
+            val getLayout = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)
+            if (getLayout != null) {
+                val sonuc = mutableListOf<TextLayoutResult>()
+                runCatching { getLayout.action?.invoke(sonuc) }
+                val tl = sonuc.firstOrNull()
+                if (tl != null) {
+                    metinSayisi++
+                    val metin = tl.layoutInput.text.text
+                    val kisa = metin.replace('\n', ' ').take(40)
+                    val noktali = (0 until tl.lineCount).any { tl.isLineEllipsized(it) }
+                    if (noktali) ucNoktali++
+                    if (tl.hasVisualOverflow && !noktali) sorunlar += "$device/$ekran: kesik metin \"$kisa\""
+                    for (i in 0 until tl.lineCount - 1) {
+                        val son = tl.getLineEnd(i)
+                        if (son in 1 until metin.length && metin[son - 1].isLetter() && metin[son].isLetter()) {
+                            sorunlar += "$device/$ekran: bölünmüş kelime \"${metin.substring(maxOf(0, son - 12), minOf(metin.length, son + 12)).replace('\n', ' ')}\""
+                        }
+                    }
+                    val r = n.boundsInRoot
+                    if (r.width > 0f && (r.right > genislik + 1f || r.left < -1f) && !yatayKaydirmaIcinde(n)) {
+                        sorunlar += "$device/$ekran: ekran dışına taşan metin \"$kisa\""
+                    }
+                }
+            }
+            if (n.config.getOrNull(SemanticsActions.OnClick) != null) {
+                val r = n.boundsInRoot
+                val tam = r.width >= n.size.width - 1f && r.height >= n.size.height - 1f && r.width > 0f
+                if (tam) {
+                    tiklanabilir++
+                    val t = dokunmaAlani(n)
+                    if (t != null && (t.width / d < 47.5f || t.height / d < 47.5f)) {
+                        sorunlar += "$device/$ekran: küçük dokunma alanı '${etiket(n)}' %.0f×%.0f dp".format(t.width / d, t.height / d)
+                    }
+                    if (etiket(n) == null && n.children.none { etiket(it) != null }) {
+                        sorunlar += "$device/$ekran: etiketsiz tıklanabilir öğe (${r.left.toInt()}, ${r.top.toInt()})"
+                    }
+                }
+            }
+        }
+        // "Ne zaman / nerede" adımı küçük ekranda da kaydırma istememeli (V9.3 ölçütü).
+        if (ekran.endsWith("-an")) {
+            val kaydirma = tumDugumler().mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }
+            val fazla = kaydirma.maxOfOrNull { it.maxValue() } ?: 0f
+            anKaydirma[device] = fazla / d
+        }
+    }
+
+    private val anKaydirma = linkedMapOf<String, Float>()
+
+    private fun rapor(device: String) {
+        val f = File("build/outputs/screenshots/arayuz-raporu-$device.md")
+        f.parentFile?.mkdirs()
+        f.writeText(
+            buildString {
+                appendLine("# Arayüz denetimi: $device")
+                appendLine("- Metin: $metinSayisi (üç noktayla kısaltılan: $ucNoktali) · tam görünen tıklanabilir: $tiklanabilir")
+                appendLine("- \"Ne zaman / nerede\" kaydırma payı: ${anKaydirma[device]?.let { "%.0f dp".format(it) } ?: "ölçülmedi"}")
+                appendLine("- Sorun: ${sorunlar.size}")
+                sorunlar.forEach { appendLine("  - $it") }
+            },
+        )
+        println(f.readText())
     }
 
     private fun save(name: String) {
