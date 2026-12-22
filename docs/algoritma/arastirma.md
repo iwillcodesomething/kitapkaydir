@@ -92,3 +92,18 @@ profille üretildi; Ekrem'in gerçek puanları (22.12 yedeği) gösterdi ki en g
 sayıyordu (KARARLAR #82). Sıradaki iş zevk modeli: puanlı yedekle 5★ gizleme ölçütü CI dışı kişisel kapı, "alakasız"
 yanıtlarının tema/yazar düzeyinde öğrenilmesi, ünlü ama zevke uzak klasiklerin (Şehnâme, Mantıku't-Tayr) tanınırlık
 önselinden ayrılması.
+
+## 7. Zevk modeli denemesi (22 Aralık 2026, KARARLAR #84)
+
+| Ayar | 5★ gizli ilk 100 | 1★ gizli medyan sıra | Kör alakasız ilk 100 | Yarısı "ilgimi çekmedi" verilince kalan |
+|---|---|---|---|---|
+| PR #32 motoru | 13/14 | 310 | 17/23 | 10/23 |
+| + zevk modeli ×1 | 12/14 | 271 | 17/23 | 9/23 |
+| + zevk modeli ×2 | 11/14 | 249 | 15/23 | 8/23 |
+| + zevk modeli ×4 | 10/14 | 232 | 12/23 | 7/23 |
+| katı ilişki kapısı | 12/14 | 218 | 16/23 | — |
+
+Sonuç: Bu veriyle zevk modeli sevilen kitapları bulmayı bozuyor, alakasızı azaltma kazancı küçük. Bağlanmadı. En güçlü
+zevk sinyali uygulamanın kendi "ilgimi çekmedi" yanıtı: motor bundan zaten öğreniyor. Daha fazla kazanç için gereken veri:
+okurun "ilgimi çeker" yanıtları (kör listede hiç yoktu) ve Türk okurların eş-okuma verisi (uygulamanın isteğe bağlı
+anonim eş-okuma katkısı; ticari lisanslı başka Türkçe kaynak bulunamadı).
