@@ -173,6 +173,10 @@ private fun WeeksCard(s: StatsState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(Bosluk.m))
+        // V9.3: dar ekranda ya da büyük yazıda tarih etiketleri sütuna sığmıyorsa altta iki haftada bir yazılır.
+        val conf = androidx.compose.ui.platform.LocalConfiguration.current
+        val sutun = (conf.screenWidthDp.coerceAtMost(840) - 2 * 20 - 2 * 16 - 7 * 8) / 8f
+        val seyrek = sutun < 36f * conf.fontScale
         Row(
             Modifier
                 .fillMaxWidth()
@@ -196,7 +200,17 @@ private fun WeeksCard(s: StatsState) {
                     }
                     Spacer(Modifier.height(Bosluk.xs))
                     Text("$days", style = MaterialTheme.typography.labelMedium)
-                    Text(start.format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    if (!seyrek) {
+                        Text(start.format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (seyrek) {
+            // Dar ekran / büyük yazı: iki haftalık sütun genişliğinde dört tarih (kesik tarih yok).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
+                s.weeks.filterIndexed { i, _ -> i % 2 == 0 }.forEach { (start, _) ->
+                    Text(start.format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
                 }
             }
         }
