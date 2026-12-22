@@ -51,7 +51,7 @@ jobs:
       github.event.pull_request.head.repo.full_name != github.repository ||
       !(github.head_ref == 'main' || startsWith(github.head_ref, 'v') || startsWith(github.head_ref, 'faz-'))
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -321,6 +321,27 @@ jobs:
           "$SIGNER" verify --verbose --print-certs "$APK" | tee imza.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" imza.txt
           { echo "### Yayın APK'sı imzası"; echo '```'; grep -E "Verified using|Signer #1 certificate DN|SHA-256" imza.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # V9.4: R8 sonrası duman testi. Küçültülmüş yayın APK'sı öykünücüde açılır ve rastgele dokunuşlarla gezilir
+      # (yansıma/kural eksiği R8'den sonra ancak çalışırken çöker). Sürüm adayı dallarında ve main'de.
+      - name: KVM (öykünücü için)
+        if: ${{ !cancelled() && env.AGIR == 'true' }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: R8 duman testi (yayın APK'sı öykünücüde)
+        if: ${{ !cancelled() && env.AGIR == 'true' }}
+        timeout-minutes: 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/duman/r8-duman.sh app/build/outputs/apk/release/app-release.apk
 
       # Testler kırmızıyken de dalın APK'sı denenebilsin: ölçüm raporlarıyla kurulan "testler başarısız" önizleme
       # sürümüne hata ayıklama APK'sı eklenir. Sabit ad: .../releases/download/onizleme-<dal>/KitapKaydir-onizleme.apk

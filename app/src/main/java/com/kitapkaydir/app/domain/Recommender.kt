@@ -290,6 +290,7 @@ object Recommender {
         ageRange: String? = null,
         now: Long = System.currentTimeMillis(),
     ): List<Recommendation> {
+        IsIzleyici.bildir("oneriler")
         val (b, u) = Works.collapse(books, user)
         return recommendWorks(b, u, earlyHabit, seed, limit, preferred, ageRange, now)
     }
@@ -542,6 +543,7 @@ object Recommender {
         preferred: Set<String> = emptySet(),
         ageRange: String? = null,
     ): List<Recommendation> {
+        IsIzleyici.bildir("kesfet-destesi")
         val signal = books.filter { user[it.id] != null }
         val candidates = books.filter { user[it.id] == null && (category == null || it.category == category.id) }
         // recommend() profili kendisine verilen listeden kurar: okunanlar + adaylar birlikte verilir, adaylar süzülür.
@@ -596,5 +598,8 @@ object Recommender {
         ageRange: String? = null,
         preferred: Set<String> = emptySet(),
         quickScan: Boolean = false,
-    ): List<Book> = ReadPredictor.rank(books, user, seed, ageRange, preferred, quickScan)
+    ): List<Book> {
+        IsIzleyici.bildir("arsiv-destesi")
+        return ReadPredictor.rank(books, user, seed, ageRange, preferred, quickScan)
+    }
 }
