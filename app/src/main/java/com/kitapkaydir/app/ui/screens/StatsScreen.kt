@@ -180,7 +180,11 @@ private fun WeeksCard(s: StatsState) {
             horizontalArrangement = Arrangement.spacedBy(Bosluk.s),
             verticalAlignment = Alignment.Bottom,
         ) {
-            s.weeks.forEach { (start, days) ->
+            // V9.3: dar ekranda ya da büyük yazıda tarih etiketleri sığmıyorsa iki haftada bir yazılır (kesik tarih yok).
+            val conf = androidx.compose.ui.platform.LocalConfiguration.current
+            val sutun = (conf.screenWidthDp.coerceAtMost(840) - 2 * 20 - 2 * 16 - 7 * 8) / 8f
+            val seyrek = sutun < 36f * conf.fontScale
+            s.weeks.forEachIndexed { i, (start, days) ->
                 val met = days >= s.weeklyGoal
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
@@ -196,7 +200,14 @@ private fun WeeksCard(s: StatsState) {
                     }
                     Spacer(Modifier.height(Bosluk.xs))
                     Text("$days", style = MaterialTheme.typography.labelMedium)
-                    Text(start.format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(
+                        if (seyrek && i % 2 == 1) "" else start.format(fmt),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                    )
                 }
             }
         }

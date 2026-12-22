@@ -159,6 +159,20 @@ class ArayuzTaramaTest {
         return false
     }
 
+    /**
+     * Kaydırma destesindeki kartlar üst üste durur (alttaki kart üsttekinin arkasında kısmen görünür) ve kart kapağının
+     * başlığı kapak boyuna göre ölçeklenir; bunlar kesik metin sayılmaz. Deste kartı = özel eylemli (TalkBack) ata.
+     */
+    private fun desteKarti(n: SemanticsNode): Boolean {
+        var p: SemanticsNode? = n
+        while (p != null) {
+            if (p.config.getOrNull(SemanticsActions.CustomActions) != null) return true
+            p = p.parent
+        }
+        // Alttaki kartlar erişilebilirlikte gizli olabilir: tarama adımındaki kart kutusu içinde mi?
+        return false
+    }
+
     /** Metin kısmen görünüyor ve onu kırpan bir kaydırma alanı yok (kaydırınca görünecek metin sorun değil). */
     private fun kapKirpiyor(n: SemanticsNode): Boolean {
         val r = n.boundsInRoot
@@ -214,9 +228,9 @@ class ArayuzTaramaTest {
                     // hemen her metinde doğru döndüğü için tek tek bakılır.)
                     val neden = when {
                         tl.multiParagraph.didExceedMaxLines && !noktali -> "satır gizli"
-                        (0 until tl.lineCount).any { tl.getLineRight(it) > tl.size.width + 2f } -> "yatay"
+                        tl.didOverflowWidth && !noktali && !desteKarti(n) -> "yatay"
                         tl.lineCount > 0 && tl.getLineBottom(tl.lineCount - 1) > tl.size.height + 2f -> "dikey"
-                        kapKirpiyor(n) -> "kap kırpıyor"
+                        kapKirpiyor(n) && !desteKarti(n) -> "kap kırpıyor"
                         else -> null
                     }
                     if (neden != null) sorunlar += "$device/$ekran: kesik metin ($neden) \"$kisa\""
@@ -270,6 +284,10 @@ class ArayuzTaramaTest {
             },
         )
         println(f.readText())
+        // V9.3 kabul ölçütleri (KARARLAR #87): her düzende kesik metin, taşma, bölünmüş kelime, küçük dokunma alanı ve
+        // etiketsiz düğme 0; "ne zaman / nerede" kaydırma istemez.
+        org.junit.Assert.assertTrue("$device: ${sorunlar.size} arayüz sorunu:\n" + sorunlar.joinToString("\n"), sorunlar.isEmpty())
+        org.junit.Assert.assertTrue("$device: 'ne zaman / nerede' ${anKaydirma[device]} dp kaydırma istiyor", (anKaydirma[device] ?: 0f) < 1f)
     }
 
     private fun save(name: String) {
