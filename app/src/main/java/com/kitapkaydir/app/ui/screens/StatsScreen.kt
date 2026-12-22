@@ -173,6 +173,10 @@ private fun WeeksCard(s: StatsState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(Bosluk.m))
+        // V9.3: dar ekranda ya da büyük yazıda tarih etiketleri sütuna sığmıyorsa altta iki haftada bir yazılır.
+        val conf = androidx.compose.ui.platform.LocalConfiguration.current
+        val sutun = (conf.screenWidthDp.coerceAtMost(840) - 2 * 20 - 2 * 16 - 7 * 8) / 8f
+        val seyrek = sutun < 36f * conf.fontScale
         Row(
             Modifier
                 .fillMaxWidth()
@@ -180,11 +184,7 @@ private fun WeeksCard(s: StatsState) {
             horizontalArrangement = Arrangement.spacedBy(Bosluk.s),
             verticalAlignment = Alignment.Bottom,
         ) {
-            // V9.3: dar ekranda ya da büyük yazıda tarih etiketleri sığmıyorsa iki haftada bir yazılır (kesik tarih yok).
-            val conf = androidx.compose.ui.platform.LocalConfiguration.current
-            val sutun = (conf.screenWidthDp.coerceAtMost(840) - 2 * 20 - 2 * 16 - 7 * 8) / 8f
-            val seyrek = sutun < 36f * conf.fontScale
-            s.weeks.forEachIndexed { i, (start, days) ->
+            s.weeks.forEach { (start, days) ->
                 val met = days >= s.weeklyGoal
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
@@ -200,14 +200,17 @@ private fun WeeksCard(s: StatsState) {
                     }
                     Spacer(Modifier.height(Bosluk.xs))
                     Text("$days", style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        if (seyrek && i % 2 == 1) "" else start.format(fmt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
-                    )
+                    if (!seyrek) {
+                        Text(start.format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+            }
+        }
+        if (seyrek) {
+            // Dar ekran / büyük yazı: iki haftalık sütun genişliğinde dört tarih (kesik tarih yok).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
+                s.weeks.filterIndexed { i, _ -> i % 2 == 0 }.forEach { (start, _) ->
+                    Text(start.format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f))
                 }
             }
         }

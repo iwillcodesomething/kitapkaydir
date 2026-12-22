@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -164,6 +165,7 @@ fun SwipeDeck(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    .testTag("kart-destesi")
                     .onSizeChanged {
                         areaW = it.width.toFloat().coerceAtLeast(1f)
                         areaH = it.height.toFloat().coerceAtLeast(1f)

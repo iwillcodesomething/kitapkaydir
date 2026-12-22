@@ -167,9 +167,9 @@ class ArayuzTaramaTest {
         var p: SemanticsNode? = n
         while (p != null) {
             if (p.config.getOrNull(SemanticsActions.CustomActions) != null) return true
+            if (p.config.getOrNull(SemanticsProperties.TestTag) == "kart-destesi") return true
             p = p.parent
         }
-        // Alttaki kartlar erişilebilirlikte gizli olabilir: tarama adımındaki kart kutusu içinde mi?
         return false
     }
 
@@ -223,12 +223,12 @@ class ArayuzTaramaTest {
                     val kisa = metin.replace('\n', ' ').take(40)
                     val noktali = (0 until tl.lineCount).any { tl.isLineEllipsized(it) }
                     if (noktali) ucNoktali++
-                    // Kesik: (a) satırlar gizlendi ama üç nokta yok, (b) satır metnin genişliğini aşıyor, (c) son satır metnin
-                    // yüksekliğinden taşıyor, (d) metni kaydırılmayan bir kap kırpıyor. (Robolectric'te hasVisualOverflow
-                    // hemen her metinde doğru döndüğü için tek tek bakılır.)
+                    // Kesik: (a) satırlar gizlendi ama üç nokta yok, (b) son satır metnin yüksekliğinden taşıyor, (c) metni
+                    // kaydırılmayan bir kap kırpıyor. Yatay taşma ayrıca ölçülmez: Robolectric'te hasVisualOverflow ve
+                    // didOverflowWidth hemen her metinde doğru döner (yazı ölçümü farkı); sarılan metinde yatay taşma
+                    // ancak bir kelime satıra sığmazsa olur ve o durumu "bölünmüş kelime" denetimi yakalar (KARARLAR #87).
                     val neden = when {
                         tl.multiParagraph.didExceedMaxLines && !noktali -> "satır gizli"
-                        tl.didOverflowWidth && !noktali && !desteKarti(n) -> "yatay"
                         tl.lineCount > 0 && tl.getLineBottom(tl.lineCount - 1) > tl.size.height + 2f -> "dikey"
                         kapKirpiyor(n) && !desteKarti(n) -> "kap kırpıyor"
                         else -> null
