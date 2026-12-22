@@ -413,9 +413,11 @@ class AppViewModel(
     }
 
     /** Soğuk başlangıç (V2): "En sevdiğin 1–3 kitabı ara" adımı için yerel katalog araması. */
-    fun searchFavorites(query: String): List<Book> {
+    fun searchFavorites(query: String, books: List<Book> = library.value.map { it.book }): List<Book> {
         if (query.isBlank()) return emptyList()
-        return com.kitapkaydir.app.domain.Search.rank(library.value.map { it.book }, query) { it }.take(8)
+        // Aynı eserin kopyaları (KARARLAR #78) tek sonuç: temsilci kayıt gösterilir.
+        val canon = com.kitapkaydir.app.domain.Works.canonical(books)
+        return com.kitapkaydir.app.domain.Search.rank(books.filter { (canon[it.id] ?: it.id) == it.id }, query) { it }.take(8)
     }
 
     /** Sevilen kitap: okudum + 5 yıldız (öneri ve tahmin motorunda en güçlü olumlu sinyal). */

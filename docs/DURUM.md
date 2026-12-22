@@ -58,6 +58,12 @@ V9'un hesap gerektirmeyen kısmı (AAB, hız, çökme günlüğü, geri bildirim
 | V3: hatırlatma metni TR / EN (yasaklı kelime) | — | — | — | 24 / 24 (0) | | | | | | | |
 | Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.27 (7674611) | | | | | | | | | |
 
+### 2026-12-21 — öneri algoritması v2 (dal `algoritma-v2`, taslak PR)
+- Türk okur tanınırlığı önseli (KARARLAR #77), aynı eser birleştirme (#78), Türk okur ölçütü (#79), denenenler (#80); ayrıntı `docs/algoritma/arastirma.md`.
+- Soğuk başlangıç öneri@100 tanınır 0,53 → 0,95; Keşfet 101–300 "adını duymadım" 0,17 → 0,00; Ekrem'in yedeğinde gizlenen okunanları bulma 0,578 → 0,733; Open Library okurları recall@100 0,642 → 0,611 (eşik 0,60).
+- İlk açılış favori aramasında "1984" sonuç vermeme hatası düzeltildi (arayüz kitaplığı toplamıyordu).
+- Bekleyen: Ekrem'in 30 önerilik kör listesi (aşama 6), birleştirme onayı.
+
 ## Açık işler / bilinen sorunlar
 
 - V1: 194/200 kıyas; altı eksik eser (Gulliver'in Gezileri, Görünmez Adam, Bin Muhteşem Güneş, Devlet, Prens, Steve Jobs) sonraki normal katalog zenginleştirmelerinde araştırılacak. Zorunlu 10 eserin tamamı ve Ekrem'in 39 seçimi mevcut.
