@@ -26,9 +26,9 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V7 | Okuma içgörüleri: yıllık hedef, "Yılım", takvim | main (PR #31) | ✅ 6/6 ölçüt |
 | V8 | Çocuk güvenliği ve gizlilik | main (PR #31) | ✅ 9/9 ölçüt (gerçek okur −0,009, kapı içinde) |
 | V9 | Performans, kararlılık, AAB, mağaza hazırlığı — **kapalı test başlar** | main (PR #31, `0.19.0`) | ✅ hesap gerektirmeyen kısım; kapalı test Ekrem'de |
-| V9.1 | Algoritma v2 + çok adımlı geri al + arayüz düzeltmeleri (`0.20.0`) | `v9-1-surum` (taslak PR) | 🔄 CI |
-| V9.2 | Zevk geri bildirimi, öneri denetimi (`0.21.0`) | `v9-2-surum` | ⬜ |
-| V9.3 | Arayüz ikinci tur, tasarım dili (`0.22.0`) | `v9-3-surum` | ⬜ |
+| V9.1 | Algoritma v2 + çok adımlı geri al + arayüz düzeltmeleri (`0.20.0`) | `v9-1-surum` (PR #34 taslak) | ✅ CI yeşil |
+| V9.2 | Zevk geri bildirimi, öneri denetimi (`0.21.0`) | `v9-2-surum` (PR #35 taslak) | ✅ 5★ 13/14, kapılar aynı |
+| V9.3 | Arayüz ikinci tur, tasarım dili (`0.22.0`) | `v9-3-surum` (taslak PR) | ✅ 4 düzende arayüz sorunu 0 |
 | V9.4 | Akıcılık: Keşfet arka planda, StrictMode, R8 duman testi (`0.23.0`) | `v9-4-surum` | ⬜ |
 | V9.5 | Kapalı test paketi taslakları (`0.24.0`) | `v9-5-surum` | ⬜ |
 | V10 | Rahatsız etmeyen gelir ve 1.0.0 çıkış | — | ⬜ |
