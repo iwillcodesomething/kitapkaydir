@@ -43,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -422,16 +424,18 @@ private fun ReadingCard(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onStart, modifier = Modifier.weight(1f).height(52.dp)) {
+            // Büyük yazıda ya da dar ekranda düğme yazısı kesilmez ("Okumay…" görünüyordu): iki düğme genişliği paylaşır,
+            // yazı gerekirse iki satıra iner ve düğme uzar.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onStart, modifier = Modifier.weight(1.25f).heightIn(min = 52.dp)) {
                     Icon(Icons.Filled.PlayArrow, null)
                     Spacer(Modifier.width(6.dp))
-                    Text(L.t("Okumaya başla", "Start reading"))
+                    Text(L.t("Okumaya başla", "Start reading"), textAlign = TextAlign.Center)
                 }
-                OutlinedButton(onClick = onQuickLog, modifier = Modifier.height(52.dp)) {
+                OutlinedButton(onClick = onQuickLog, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                     Icon(Icons.Filled.EditNote, null)
                     Spacer(Modifier.width(6.dp))
-                    Text(L.t("Hızlı kaydet", "Quick log"))
+                    Text(L.t("Hızlı kaydet", "Quick log"), textAlign = TextAlign.Center)
                 }
             }
         }

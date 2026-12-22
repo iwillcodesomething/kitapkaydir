@@ -407,8 +407,9 @@ private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
             Text("${read.size}", style = MaterialTheme.typography.displaySmall.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize * 2), color = MaterialTheme.colorScheme.primary)
             Text(L.t("kitap okumuşsun", "books"), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy((-18).dp)) {
-                read.take(5).forEach { BookCover(it.book, Modifier.width(64.dp), size = CoverSize.Small) }
+            // Kapaklar üst üste binmez (önceden -18dp bindirme başlıkları kesiyordu); dar ekranda 4 kapak.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                read.take(5).forEach { BookCover(it.book, Modifier.width(52.dp), size = CoverSize.Small, elevation = 3.dp) }
             }
             Spacer(Modifier.height(20.dp))
             Text(

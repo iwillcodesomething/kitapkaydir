@@ -259,62 +259,62 @@ internal fun AppRoot(
                 }
             }
             composable("settings") {
-                SettingsScreen(
+                WideLimit { SettingsScreen(
                     vm = vm,
                     onBack = { nav.popBackStack() },
                     onRestartOnboarding = { nav.navigate("onboarding") { popUpTo(0) { inclusive = true } } },
                     onOpenGroups = { nav.navigate("groups") },
-                )
+                ) }
             }
             composable("groups") {
-                com.kitapkaydir.app.ui.screens.GroupsScreen(
+                WideLimit { com.kitapkaydir.app.ui.screens.GroupsScreen(
                     vm = vm,
                     onBack = { nav.popBackStack() },
                     onOpenGroup = { nav.navigate("group/$it") },
-                )
+                ) }
             }
             composable(
                 "group/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
             ) { entry ->
-                com.kitapkaydir.app.ui.screens.GroupDetailScreen(
+                WideLimit { com.kitapkaydir.app.ui.screens.GroupDetailScreen(
                     vm = vm,
                     groupId = entry.arguments?.getString("id").orEmpty(),
                     onBack = { nav.popBackStack() },
-                )
+                ) }
             }
             composable("stats") {
-                StatsScreen(vm = vm, onBack = { nav.popBackStack() }, onOpenYear = { nav.navigate("yil/$it") })
+                WideLimit { StatsScreen(vm = vm, onBack = { nav.popBackStack() }, onOpenYear = { nav.navigate("yil/$it") }) }
             }
             composable("yil/{year}") { entry ->
-                com.kitapkaydir.app.ui.screens.YearScreen(
+                WideLimit { com.kitapkaydir.app.ui.screens.YearScreen(
                     vm = vm,
                     year = entry.arguments?.getString("year")?.toIntOrNull() ?: java.time.LocalDate.now().year,
                     onBack = { nav.popBackStack() },
                     onOpenBook = { nav.navigate("book/$it") },
-                )
+                ) }
             }
             composable("add") {
-                AddBookScreen(
+                WideLimit { AddBookScreen(
                     vm = vm,
                     onBack = { nav.popBackStack() },
                     onOpenBook = { id ->
                         nav.navigate("book/$id") { popUpTo("add") { inclusive = true } }
                     },
-                )
+                ) }
             }
             composable(
                 "book/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
             ) { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
-                BookDetailScreen(
+                WideLimit { BookDetailScreen(
                     vm = vm,
                     bookId = id,
                     onBack = { nav.popBackStack() },
                     onStartSession = { nav.navigate("session/$it") },
                     onOpenBook = { nav.navigate("book/$it") },
-                )
+                ) }
             }
             composable(
                 "session/{id}",
@@ -343,6 +343,17 @@ private fun TabContainer(content: @Composable () -> Unit) {
         contentAlignment = Alignment.TopCenter,
     ) {
         // Telefonda tam genişlik; tablette içerik ortada ve en çok 840dp (V4: uyarlanabilir düzen).
+        Box(Modifier.fillMaxHeight().widthIn(max = CONTENT_MAX_WIDTH)) { content() }
+    }
+}
+
+/**
+ * Sekme dışı ekranlar (ayarlar, kitap ayrıntısı, kitap ekle, istatistik…) için aynı okunur genişlik; kenar
+ * boşluklarını ekranın kendisi yönettiği için burada ek boşluk verilmez. Tablette satırlar ekran boyu uzamaz.
+ */
+@Composable
+private fun WideLimit(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.fillMaxHeight().widthIn(max = CONTENT_MAX_WIDTH)) { content() }
     }
 }
