@@ -25,7 +25,7 @@ class TasarimTaramaTest {
     @Test
     fun ekranlardaHamBoslukYok() {
         val ihlal = mutableListOf<String>()
-        val dosyalar = (File(kok, "screens").listFiles().orEmpty() + File(kok, "components").listFiles().orEmpty()).filter { it.extension == "kt" }
+        val dosyalar = (File(kok, "screens").listFiles().orEmpty().toList() + File(kok, "components").listFiles().orEmpty().toList()).filter { it.extension == "kt" }
         for (f in dosyalar) {
             f.readLines().forEachIndexed { i, satir ->
                 for (b in baglamlar) for (m in b.findAll(satir)) for (d in hamDp.findAll(m.value)) {
