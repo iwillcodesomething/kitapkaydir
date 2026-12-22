@@ -926,9 +926,14 @@ class AppViewModel(
         val step = undoStack.removeLastOrNull() ?: return
         _undoDepth.value = undoStack.size
         _rateCandidate.value = null
+        val ids = step.books.mapTo(HashSet()) { it.id }
+        // Tek kart: geri alınan kart hemen destenin üstüne alınır (veritabanı yanıtı beklenmeden; kart, yanıtı
+        // silinince görünür hâle gelir ve yanlış sırada bir an bile belirmez).
+        if (step.gridPage == null && step.related == null) {
+            _restored.value = step.books + _restored.value.filter { it.id !in ids }
+        }
         viewModelScope.launch {
             swipeLock.withLock { repo.undoSwipes(step.events) }
-            val ids = step.books.mapTo(HashSet()) { it.id }
             when {
                 step.gridPage != null -> {
                     // 6'lı ekran: aynı sayfa aynı seçimlerle geri gelir.
@@ -947,7 +952,7 @@ class AppViewModel(
                     _related.value?.let { relatedQueue.addFirst(it) }
                     _related.value = step.related
                 }
-                else -> _restored.value = step.books + _restored.value.filter { it.id !in ids }
+                else -> Unit
             }
             analyzeLibrary()
         }

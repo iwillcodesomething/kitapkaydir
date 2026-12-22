@@ -68,7 +68,7 @@ class GeriAlTest {
         assertEquals(3, vm.undoDepth.value)
 
         vm.undo()
-        settle { status("kucuk-prens") == "READ" }
+        settle { status("kucuk-prens") == "READ" && vm.restored.value.isNotEmpty() }
         assertEquals("NOT_READ", status("simyaci"))
         assertEquals(2, vm.undoDepth.value)
         assertEquals("kucuk-prens", vm.withRestored(books.take(5)).first().id)
