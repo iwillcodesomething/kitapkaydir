@@ -159,6 +159,21 @@ class ArayuzTaramaTest {
         return false
     }
 
+    /** Metin kısmen görünüyor ve onu kırpan bir kaydırma alanı yok (kaydırınca görünecek metin sorun değil). */
+    private fun kapKirpiyor(n: SemanticsNode): Boolean {
+        val r = n.boundsInRoot
+        if (r.width <= 0f || r.height <= 0f) return false
+        val kirpik = r.width < n.size.width - 2f || r.height < n.size.height - 2f
+        if (!kirpik) return false
+        var p = n.parent
+        while (p != null) {
+            val c = p.config
+            if (c.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null || c.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null) return false
+            p = p.parent
+        }
+        return true
+    }
+
     private fun dokunmaAlani(n: SemanticsNode): androidx.compose.ui.geometry.Rect? = runCatching {
         n.javaClass.methods.first { it.name.startsWith("getTouchBoundsInRoot") }.invoke(n) as androidx.compose.ui.geometry.Rect
     }.getOrNull()
@@ -194,7 +209,17 @@ class ArayuzTaramaTest {
                     val kisa = metin.replace('\n', ' ').take(40)
                     val noktali = (0 until tl.lineCount).any { tl.isLineEllipsized(it) }
                     if (noktali) ucNoktali++
-                    if (tl.hasVisualOverflow && !noktali) sorunlar += "$device/$ekran: kesik metin \"$kisa\""
+                    // Kesik: (a) satırlar gizlendi ama üç nokta yok, (b) satır metnin genişliğini aşıyor, (c) son satır metnin
+                    // yüksekliğinden taşıyor, (d) metni kaydırılmayan bir kap kırpıyor. (Robolectric'te hasVisualOverflow
+                    // hemen her metinde doğru döndüğü için tek tek bakılır.)
+                    val neden = when {
+                        tl.multiParagraph.didExceedMaxLines && !noktali -> "satır gizli"
+                        (0 until tl.lineCount).any { tl.getLineRight(it) > tl.size.width + 2f } -> "yatay"
+                        tl.lineCount > 0 && tl.getLineBottom(tl.lineCount - 1) > tl.size.height + 2f -> "dikey"
+                        kapKirpiyor(n) -> "kap kırpıyor"
+                        else -> null
+                    }
+                    if (neden != null) sorunlar += "$device/$ekran: kesik metin ($neden) \"$kisa\""
                     for (i in 0 until tl.lineCount - 1) {
                         val son = tl.getLineEnd(i)
                         if (son in 1 until metin.length && metin[son - 1].isLetter() && metin[son].isLetter()) {

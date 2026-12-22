@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
@@ -76,7 +78,7 @@ fun DiscoverScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 8.dp, top = 24.dp),
+                .padding(start = Bosluk.kenar, end = Bosluk.s, top = Bosluk.xl),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(L.t("Keşfet", "Discover"), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
@@ -86,7 +88,7 @@ fun DiscoverScreen(
         SingleChoiceSegmentedButtonRow(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = Bosluk.kenar, vertical = Bosluk.m),
         ) {
             SegmentedButton(
                 selected = state.mode == SwipeMode.DISCOVER,
@@ -101,8 +103,8 @@ fun DiscoverScreen(
         }
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = Bosluk.kenar),
+            horizontalArrangement = Arrangement.spacedBy(Bosluk.s),
         ) {
             item {
                 FilterChip(selected = state.category == null, onClick = { vm.setCategory(null) }, label = { Text(L.t("Tümü", "All")) })
@@ -133,7 +135,7 @@ fun DiscoverScreen(
             )
         }
         if (state.mode == SwipeMode.ARCHIVE) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar, vertical = Bosluk.xs)) {
                 SegmentedButton(
                     selected = archiveGrid,
                     onClick = { vm.setArchiveGrid(true) },
@@ -157,11 +159,11 @@ fun DiscoverScreen(
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
         )
 
         if (online.loading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(2.dp))
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar).height(2.dp))
         }
         if (state.mode == SwipeMode.DISCOVER && online.freshThisSession > 0) {
             Text(
@@ -171,7 +173,7 @@ fun DiscoverScreen(
                 ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar, vertical = Bosluk.xxs),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
@@ -180,7 +182,7 @@ fun DiscoverScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
+                .padding(bottom = Bosluk.m),
         ) {
             when {
                 !state.loaded -> Unit
@@ -225,7 +227,7 @@ fun DiscoverScreen(
                                 L.t("${progress.found} kitap · okuduklarının ≈ %$pct'i bulundu", "${progress.found} books · ≈ $pct% of your reads found"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("coverage"),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar).testTag("coverage"),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                         }
@@ -233,9 +235,9 @@ fun DiscoverScreen(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .padding(horizontal = Bosluk.l, vertical = Bosluk.xs)
                                     .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.medium)
-                                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .padding(horizontal = Bosluk.m, vertical = Bosluk.xs)
                                     .testTag("stop-card"),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -288,7 +290,7 @@ fun DiscoverScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .padding(bottom = 10.dp),
+                    .padding(bottom = Bosluk.s),
             )
         }
     }
@@ -304,11 +306,11 @@ private fun BreakCard(wantCount: Int, onRead: () -> Unit, onMore: () -> Unit) {
         } else {
             L.t("Şimdi birkaç sayfa okumaya ne dersin? Keşfe yarın devam edebilirsin.", "How about reading a few pages now? You can keep discovering tomorrow.")
         },
-        modifier = Modifier.fillMaxSize().padding(top = 24.dp),
+        modifier = Modifier.fillMaxSize().padding(top = Bosluk.xl),
         action = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Button(onClick = onRead, modifier = Modifier.height(52.dp)) { Text(L.t("Okumaya başla", "Start reading")) }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 OutlinedButton(onClick = onMore) { Text(L.t("Biraz daha keşfet", "Discover a bit more")) }
             }
         },

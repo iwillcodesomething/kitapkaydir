@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,7 +115,7 @@ fun GroupsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenGroup: (String) -> 
                     modifier = Modifier.align(Alignment.Center),
                 )
                 groups == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+                else -> LazyColumn(contentPadding = PaddingValues(bottom = Bosluk.xxl)) {
                     item {
                         Text(
                             L.t(
@@ -122,15 +124,15 @@ fun GroupsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenGroup: (String) -> 
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
                         )
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
+                            horizontalArrangement = Arrangement.spacedBy(Bosluk.s),
                         ) {
                             Button(onClick = { dialog = "create" }, modifier = Modifier.weight(1f)) {
                                 Icon(Icons.Filled.Add, null)
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(Bosluk.s))
                                 Text(L.t("Grup kur", "New group"))
                             }
                             OutlinedButton(onClick = { dialog = "join" }, modifier = Modifier.weight(1f)) {
@@ -144,7 +146,7 @@ fun GroupsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenGroup: (String) -> 
                                 icon = Icons.Filled.Groups,
                                 title = L.t("Henüz bir grubun yok", "No groups yet"),
                                 body = L.t("Birlikte okumak, tek başına başlamaktan daha kolaydır.", "Reading together is easier than starting alone."),
-                                modifier = Modifier.padding(top = 32.dp),
+                                modifier = Modifier.padding(top = Bosluk.xxl),
                             )
                         }
                     }
@@ -179,17 +181,17 @@ private fun GroupCard(vm: AppViewModel, g: Groups.Group, onClick: () -> Unit) {
     val total = members.sumOf { it.weekDays }
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(Bosluk.l)) {
             Text(g.name, style = MaterialTheme.typography.titleLarge)
             Text(
                 L.t("${g.memberUids.size} kişi", "${g.memberUids.size} people"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             GoalBar(total, g.goalDays)
         }
     }
@@ -204,7 +206,7 @@ private fun GoalBar(total: Int, goal: Int) {
         style = MaterialTheme.typography.labelLarge,
         color = if (reached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
     )
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(Bosluk.s))
     LinearProgressIndicator(
         progress = { (total.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().height(8.dp),
@@ -225,11 +227,11 @@ private fun CreateGroupDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreate:
         onDismissRequest = onDismiss,
         title = { Text(L.t("Grup kur", "New group")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Bosluk.m)) {
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text(L.t("Grup adı", "Group name")) }, singleLine = true)
                 OutlinedTextField(nick, { nick = it.take(20) }, label = { Text(L.t("Takma adın", "Your nickname")) }, singleLine = true)
                 Text(L.t("Haftalık ortak hedef (toplam okuma günü)", "Weekly shared goal (total reading days)"), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     listOf(5, 10, 15, 20, 30).forEach { n ->
                         FilterChip(selected = goal == n, onClick = { goal = n }, label = { Text("$n") })
                     }
@@ -255,7 +257,7 @@ private fun JoinGroupDialog(vm: AppViewModel, onDismiss: () -> Unit, onJoin: (St
         onDismissRequest = onDismiss,
         title = { Text(L.t("Koda katıl", "Join with code")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Bosluk.m)) {
                 OutlinedTextField(
                     code,
                     { code = Groups.normalizeCode(it) },
@@ -330,23 +332,23 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
             }
             return@Scaffold
         }
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = Bosluk.xxl)) {
             item {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Column(Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)) {
                     GoalBar(members.sumOf { it.weekDays }, group.goalDays)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(Bosluk.s))
                     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text(
                             L.t("Davet kodu: ${group.code}", "Invite code: ${group.code}"),
                             style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = Bosluk.m, vertical = Bosluk.s),
                         )
                     }
                 }
                 Text(
                     L.t("Bu hafta", "This week"),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = Bosluk.kenar, top = Bosluk.l, bottom = Bosluk.xs),
                 )
             }
             items(members, key = { it.uid }) { m ->
@@ -358,7 +360,7 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
                     Text(
                         L.t("Son mesajlar", "Recent cheers"),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = Bosluk.kenar, top = Bosluk.kenar, bottom = Bosluk.xs),
                     )
                 }
                 items(cheers, key = { it.id }) { c ->
@@ -370,7 +372,7 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
                         "${c.fromName} $toName: ${cheerText(c.kind)}",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (c.toUid == me) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
                     )
                 }
             }
@@ -397,7 +399,7 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
                                         }
                                     }
                                 }
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = Bosluk.m),
                         )
                     }
                 }
@@ -434,7 +436,7 @@ fun GroupDetailScreen(vm: AppViewModel, groupId: String, onBack: () -> Unit) {
 @Composable
 private fun MemberRow(m: Groups.Member, isMe: Boolean, onCheer: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(40.dp)) {
@@ -447,7 +449,7 @@ private fun MemberRow(m: Groups.Member, isMe: Boolean, onCheer: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(Bosluk.l))
         Column(Modifier.weight(1f)) {
             Text(if (isMe) L.t("${m.nickname} (sen)", "${m.nickname} (you)") else m.nickname, style = MaterialTheme.typography.titleMedium)
             Text(

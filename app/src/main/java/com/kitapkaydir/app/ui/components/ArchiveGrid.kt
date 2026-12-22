@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,17 +49,17 @@ fun ArchiveGrid(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = Bosluk.l)) {
         page.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                 row.forEach { b -> GridTile(b, b.id in selected, Modifier.weight(1f)) { onToggle(b) } }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Bosluk.s))
         }
         Button(
             onClick = onNext,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("grid-next"),
+            modifier = Modifier.fillMaxWidth().padding(vertical = Bosluk.s).testTag("grid-next"),
         ) {
             Text(
                 if (selected.isEmpty()) L.t("Hiçbirini okumadım · sonraki 6", "Read none · next 6")
@@ -75,12 +77,12 @@ private fun GridTile(book: Book, checked: Boolean, modifier: Modifier, onClick: 
         color = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         border = if (checked) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
-        Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(Bosluk.s), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BookCover(book, Modifier.alpha(if (checked) 0.85f else 1f), size = CoverSize.Small, elevation = 2.dp)
                 if (checked) {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Filled.Check, contentDescription = L.t("Okudum", "Read"), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(6.dp))
+                        Icon(Icons.Filled.Check, contentDescription = L.t("Okudum", "Read"), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(Bosluk.s))
                     }
                 }
             }
@@ -90,7 +92,7 @@ private fun GridTile(book: Book, checked: Boolean, modifier: Modifier, onClick: 
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = Bosluk.xs),
             )
             Text(
                 book.author.substringBefore(","),
@@ -124,7 +126,7 @@ fun RelatedPrompt(
         text = {
             Column(
                 Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(Bosluk.xs),
             ) {
                 Text(
                     L.t("İşaretlemediklerin \"okumadım\" sayılır.", "Unchecked ones count as \"not read\"."),
@@ -133,7 +135,7 @@ fun RelatedPrompt(
                 )
                 books.forEach { b ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onToggle(b) }.padding(vertical = 6.dp).testTag("rel-" + b.id),
+                        Modifier.fillMaxWidth().clickable { onToggle(b) }.padding(vertical = Bosluk.s).testTag("rel-" + b.id),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         androidx.compose.material3.Checkbox(checked = b.id in selected, onCheckedChange = { onToggle(b) })

@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -106,7 +108,7 @@ fun BookCover(
           val innerH = constraints.maxHeight - with(androidx.compose.ui.platform.LocalDensity.current) { (p * 3.2f).roundToPx() }
           val titleLines = if (size == CoverSize.Small) 4 else 5
           val titleSize = coverTitleSize(book.title, size, innerW.coerceAtLeast(1), (innerH * 0.62f).toInt(), titleLines)
-          Column(Modifier.fillMaxSize().padding(start = p + 2.dp, end = p, top = p * 1.6f, bottom = p * 1.6f)) {
+          Column(Modifier.fillMaxSize().padding(start = p + Bosluk.xxs, end = p, top = p * 1.6f, bottom = p * 1.6f)) {
             Text(
                 text = book.title,
                 color = Color.White,
@@ -198,7 +200,7 @@ fun BookTile(
 ) {
     Column(modifier) {
         BookCover(book, Modifier.fillMaxWidth(), size = CoverSize.Medium)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Bosluk.s))
         WholeWordText(
             book.title,
             style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
@@ -212,7 +214,7 @@ fun BookTile(
             overflow = TextOverflow.Ellipsis,
         )
         if (caption != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Bosluk.xs))
             Text(
                 caption,
                 style = androidx.compose.material3.MaterialTheme.typography.labelSmall,

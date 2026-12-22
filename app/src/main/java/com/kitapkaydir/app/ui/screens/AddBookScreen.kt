@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -182,7 +184,7 @@ fun AddBookScreen(
                 onValueChange = { query = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = Bosluk.kenar),
                 singleLine = true,
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 placeholder = { Text(L.t("Kitap adı, yazar ya da ISBN", "Title, author or ISBN")) },
@@ -191,22 +193,22 @@ fun AddBookScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = Bosluk.kenar, vertical = Bosluk.m),
+                horizontalArrangement = Arrangement.spacedBy(Bosluk.s),
             ) {
                 OutlinedButton(onClick = ::scan, modifier = Modifier.weight(1f), enabled = !loading) {
                     Icon(Icons.Filled.QrCodeScanner, null)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Bosluk.s))
                     Text(L.t("Barkod okut", "Scan barcode"))
                 }
                 OutlinedButton(onClick = { draft = Draft(title = query.trim()) }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.EditNote, null)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Bosluk.s))
                     Text(L.t("Elle ekle", "Add manually"))
                 }
             }
             if (loading) {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(Bosluk.xl), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
@@ -214,14 +216,14 @@ fun AddBookScreen(
             when {
                 q.length >= 2 && results.isEmpty() && !showOnline ->
                     Hint(L.t("Katalogda bulamadık. Barkodunu okutabilir ya da elle ekleyebilirsin.", "Not in the catalog. You can scan its barcode or add it manually."))
-                else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                else -> LazyColumn(contentPadding = PaddingValues(bottom = Bosluk.xl)) {
                     if (q.length < 2) {
                         item {
                             Hint(L.t("Katalogda ${visible.size} kitap var. Adını, yazarını ya da ISBN'ini yazarak ara.", "The catalog has ${visible.size} books. Search by title, author or ISBN."))
                             Text(
                                 L.t("Sık okunanlar", "Widely read"),
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp),
+                                modifier = Modifier.padding(start = Bosluk.kenar, top = Bosluk.s, bottom = Bosluk.xs),
                             )
                         }
                     }
@@ -230,11 +232,11 @@ fun AddBookScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .clickable { onOpenBook(item.book.id) }
-                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                                .padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             BookCover(item.book, Modifier.width(48.dp), size = CoverSize.Small, elevation = 2.dp)
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(Bosluk.m))
                             Column(Modifier.weight(1f)) {
                                 Text(item.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(item.book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -252,10 +254,10 @@ fun AddBookScreen(
                             Text(
                                 L.t("İnternette bulunanlar", "Found online"),
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
+                                modifier = Modifier.padding(start = Bosluk.kenar, top = Bosluk.l, bottom = Bosluk.xs),
                             )
                             when {
-                                online.loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                                online.loading -> Box(Modifier.fillMaxWidth().padding(Bosluk.l), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(Modifier.width(28.dp))
                                 }
                                 online.error -> Hint(L.t("İnternete ulaşılamadı. Barkodla ya da elle ekleyebilirsin.", "Couldn't reach the internet. You can scan or add it manually."))
@@ -295,7 +297,7 @@ private fun Hint(text: String) {
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        modifier = Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
     )
 }
 
@@ -324,17 +326,17 @@ private fun BookFormDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Bosluk.s))
                 }
                 draft.isbn?.let {
                     Text("ISBN $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Bosluk.s))
                 }
                 OutlinedTextField(title, { title = it }, label = { Text(L.t("Kitap adı", "Title")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 OutlinedTextField(author, { author = it }, label = { Text(L.t("Yazar", "Author")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(Bosluk.s))
+                Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     OutlinedTextField(
                         pages, { pages = it.filter(Char::isDigit).take(5) },
                         label = { Text(L.t("Sayfa", "Pages")) }, singleLine = true,
@@ -348,10 +350,10 @@ private fun BookFormDialog(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Bosluk.m))
                 Text(L.t("Kategori", "Category"), style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(6.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(Bosluk.s))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     Category.entries.forEach { c ->
                         FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c.label) })
                     }
@@ -374,11 +376,11 @@ private fun OnlineRow(book: Book, onAdd: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onAdd)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BookCover(book, Modifier.width(48.dp), size = CoverSize.Small, elevation = 2.dp)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(Bosluk.m))
         Column(Modifier.weight(1f)) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

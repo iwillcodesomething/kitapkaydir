@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import com.kitapkaydir.app.ui.L
@@ -142,7 +144,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 32.dp),
+                .padding(bottom = Bosluk.xxl),
         ) {
             Group(L.t("Okuma alışkanlığı", "Reading habit"))
             Item(L.t("Haftalık hedef", "Weekly goal"), L.t("Haftada ${habit?.weeklyGoal ?: 5} gün", "${habit?.weeklyGoal ?: 5} days a week")) { dialog = SettingsDialog.GOAL }
@@ -177,9 +179,9 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
             }
 
             Group(L.t("Görünüm", "Appearance"))
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)) {
                 Text(L.t("Tema", "Theme"), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     val options = listOf(ThemeMode.SYSTEM to L.t("Sistem", "System"), ThemeMode.LIGHT to L.t("Açık", "Light"), ThemeMode.DARK to L.t("Koyu", "Dark"))
                     options.forEachIndexed { i, (mode, label) ->
@@ -191,9 +193,9 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                     }
                 }
             }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)) {
                 Text(L.t("Dil", "Language"), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     val langs = listOf(null to L.t("Cihaz", "Device"), "tr" to "Türkçe", "en" to "English")
                     langs.forEachIndexed { i, (code, label) ->
@@ -215,15 +217,15 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 L.t("Deste azaldığında ve aramada bulunamayan kitaplar için Open Library'den yeni eserler getirilir. Kişisel verin gönderilmez.", "When the deck runs low or a search finds nothing, new titles are fetched from Open Library. No personal data is sent."),
                 settings.onlineDiscovery,
             ) { v -> vm.updateSettings { it.copy(onlineDiscovery = v) } }
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)) {
                 Text(L.t("Keşif molası", "Discovery break"), style = MaterialTheme.typography.titleMedium)
                 Text(
                     L.t("Kaç kartta bir okumaya davet edilmek istersin?", "After how many cards should we invite you to read?"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(Bosluk.s))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     listOf(10, 20, 30, 40, 60).forEach { n ->
                         FilterChip(selected = settings.cardBreak == n, onClick = { vm.updateSettings { it.copy(cardBreak = n) } }, label = { Text("$n") })
                     }
@@ -315,7 +317,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                 "KitapKaydır $version",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.l),
             )
         }
     }
@@ -331,7 +333,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
             onDismissRequest = { dialog = null },
             title = { Text(L.t("Haftalık hedef", "Weekly goal")) },
             text = {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     (1..7).forEach { d ->
                         FilterChip(
                             selected = habit?.weeklyGoal == d,
@@ -398,8 +400,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                         L.t("13 yaş altında yetişkin kitapları, paylaşım menüsü, internet araması ve reklam kapalıdır. Belirtilmezse 13–17 kuralları geçerlidir.", "Under 13: adult books, the share menu, online search and ads are off. If not set, the 13–17 rules apply."),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(Bosluk.s))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                         (settingsAgeRanges + listOf<String?>(null)).forEach { a ->
                             FilterChip(
                                 selected = settings.ageRange == a,
@@ -429,7 +431,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
             text = {
                 Column {
                     Text(L.t("Devam etmek için soruyu yanıtla: ${q.a} × ${q.b} = ?", "Answer to continue: ${q.a} × ${q.b} = ?"))
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Bosluk.s))
                     OutlinedTextField(
                         value = answer,
                         onValueChange = { v -> answer = v.filter { it.isDigit() }.take(4); wrong = false },
@@ -469,7 +471,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                                     backups = null
                                     pendingImport = { e.file.readText() }
                                 }
-                                .padding(vertical = 14.dp),
+                                .padding(vertical = Bosluk.m),
                         )
                     }
                 }
@@ -520,12 +522,12 @@ private fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
 @Composable
 private fun Group(title: String) {
     Column {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Bosluk.l))
         Text(
             title,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
         )
     }
 }
@@ -536,7 +538,7 @@ private fun Item(title: String, subtitle: String?, danger: Boolean = false, onCl
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = Bosluk.kenar, vertical = Bosluk.m),
     ) {
         Text(
             title,
@@ -547,7 +549,7 @@ private fun Item(title: String, subtitle: String?, danger: Boolean = false, onCl
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(Modifier.padding(horizontal = Bosluk.kenar), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -557,17 +559,17 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: 
             .fillMaxWidth()
             // Satırın tamamı tek anahtar: TalkBack başlığı ve durumu birlikte okur (V4 erişilebilirlik).
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = Bosluk.kenar, vertical = Bosluk.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(Bosluk.m))
         Switch(checked = checked, onCheckedChange = null)
     }
-    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(Modifier.padding(horizontal = Bosluk.kenar), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /**

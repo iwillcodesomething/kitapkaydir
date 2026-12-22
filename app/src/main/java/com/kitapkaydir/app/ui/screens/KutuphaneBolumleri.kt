@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,10 +80,10 @@ fun PersonalLibrarySections(vm: AppViewModel, book: Book, status: ReadingStatus?
     var editing by remember { mutableStateOf<ReadingPeriod?>(null) }
 
     // Raflar
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(Bosluk.kenar))
     V6Label(L.t("Raflarım", "My shelves"))
     val mine = membership[book.id].orEmpty()
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
         shelves.forEach { sh ->
             val on = sh.id in mine
             FilterChip(
@@ -98,10 +100,10 @@ fun PersonalLibrarySections(vm: AppViewModel, book: Book, status: ReadingStatus?
     }
 
     // Alıntılar
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(Bosluk.kenar))
     V6Label(L.t("Alıntılar", "Quotes"))
     quotes.forEach { q ->
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = Bosluk.xs), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("“${q.text}”", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic)
                 q.page?.let {
@@ -129,7 +131,7 @@ fun PersonalLibrarySections(vm: AppViewModel, book: Book, status: ReadingStatus?
 
     // Okuma tarihleri
     if (periods.isNotEmpty() || status == ReadingStatus.READ || status == ReadingStatus.READING) {
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Bosluk.kenar))
         V6Label(L.t("Okuma tarihleri", "Reading dates"))
         periods.forEachIndexed { i, p ->
             Row(
@@ -151,7 +153,7 @@ fun PersonalLibrarySections(vm: AppViewModel, book: Book, status: ReadingStatus?
             }
         }
         if (status == ReadingStatus.READ) {
-            OutlinedButton(onClick = { vm.reread(book.id) }, modifier = Modifier.padding(top = 6.dp)) {
+            OutlinedButton(onClick = { vm.reread(book.id) }, modifier = Modifier.padding(top = Bosluk.s)) {
                 Icon(Icons.Filled.Replay, null)
                 Text(L.t(" Yeniden okuyorum", " I'm rereading it"))
             }
@@ -218,7 +220,7 @@ private fun QuoteDialog(onDismiss: () -> Unit, onSave: (String, Int?) -> Unit) {
                     label = { Text(L.t("Alıntı", "Quote")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 OutlinedTextField(
                     value = page,
                     onValueChange = { v -> page = v.filter { it.isDigit() }.take(5) },
@@ -307,5 +309,5 @@ private fun DateRow(label: String, value: Long?, onPick: () -> Unit, onClear: ()
 
 @Composable
 private fun V6Label(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().padding(bottom = Bosluk.s))
 }

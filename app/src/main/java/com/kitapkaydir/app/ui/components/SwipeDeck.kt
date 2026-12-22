@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -175,7 +177,7 @@ fun SwipeDeck(
                         reason = reasons[next.id],
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)
                             .graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -192,7 +194,7 @@ fun SwipeDeck(
                         reason = reasons[top.id],
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)
                             .graphicsLayer {
                                 translationX = state.dx
                                 translationY = state.dy
@@ -234,7 +236,7 @@ fun SwipeDeck(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             DeckButtons(
                 enabled = top != null,
                 allowVertical = allowVertical,
@@ -263,7 +265,7 @@ private fun BookCard(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(20.dp),
+                    .padding(Bosluk.kenar),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BoxWithConstraints(
@@ -275,7 +277,7 @@ private fun BookCard(
                     val coverHeight = minOf(maxHeight, maxWidth * 1.5f) * 0.94f
                     BookCover(book, Modifier.height(coverHeight), size = CoverSize.Large, elevation = 12.dp)
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Bosluk.l))
                 Text(
                     book.title,
                     style = MaterialTheme.typography.headlineSmall,
@@ -283,7 +285,7 @@ private fun BookCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Bosluk.xs))
                 Text(
                     book.author,
                     style = MaterialTheme.typography.titleSmall,
@@ -293,7 +295,7 @@ private fun BookCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 book.description?.let {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(Bosluk.s))
                     Text(
                         it,
                         style = MaterialTheme.typography.bodySmall,
@@ -305,7 +307,7 @@ private fun BookCard(
                 }
                 // Genel ("Keşfetmeye değer") gerekçe gösterilmez; yalnızca profile dayanan gerekçeler.
                 reason?.takeIf { it != L.t("Keşfetmeye değer", "Worth discovering") }?.let {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Bosluk.s))
                     Text(
                         "✦ $it",
                         style = MaterialTheme.typography.labelLarge,
@@ -315,8 +317,8 @@ private fun BookCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(Bosluk.s))
+                Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     if (book.source == com.kitapkaydir.app.data.SOURCE_ONLINE) MetaChip(L.t("✦ Yeni", "✦ New"))
                     MetaChip(book.categoryEnum.label)
                     book.year?.let { MetaChip(it.toString()) }
@@ -325,7 +327,7 @@ private fun BookCard(
                 }
             }
             if (stamp != null) {
-                SwipeStamp(stamp, Modifier.align(Alignment.TopCenter).padding(top = 28.dp), stampAlpha)
+                SwipeStamp(stamp, Modifier.align(Alignment.TopCenter).padding(top = Bosluk.xl), stampAlpha)
             }
         }
     }
@@ -341,7 +343,7 @@ fun MetaChip(text: String, highlight: Boolean = false) {
         color = fg,
         modifier = Modifier
             .background(bg, RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = Bosluk.s, vertical = Bosluk.xs),
         maxLines = 1,
     )
 }
@@ -394,7 +396,7 @@ private fun SwipeStamp(direction: SwipeDirection, modifier: Modifier, alpha: Flo
             }
             .background(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
             .border(2.dp, color, RoundedCornerShape(12.dp))
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = Bosluk.l, vertical = Bosluk.s),
     )
 }
 
@@ -408,7 +410,7 @@ private fun DeckButtons(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Bosluk.l),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.Top,
     ) {
@@ -454,7 +456,7 @@ private fun ActionButton(
                 Icon(icon, contentDescription = label.replace("\n", " "), modifier = Modifier.size(if (large) 30.dp else 24.dp))
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Bosluk.s))
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,

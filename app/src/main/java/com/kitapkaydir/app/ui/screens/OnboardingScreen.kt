@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import android.Manifest
 import android.os.Build
@@ -12,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -137,7 +140,7 @@ fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    .padding(horizontal = Bosluk.xl, vertical = Bosluk.m),
             )
         }
         AnimatedContent(
@@ -162,7 +165,7 @@ fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
                         next()
                     },
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s), verticalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                         ageRanges.forEach { a ->
                             FilterChip(selected = draft.ageRange == a, onClick = { draft = draft.copy(ageRange = a) }, label = { Text(a) })
                         }
@@ -174,7 +177,7 @@ fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
                     primary = L.t("Devam", "Continue"),
                     onPrimary = ::next,
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s), verticalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                         Category.entries.forEach { c ->
                             val selected = c.id in draft.categories
                             FilterChip(
@@ -197,13 +200,13 @@ fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
                     onPrimary = ::next,
                     primaryEnabled = goal > 0,
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                         (3..7).forEach { d ->
                             FilterChip(selected = goal == d, onClick = { goal = d }, label = { Text(L.t("$d gün", "$d days")) })
                         }
                     }
                     if (goal == 0) {
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(Bosluk.s))
                         Text(
                             L.t("Çoğu okur için 5 gün iyi bir başlangıç.", "5 days is a good start for most readers."),
                             style = MaterialTheme.typography.bodySmall,
@@ -211,9 +214,9 @@ fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
                         )
                     }
                     // V3: günlük hedef (varsayılan 10 dakika); Bugün ekranında halka olarak görünür.
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(Bosluk.kenar))
                     Text(L.t("Okuduğun günlerde ne kadar?", "How much on reading days?"), style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(Bosluk.s))
                     com.kitapkaydir.app.ui.components.DailyGoalChooser(dailyGoal, onChoose = { dailyGoal = it })
                 }
                 Step.MOMENT -> MomentStep(draft, onChange = { draft = it }, onNext = ::next)
@@ -234,7 +237,7 @@ fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = draft.dataConsent, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                        Checkbox(checked = draft.dataConsent, onCheckedChange = null, modifier = Modifier.padding(Bosluk.m))
                         Text(L.t("Anonim okuma verimle önerilere katkı vermek istiyorum", "I want to contribute my anonymous reading data to suggestions"), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
@@ -252,13 +255,13 @@ private fun Welcome(onStart: () -> Unit) {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(28.dp),
+            .padding(Bosluk.xl),
     ) {
         Spacer(Modifier.height(40.dp))
         Text("KitapKaydır", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Bosluk.s))
         Text(L.t("Okuma alışkanlığını küçük adımlarla geri kazan.", "Win back your reading habit, one small step at a time."), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Bosluk.xxl))
         Promise(Icons.Filled.AutoStories, L.t("Önce ne kadar okuduğunu keşfet", "First, discover how much you've read"), L.t("Geçmişte okuduğun kitapları kaydırarak okur kimliğini gör.", "Swipe through books you've read and see your reader identity."))
         Promise(Icons.Filled.Spa, L.t("Günde 1 sayfa yeter", "One page a day is enough"), L.t("Büyük hedefler yerine kolayca tutturabileceğin küçük adımlar.", "Small steps you can actually keep, instead of big goals."))
         Promise(Icons.Filled.Favorite, L.t("Kaçırmak sorun değil", "Missing a day is fine"), L.t("Affedici seri ve dinlenme günleriyle suçluluk yok, devamlılık var.", "A forgiving streak and rest days: no guilt, just continuity."))
@@ -269,14 +272,14 @@ private fun Welcome(onStart: () -> Unit) {
 
 @Composable
 private fun Promise(icon: ImageVector, title: String, body: String) {
-    Row(Modifier.padding(vertical = 10.dp)) {
+    Row(Modifier.padding(vertical = Bosluk.s)) {
         Box(
             Modifier
                 .size(44.dp)
                 .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(Bosluk.l))
         Column {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -299,7 +302,7 @@ private fun Page(
     Column(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = Bosluk.xl),
     ) {
         Box(Modifier.weight(1f)) {
             Column(
@@ -307,13 +310,13 @@ private fun Page(
                     .fillMaxSize()
                     .verticalScroll(scroll),
             ) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Bosluk.m))
                 Text(title, style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(Bosluk.kenar))
                 content()
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Bosluk.m))
             }
             // İçerik ekrana sığmıyorsa alt kenar sert bir kesik gibi değil, solarak biter: aşağıda devamı olduğu
             // anlaşılır (Ekrem'in notu: "bir kısmı aşağıda kalıyor, yarısı görünüyor, garip duruyor").
@@ -329,7 +332,7 @@ private fun Page(
             }
         }
         if (scroll.canScrollForward || scroll.canScrollBackward) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = Bosluk.m), verticalAlignment = Alignment.CenterVertically) {
             if (secondary != null && onSecondary != null) {
                 TextButton(onClick = onSecondary) { Text(secondary) }
             }
@@ -356,8 +359,8 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
     val books = remember(engineDeck, restored, user) { vm.withRestored(engineDeck, user.keys) }
     val readCount = lib.count { it.status == ReadingStatus.READ }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = Bosluk.xs)) {
+        Column(Modifier.padding(horizontal = Bosluk.kenar)) {
             Text(L.t("Hangilerini okudun?", "Which ones have you read?"), style = MaterialTheme.typography.headlineSmall)
             Text(
                 L.t("Okuduysan sağa, okumadıysan sola kaydır. Yanlış kaydırırsan geri al.", "Swipe right if you've read it, left if not. Slipped? Undo."),
@@ -372,19 +375,19 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
                 vm.swipe(book, if (dir.status == ReadingStatus.READ) ReadingStatus.READ else ReadingStatus.NOT_READ)
             },
             onOpen = {},
-            modifier = Modifier.weight(1f).padding(top = 8.dp),
+            modifier = Modifier.weight(1f).padding(top = Bosluk.s),
         )
         val rateCandidate by vm.rateCandidate.collectAsStateWithLifecycle()
         com.kitapkaydir.app.ui.components.QuickRateBar(rateCandidate, onRate = vm::quickRate)
         // Alt sıra: geri al (kaç adım geri gidilebileceği yazar) · okunan sayısı · bitir. Geri al başparmağa yakın.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Bosluk.l, vertical = Bosluk.m), verticalAlignment = Alignment.CenterVertically) {
             com.kitapkaydir.app.ui.components.UndoButton(undoDepth, onUndo = vm::undo)
             Text(
                 if (readCount > 0) L.t("$readCount okundu", "$readCount read") else "",
                 style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).padding(horizontal = Bosluk.s),
             )
             Button(onClick = onDone, modifier = Modifier.height(52.dp)) { Text(L.t("Bitirdim", "Done")) }
         }
@@ -398,13 +401,13 @@ private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .padding(28.dp),
+            .padding(Bosluk.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         if (read.isEmpty()) {
             Text(L.t("Sıfırdan başlamak da güzel", "Starting fresh is great too"), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             Text(
                 L.t("Okur kimliğin bugün başlıyor. İlk sayfa en kıymetlisi.", "Your reader identity starts today. The first page is the most precious."),
                 style = MaterialTheme.typography.bodyLarge,
@@ -415,12 +418,12 @@ private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
             Text(L.t("Şimdiye kadar", "So far you've read"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("${read.size}", style = MaterialTheme.typography.displaySmall.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize * 2), color = MaterialTheme.colorScheme.primary)
             Text(L.t("kitap okumuşsun", "books"), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Bosluk.kenar))
             // Kapaklar üst üste binmez (önceden -18dp bindirme başlıkları kesiyordu); dar ekranda 4 kapak.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                 read.take(5).forEach { BookCover(it.book, Modifier.width(52.dp), size = CoverSize.Small, elevation = 3.dp) }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Bosluk.kenar))
             Text(
                 L.t("Sen zaten bir okursun. Şimdi bu hikâyeyi küçük adımlarla sürdürelim.", "You're already a reader. Let's continue the story with small steps."),
                 style = MaterialTheme.typography.bodyLarge,
@@ -428,8 +431,22 @@ private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(Bosluk.xxl))
         Button(onClick = onNext, modifier = Modifier.height(52.dp)) { Text(L.t("Devam", "Continue")) }
+    }
+}
+
+/** Seçenek çipleri: geniş ekranda alt alta sarılır, alçak ekranda tek satırda yana kayar. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SecenekSatiri(alcak: Boolean, content: @Composable () -> Unit) {
+    if (alcak) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Bosluk.s),
+        ) { content() }
+    } else {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) { content() }
     }
 }
 
@@ -462,9 +479,9 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth().testTag("okuma-sozu"),
         ) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Column(Modifier.padding(horizontal = Bosluk.l, vertical = Bosluk.s)) {
                 Text(L.t("Okuma sözün", "Your reading promise"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(Bosluk.xxs))
                 Text(
                     L.t("${draft.momentAnchor}, ${draft.momentPlace.lowercase()} en az 1 sayfa okuyacağım.", "${draft.momentAnchor}, ${draft.momentPlace.lowercase()}, I'll read at least 1 page."),
                     style = MaterialTheme.typography.titleMedium,
@@ -472,10 +489,12 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Bosluk.m))
         Text(L.t("Ne zaman?", "When?"), style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(Bosluk.xs))
+        // V9.3: alçak ekranda (< 700dp) seçenekler tek satırda yana kayar; sayfa aşağı kaydırma istemez.
+        val alcak = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 700
+        SecenekSatiri(alcak) {
             anchors.forEach { a ->
                 FilterChip(
                     selected = draft.momentAnchor == a.label,
@@ -484,26 +503,26 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Bosluk.s))
         Text(L.t("Nerede?", "Where?"), style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(Bosluk.xs))
+        SecenekSatiri(alcak) {
             places.forEach { p ->
                 FilterChip(selected = draft.momentPlace == p, onClick = { onChange(draft.copy(momentPlace = p)) }, label = { Text(p) })
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(Bosluk.s))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Schedule, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(Bosluk.s))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(L.t("Hatırlatma", "Reminder"), style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Bosluk.s))
                     TextButton(
                         onClick = { picker = true },
                         enabled = draft.remindersEnabled,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Bosluk.s),
                         modifier = Modifier.testTag("saat"),
                     ) { Text(time, style = MaterialTheme.typography.titleMedium) }
                 }
@@ -513,7 +532,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Bosluk.s))
             Switch(
                 checked = draft.remindersEnabled,
                 onCheckedChange = { onChange(draft.copy(remindersEnabled = it)) },
@@ -563,9 +582,9 @@ private fun FavoritesStep(vm: AppViewModel, onDone: () -> Unit) {
             label = { Text(L.t("Kitap ya da yazar adı", "Book or author")) },
             modifier = Modifier.fillMaxWidth().testTag("fav-search"),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Bosluk.s))
         picked.forEach { b ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(vertical = Bosluk.xxs), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = true, onCheckedChange = { vm.markFavorite(b, false); picked = picked - b })
                 Text(b.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -575,7 +594,7 @@ private fun FavoritesStep(vm: AppViewModel, onDone: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .clickable { vm.markFavorite(b, true); picked = picked + b; query = "" }
-                    .padding(vertical = 6.dp)
+                    .padding(vertical = Bosluk.s)
                     .testTag("fav-" + b.id),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -601,7 +620,7 @@ private fun FirstBookStep(vm: AppViewModel, categories: Set<String>, onDone: () 
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp)
+                    .padding(vertical = Bosluk.s)
                     .clickable {
                         vm.setStatus(r.book.id, ReadingStatus.READING)
                         onDone()
@@ -609,9 +628,9 @@ private fun FirstBookStep(vm: AppViewModel, categories: Set<String>, onDone: () 
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
                 shape = MaterialTheme.shapes.large,
             ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(Bosluk.m), verticalAlignment = Alignment.CenterVertically) {
                     BookCover(r.book, Modifier.width(56.dp), size = CoverSize.Small, elevation = 2.dp)
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(Bosluk.m))
                     Column(Modifier.weight(1f)) {
                         Text(r.book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(r.book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
