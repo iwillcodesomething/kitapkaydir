@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 data class TodayState(
@@ -972,6 +973,34 @@ class AppViewModel(
             repo.setStatus(bookId, status)
             analyzeLibrary()
         }
+    }
+
+    // ---- V9.2: zevk geri bildirimi ve öneri denetimi ----
+
+    /** "Bana göre değil" (neden: yazar, tür, konu ya da yalnızca bu kitap). */
+    fun banaGoreDegil(bookId: String, neden: com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden, tema: String? = null) {
+        viewModelScope.launch { repo.banaGoreDegil(bookId, neden, tema) }
+    }
+
+    /** "İlgimi çeker": okuma listesine. */
+    fun ilgimiCeker(bookId: String) = setStatus(bookId, ReadingStatus.WANT)
+
+    val denetimler: StateFlow<List<com.kitapkaydir.app.data.OneriDenetimi.Tur>> = repo.prefs.denetimler
+
+    /**
+     * Öneri denetimi listesi: şu anki ilk 20 öneri (Önerilenler ile aynı motor ve ayarlar; başlangıç rafı ayrılmadan),
+     * karışık sırada. Hesap arka plan iş parçacığında.
+     */
+    suspend fun denetimListesi(): List<Pair<Int, Book>> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        val (books, user) = repo.snapshot()
+        val st = repo.prefs.settings.value
+        val early = repo.habit.first().totalReadingDays < 30
+        val recs = Recommender.recommend(books, user, early, seed, limit = com.kitapkaydir.app.data.OneriDenetimi.BOYUT, preferred = st.categories, ageRange = st.ageRange)
+        com.kitapkaydir.app.data.OneriDenetimi.korSira(recs.map { it.book }, System.nanoTime())
+    }
+
+    fun denetimiKaydet(tur: com.kitapkaydir.app.data.OneriDenetimi.Tur) {
+        viewModelScope.launch { repo.denetimiKaydet(tur) }
     }
 
     fun clearStatus(bookId: String) {

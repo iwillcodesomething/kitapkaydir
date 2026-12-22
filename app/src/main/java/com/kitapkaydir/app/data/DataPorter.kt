@@ -27,6 +27,8 @@ object DataPorter {
         sessions: List<ReadingSession>,
         exportedAt: Long = System.currentTimeMillis(),
         library: LibraryData = LibraryData(),
+        /** V9.2: öneri denetimi turları (isteğe bağlı alan; eski sürümler yok sayar, biçim sürümü değişmez). */
+        denetimler: List<OneriDenetimi.Tur> = emptyList(),
     ): String {
         val byId = books.associateBy { it.id }
         val root = JSONObject()
@@ -140,6 +142,7 @@ object DataPorter {
                 }
             },
         )
+        if (denetimler.isNotEmpty()) root.put("oneriDenetimi", OneriDenetimi.toJson(denetimler))
         return root.toString(2)
     }
 
@@ -172,6 +175,7 @@ object DataPorter {
         val shelfBooks: List<ShelfBook> = emptyList(),
         val quotes: List<Quote> = emptyList(),
         val periods: List<ReadingPeriod> = emptyList(),
+        val denetimler: List<OneriDenetimi.Tur> = emptyList(),
     )
 
     private fun JSONObject.str(k: String): String? = if (!has(k) || isNull(k)) null else getString(k)
@@ -254,6 +258,7 @@ object DataPorter {
         val periods = root.optJSONArray("readingPeriods").objects().map { o ->
             ReadingPeriod(bookId = o.getString("bookId"), startedAt = o.long("startedAt"), finishedAt = o.long("finishedAt"))
         }
-        return Imported(books, statuses, sessions, shelves, shelfBooks, quotes, periods)
+        val denetimler = OneriDenetimi.fromJson(root.optJSONArray("oneriDenetimi"))
+        return Imported(books, statuses, sessions, shelves, shelfBooks, quotes, periods, denetimler)
     }
 }

@@ -99,7 +99,8 @@ object Taste {
         ReadingStatus.DROPPED -> -1.0
         ReadingStatus.NOT_READ -> -0.1
         // Keşfet'te "ilgimi çekmedi": tek başına zayıf, çok sayıda olunca temayı belirgin biçimde geri iter.
-        ReadingStatus.NOT_INTERESTED -> -0.5
+        // V9.2: "yalnızca bu kitap" / öneri denetimi "alakasız" genellenmez (KARARLAR #86).
+        ReadingStatus.NOT_INTERESTED -> if (ZevkGeriBildirimi.yalnizKitap(u.dropReason)) 0.0 else -0.5
         ReadingStatus.UNSURE, null -> 0.0
     }
 

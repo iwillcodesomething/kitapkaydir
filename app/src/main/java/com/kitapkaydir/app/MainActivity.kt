@@ -241,7 +241,11 @@ internal fun AppRoot(
                     vm = vm,
                     onOpenBook = { nav.navigate("book/$it") },
                     onDiscover = { nav.switchTab(Tab.DISCOVER.route) },
+                    onAudit = { nav.navigate("denetim") },
                 ) }
+            }
+            composable("denetim") {
+                WideLimit { com.kitapkaydir.app.ui.screens.OneriDenetimiScreen(vm = vm, onBack = { nav.popBackStack() }) }
             }
             composable(Tab.LIBRARY.route) {
                 TabContainer {

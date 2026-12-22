@@ -456,6 +456,7 @@ class LibraryRepository(
         return DataPorter.exportJson(
             db.bookDao().all(), db.userBookDao().all(), db.sessionDao().all(),
             library = DataPorter.LibraryData(lib.shelves(), lib.shelfBooks(), lib.quotes(), lib.periods()),
+            denetimler = prefs.denetimler.value,
         )
     }
 
@@ -506,7 +507,42 @@ class LibraryRepository(
             data.periods.filter { it.bookId in known && Triple(it.bookId, it.startedAt, it.finishedAt) !in periodKeys }
                 .forEach { lib.insertPeriod(it.copy(id = 0)); step() }
             statuses.size
+        }.also {
+            // V9.2: öneri denetimi turları ayarlarda; veritabanı işlemi başarıyla bittikten sonra yazılır.
+            if (mode == ImportMode.REPLACE) prefs.setDenetimler(data.denetimler)
+            else if (data.denetimler.isNotEmpty()) prefs.setDenetimler(OneriDenetimi.birlestir(prefs.denetimler.value, data.denetimler))
         }
+    }
+
+    /**
+     * V9.2 "Bana göre değil": kitap önerilerden çıkar ve okurun seçtiği neden ([ZevkGeriBildirimi]) kaydedilir.
+     * Kayıt "ilgimi çekmedi" durumudur; neden `dropReason` alanında kodludur (yedeğe girer).
+     */
+    suspend fun banaGoreDegil(bookId: String, neden: com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden, tema: String? = null) {
+        val current = db.userBookDao().get(bookId)
+        val kod = com.kitapkaydir.app.domain.ZevkGeriBildirimi.kodla(neden, tema)
+        db.userBookDao().upsert(
+            (current ?: UserBook(bookId = bookId, status = ReadingStatus.NOT_INTERESTED.name, updatedAt = now()))
+                .copy(status = ReadingStatus.NOT_INTERESTED.name, dropReason = kod, updatedAt = now()),
+        )
+    }
+
+    /**
+     * V9.2 öneri denetimi turunu kaydeder ve işaretleri kayda geçirir: okudum → okudum (tarih yazılmaz, geçmiş okuma),
+     * ilgimi çeker → okuma listesi, alakasız → yalnızca o kitap gizlenir ("neden:denetim"), tanıyorum → değişmez.
+     */
+    suspend fun denetimiKaydet(tur: OneriDenetimi.Tur) {
+        db.withTransaction {
+            for (k in tur.kayitlar) {
+                when (k.isaret) {
+                    OneriDenetimi.Isaret.OKUDUM -> setStatus(k.bookId, ReadingStatus.READ, trackDates = false)
+                    OneriDenetimi.Isaret.ILGIMI_CEKER -> setStatus(k.bookId, ReadingStatus.WANT)
+                    OneriDenetimi.Isaret.ALAKASIZ -> banaGoreDegil(k.bookId, com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden.DENETIM)
+                    OneriDenetimi.Isaret.TANIYORUM -> Unit
+                }
+            }
+        }
+        prefs.addDenetim(tur)
     }
 
     /** V5: kişisel kayıt (durum ya da oturum) var mı? */
