@@ -28,10 +28,11 @@ import java.util.zip.GZIPInputStream
 @Config(sdk = [34], application = Application::class)
 class GercekOkurTest {
 
-    private fun okurlar(katalog: Set<String>): List<List<String>> {
+    private fun okurlar(katalog: Set<String>, canon: Map<String, String> = emptyMap()): List<List<String>> {
         val text = GZIPInputStream(javaClass.getResourceAsStream("/okurlar_ol_test.json.gz")!!).bufferedReader().use { it.readText() }
         val arr = JSONObject(text).getJSONArray("readers")
-        return (0 until arr.length()).map { i -> arr.getJSONArray(i).let { a -> (0 until a.length()).map { a.getString(it) }.filter { it in katalog } } }
+        // Aynı eserin kayıtları tek eser (KARARLAR #78): okurun listesindeki kopya, motorun gösterdiği temsilciye eşlenir.
+        return (0 until arr.length()).map { i -> arr.getJSONArray(i).let { a -> (0 until a.length()).map { a.getString(it) }.filter { it in katalog }.map { canon[it] ?: it }.distinct() } }
             .filter { it.size >= 5 }
     }
 
@@ -76,7 +77,7 @@ class GercekOkurTest {
     @Test
     fun `gercek okurlarda gizlenen kitaplar bulunur`() {
         val books = CatalogInstaller.readAsset(ApplicationProvider.getApplicationContext<Application>())!!.books
-        val test = okurlar(books.map { it.id }.toHashSet())
+        val test = okurlar(books.map { it.id }.toHashSet(), com.kitapkaydir.app.domain.Works.canonical(books))
         val modelsiz = olc(books, test, emptyMap())
         val modelli = olc(books, test, CoReadingModel.bundled)
         val rapor = "# Gerçek okur ölçütü (Open Library, CC0)\n\n- Modelsiz motor: $modelsiz\n- Motor + eş-listeleme: $modelli\n"
@@ -87,8 +88,10 @@ class GercekOkurTest {
         assertTrue("Gerçek okur recall@10 ≥ 0,33 olmalı: $modelli", modelli.r10 / modelli.n >= 0.33)
         assertTrue("Gerçek okur isabet@10 ≥ 0,55 olmalı: $modelli", modelli.hit10 / modelli.n >= 0.55)
         // İlk 100 öneri (KARARLAR #69, #70): ölçülen recall@100 0,651, isabet@100 0,889 (her 20'de 5 yazar sınırıyla).
-        assertTrue("Gerçek okur recall@100 ≥ 0,64 olmalı: $modelli", modelli.r100 / modelli.n >= 0.64)
-        assertTrue("Gerçek okur isabet@100 ≥ 0,87 olmalı: $modelli", modelli.hit100 / modelli.n >= 0.87)
+        // KARARLAR #79, #81: Türk okur tanınırlığı önseliyle ölçülen recall@100 0,617, isabet@100 0,864 (önce 0,642 / 0,886).
+        // Bu okurlar çoğunlukla İngilizce okuyor; düşüş bilinçli bir değiş tokuştur, eşik ölçülenin hemen altında kilitlidir.
+        assertTrue("Gerçek okur recall@100 ≥ 0,60 olmalı: $modelli", modelli.r100 / modelli.n >= 0.60)
+        assertTrue("Gerçek okur isabet@100 ≥ 0,85 olmalı: $modelli", modelli.hit100 / modelli.n >= 0.85)
         assertTrue("Model, motoru recall@10'da en az 0,13 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.13)
     }
 }

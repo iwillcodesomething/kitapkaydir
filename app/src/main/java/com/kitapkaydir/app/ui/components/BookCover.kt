@@ -2,6 +2,7 @@ package com.kitapkaydir.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -26,7 +27,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kitapkaydir.app.data.Book
@@ -59,19 +62,7 @@ fun BookCover(
         CoverSize.Large -> 16.dp
     }
     val shape = RoundedCornerShape(topStart = radius / 2, bottomStart = radius / 2, topEnd = radius, bottomEnd = radius)
-    // Uzun kelimeler kapakta ortadan bölünmesin diye yazı boyutu en uzun kelimeye göre küçültülür.
-    val maxCharsPerLine = when (size) {
-        CoverSize.Small -> 9f
-        CoverSize.Medium -> 10.5f
-        CoverSize.Large -> 14f
-    }
-    val longestWord = book.title.split(' ', '-').maxOfOrNull { it.length } ?: 1
-    val fit = (maxCharsPerLine / longestWord).coerceIn(0.6f, 1f)
-    val titleSize = when (size) {
-        CoverSize.Small -> 11.sp
-        CoverSize.Medium -> 15.sp
-        CoverSize.Large -> 26.sp
-    } * fit
+    // Başlık yazısının boyutu kapakta gerçekten çizildiği genişliğe göre ölçülür (aşağıda, BoxWithConstraints).
     val authorSize = when (size) {
         CoverSize.Small -> 8.sp
         CoverSize.Medium -> 10.sp
@@ -107,11 +98,15 @@ fun BookCover(
                 .width(radius)
                 .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent))),
         )
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(start = pad + 2.dp, end = pad, top = pad * 1.6f, bottom = pad * 1.6f),
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+          // Kenar boşluğu kapağın çizildiği genişlikle orantılı: büyük türde ama küçük çizilen kapakta (ör. küçük
+          // ekranda deste kartı) yazı alanı boşluğa gitmez.
+          val p = minOf(pad, maxWidth * 0.085f)
+          val innerW = constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { (p * 2 + 2.dp).roundToPx() }
+          val innerH = constraints.maxHeight - with(androidx.compose.ui.platform.LocalDensity.current) { (p * 3.2f).roundToPx() }
+          val titleLines = if (size == CoverSize.Small) 4 else 5
+          val titleSize = coverTitleSize(book.title, size, innerW.coerceAtLeast(1), (innerH * 0.62f).toInt(), titleLines)
+          Column(Modifier.fillMaxSize().padding(start = p + 2.dp, end = p, top = p * 1.6f, bottom = p * 1.6f)) {
             Text(
                 text = book.title,
                 color = Color.White,
@@ -119,7 +114,7 @@ fun BookCover(
                 fontWeight = FontWeight.SemiBold,
                 fontSize = titleSize,
                 lineHeight = titleSize * 1.18f,
-                maxLines = if (size == CoverSize.Small) 4 else 5,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.weight(1f))
@@ -130,15 +125,14 @@ fun BookCover(
                     .background(Color.White.copy(alpha = 0.7f)),
             )
             Spacer(Modifier.height(if (size == CoverSize.Large) 10.dp else 5.dp))
-            Text(
-                text = book.author,
+            WholeWordText(
+                book.author,
+                style = androidx.compose.ui.text.TextStyle(fontSize = authorSize, lineHeight = authorSize * 1.25f),
                 color = Color.White.copy(alpha = 0.88f),
-                fontSize = authorSize,
-                lineHeight = authorSize * 1.25f,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
+          }
         }
         // Gerçek kapak (Open Library, kapak kimliğiyle). Yüklenene kadar ya da bulunamazsa
         // altındaki özgün tipografik kapak görünür (Yönerge v2, 6.4).
@@ -154,6 +148,47 @@ fun BookCover(
     }
 }
 
+/**
+ * Kapak başlığının yazı boyutu: kapağın gerçek genişliğinde hiçbir kelime ortadan bölünmeyecek ve başlık [maxLines]
+ * satıra sığacak en büyük boyut. Önceden boyut kapak türüne göre sabitti; dar kapaklarda "Kuyuc / aklı Yusuf",
+ * "Dönüş / üm" gibi kesilmeler oluyordu. Kapak süs öğesidir: telefonun yazı ölçeği kapağı büyütüp kelime bölmez.
+ */
+@Composable
+private fun coverTitleSize(title: String, size: CoverSize, widthPx: Int, heightPx: Int, maxLines: Int): androidx.compose.ui.unit.TextUnit {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return androidx.compose.runtime.remember(title, size, widthPx, heightPx, density) {
+        val upper = when (size) {
+            CoverSize.Small -> 12f
+            CoverSize.Medium -> 16f
+            CoverSize.Large -> 28f
+        } * density.density
+        // Kapak genişliğiyle orantılı üst sınır (büyük kapakta büyük yazı, küçük kapakta küçük).
+        var px = minOf(upper, widthPx * 0.2f).coerceAtLeast(6f * density.density)
+        val minPx = 6f * density.density
+        val words = title.split(' ', '-').filter { it.isNotBlank() }
+        fun style(p: Float) = androidx.compose.ui.text.TextStyle(
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = with(density) { p.toSp() },
+            lineHeight = with(density) { (p * 1.18f).toSp() },
+        )
+        if (widthPx > 0) {
+            while (px > minPx) {
+                val st = style(px)
+                val wordsFit = words.all { w -> measurer.measure(w, st, softWrap = false, maxLines = 1).size.width <= widthPx }
+                val layout = measurer.measure(
+                    title, st, maxLines = maxLines,
+                    constraints = androidx.compose.ui.unit.Constraints(maxWidth = widthPx, maxHeight = heightPx.coerceAtLeast(1)),
+                )
+                if (wordsFit && !layout.hasVisualOverflow) break
+                px *= 0.92f
+            }
+        }
+        with(density) { px.coerceAtLeast(minPx).toSp() }
+    }
+}
+
 /** Kapak + ad + yazar; ızgara ve raflarda kullanılır. */
 @Composable
 fun BookTile(
@@ -164,11 +199,10 @@ fun BookTile(
     Column(modifier) {
         BookCover(book, Modifier.fillMaxWidth(), size = CoverSize.Medium)
         Spacer(Modifier.height(8.dp))
-        Text(
+        WholeWordText(
             book.title,
             style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         Text(
             book.author,
@@ -187,6 +221,37 @@ fun BookTile(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * Dar alanda kelimeyi ortadan bölmeyen başlık ("Tutunamayanl / ar" yerine): en uzun kelime sığmıyorsa yazı en çok
+ * %20 küçülür; yine sığmıyorsa tek satırda üç noktayla biter.
+ */
+@Composable
+fun WholeWordText(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 4)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val w = constraints.maxWidth
+        val (fitted, lines) = androidx.compose.runtime.remember(text, style, w) {
+            val longest = text.split(' ', '-').filter { it.isNotBlank() }.maxByOrNull { it.length } ?: text
+            fun fits(st: androidx.compose.ui.text.TextStyle) =
+                measurer.measure(longest, st, softWrap = false, maxLines = 1).size.width <= w
+            var st = style
+            var scale = 1f
+            while (w != Constraints.Infinity && !fits(st) && scale > 0.8f) {
+                scale -= 0.05f
+                st = style.copy(fontSize = style.fontSize * scale, lineHeight = if (style.lineHeight.isSpecified) style.lineHeight * scale else style.lineHeight)
+            }
+            st to (if (w == Constraints.Infinity || fits(st)) maxLines else 1)
+        }
+        Text(text, style = fitted, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis, softWrap = lines > 1)
     }
 }
 

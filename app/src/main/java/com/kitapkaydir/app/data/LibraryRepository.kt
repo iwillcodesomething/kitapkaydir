@@ -264,6 +264,16 @@ class LibraryRepository(
         last.bookId
     }
 
+    /**
+     * Çok adımlı geri al: son [count] kaydırma olayını en yeniden eskiye tek işlemde geri sarar (6'lı ekran ya da
+     * seri sorusu tek eylemde birden çok olay yazar). Geri alınan kitap kimliklerini döndürür.
+     */
+    suspend fun undoSwipes(count: Int): List<String> = db.withTransaction {
+        val ids = ArrayList<String>(count)
+        repeat(count) { undoLastSwipe()?.let { ids += it } }
+        ids
+    }
+
     /** [trackDates] false: geçmişte okunmuş kitabın işaretlenmesi (ör. ilk açılıştaki sevilen kitaplar); tarih yazılmaz. */
     suspend fun setStatus(bookId: String, status: ReadingStatus, trackDates: Boolean = true) = db.withTransaction {
         val previous = db.userBookDao().get(bookId)

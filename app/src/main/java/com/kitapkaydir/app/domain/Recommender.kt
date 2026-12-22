@@ -207,7 +207,8 @@ object Recommender {
             val titles = books.associate { it.id to it.title }
             for ((id, u) in user) {
                 val w = when (u.statusEnum) {
-                    ReadingStatus.READ -> 1.0 + ((u.rating ?: 3) - 3) * 0.25
+                    // Puan yönü korunur (KARARLAR #82): 1 yıldızlı kitabın eş-okurları artık öne çıkmaz, geri itilir.
+                    ReadingStatus.READ -> readWeight(u.rating)
                     ReadingStatus.READING -> 0.8
                     ReadingStatus.DROPPED -> -0.3
                     else -> continue
@@ -228,8 +229,32 @@ object Recommender {
         return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, Taste.build(books, user))
     }
 
+    /** Eş-okuma teriminde okunan kitabın ağırlığı; null = puansız. Önceden 1 yıldız bile +0,5 sayılıyordu. */
+    @Volatile var ratingWeights = doubleArrayOf(-0.6, 0.0, 0.8, 1.2, 1.5)
+
+    fun readWeight(rating: Int?): Double = if (rating == null || rating !in 1..5) 1.0 else ratingWeights[rating - 1]
+
     /** Popülerlik önseli (Vikipedi dil sayısı) logaritmik ölçekte; çok bilinen eserler baskın olmasın. */
     private fun damp(w: Double): Double = kotlin.math.sign(w) * kotlin.math.ln(1.0 + kotlin.math.abs(w))
+
+    @Volatile var popWeight = 0.5
+
+    /** Profille ilişkisiz eserde tanınırlık teriminin payı (KARARLAR #81). */
+    @Volatile var trUnrelated = 0.2
+
+    /**
+     * Tanınırlığın artı katkısı profille ilişkili eserlerde tam, ilişkisizlerde [trUnrelated] oranındadır (az bilinen
+     * esere eksi katkı her zaman tamdır): ünlü ama okurun
+     * zevkine uzak kitaplar (Türk edebiyatı okuruna Gazap Üzümleri) öneriyi doldurmaz; ilişkili adaylar arasında ise
+     * Türk okurun tanıdığı öne geçer. Hiç sinyal yokken (ilk açılış, tercih yok) her eser ilişkili sayılır.
+     */
+    private fun trGate(book: Book, p: Profile, f: Fit, preferred: Set<String>): Double {
+        val anySignal = preferred.isNotEmpty() || p.category.values.any { it > 0 } || p.coread.isNotEmpty()
+        if (!anySignal) return 1.0
+        val related = book.category in preferred || (p.category[book.category] ?: 0.0) > 0.0 ||
+            (p.author[book.author] ?: 0.0) > 0.0 || (p.coread[book.id] ?: 0.0) > 0.05 || f.theme > 0.2
+        return if (related) 1.0 else trUnrelated
+    }
 
     private fun pop(book: Book): Double = kotlin.math.ln(1.0 + book.popularity)
 
@@ -253,7 +278,7 @@ object Recommender {
         return count.filterValues { it >= COOLDOWN_REJECTS }.keys
     }
 
-    /** Önerilenler: okunmamış, okuma listesinde olmayan, bırakılmamış eserler. */
+    /** Önerilenler: okunmamış, okuma listesinde olmayan, bırakılmamış eserler. Aynı eserin kayıtları tek eser sayılır ([Works]). */
     fun recommend(
         books: List<Book>,
         user: Map<String, UserBook>,
@@ -264,6 +289,20 @@ object Recommender {
         preferred: Set<String> = emptySet(),
         ageRange: String? = null,
         now: Long = System.currentTimeMillis(),
+    ): List<Recommendation> {
+        val (b, u) = Works.collapse(books, user)
+        return recommendWorks(b, u, earlyHabit, seed, limit, preferred, ageRange, now)
+    }
+
+    private fun recommendWorks(
+        books: List<Book>,
+        user: Map<String, UserBook>,
+        earlyHabit: Boolean,
+        seed: Long,
+        limit: Int,
+        preferred: Set<String>,
+        ageRange: String?,
+        now: Long,
     ): List<Recommendation> {
         val p = profile(books, user)
         val coldness = 1.0 - (p.taste.signalCount / 8.0).coerceIn(0.0, 1.0) * 0.6
@@ -308,7 +347,9 @@ object Recommender {
                     T_DROP to f.drop,
                     T_NI to -(1.2 * (1.0 - 0.5.pow(nA)) + 0.6 * (1.0 - 0.5.pow(nC))),
                     T_COOL to if (coolHit) -3.0 else 0.0,
-                    T_POP to pop(book) * 0.5,
+                    T_POP to pop(book) * popWeight,
+                    // Merkezlenmiş (−0,5): sıralamayı değiştirmez, ama açıklama seçiminde diğer terimleri ezmez.
+                    T_TR to (TurkTanin.capped(book) - 0.5).let { d -> d * TurkTanin.recWeight * (if (d > 0) trGate(book, p, f, preferred) else 1.0) },
                     T_JITTER to jitter(book.id, seed),
                 )
                 val score = terms.values.sum()
@@ -322,10 +363,10 @@ object Recommender {
     const val T_PREF = "pref"; const val T_KID = "kid"; const val T_AGE = "age"; const val T_CAT = "category"
     const val T_AUTHOR = "author"; const val T_EASY = "easy"; const val T_SERIES = "series"; const val T_CO = "coread"
     const val T_THEME = "theme"; const val T_LENGTH = "length"; const val T_ERA = "era"; const val T_DROP = "drop"
-    const val T_NI = "notInterested"; const val T_COOL = "cooldown"; const val T_POP = "popularity"; const val T_JITTER = "explore"
+    const val T_NI = "notInterested"; const val T_COOL = "cooldown"; const val T_POP = "popularity"; const val T_TR = "turkReaders"; const val T_JITTER = "explore"
 
     private val REASON_PRIORITY = listOf(
-        T_SERIES, T_CO, T_THEME, T_AUTHOR, T_CAT, T_PREF, T_LENGTH, T_ERA, T_EASY, T_AGE, T_POP, T_JITTER,
+        T_SERIES, T_CO, T_THEME, T_AUTHOR, T_CAT, T_PREF, T_LENGTH, T_ERA, T_EASY, T_AGE, T_POP, T_TR, T_JITTER,
     )
 
     private fun Double.pow(n: Int): Double = Math.pow(this, n.toDouble())
@@ -359,6 +400,7 @@ object Recommender {
         T_EASY -> L.t("Akıcı ve giriş kolay bir kitap", "An easy, gripping read")
         T_AGE -> L.t("Yaşına uygun bir kitap", "A good fit for your age")
         T_POP -> L.t("Çok okunan bir eser", "A widely read book")
+        T_TR -> L.t("Türkiye'de çok okunan bir eser", "Widely read in Türkiye")
         T_JITTER -> L.t("Keşfetmeye değer", "Worth discovering")
         else -> null
     }
@@ -368,6 +410,13 @@ object Recommender {
      * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; her 20 öneride aynı yazardan en çok [authorCap] kitap.
      */
     fun similar(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int = 10, ageRange: String? = null): List<Recommendation> {
+        val canon = Works.canonical(books)
+        val (b, u) = Works.collapse(books, user)
+        val t = canon[target.id]?.let { id -> b.firstOrNull { it.id == id } } ?: target
+        return similarWorks(t, b, u, limit, ageRange)
+    }
+
+    private fun similarWorks(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int, ageRange: String?): List<Recommendation> {
         val hidden = setOf(ReadingStatus.READ, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
         val targetThemes = target.themeIds
         val co = CoReadingModel.neighbors[target.id].orEmpty().toMap()
@@ -413,6 +462,10 @@ object Recommender {
     @Volatile
     var authorCap: Int = 5
 
+    /** Her 20'lik dilimde aynı türden en çok kaç eser (tek türe çöküşü önler). */
+    @Volatile
+    var categoryCap: Int = Int.MAX_VALUE
+
     /** Yazar sınırının uygulandığı dilim uzunluğu (her 20 öneride en çok [authorCap]; KARARLAR #70). */
     const val AUTHOR_WINDOW = 20
 
@@ -425,13 +478,17 @@ object Recommender {
         val remaining = ArrayList(list)
         while (remaining.isNotEmpty() && result.size < limit) {
             val perAuthor = HashMap<String, Int>()
+            val perCategory = HashMap<String, Int>()
             val slice = ArrayList<Recommendation>()
             val iter = remaining.iterator()
             while (iter.hasNext() && slice.size < AUTHOR_WINDOW && result.size + slice.size < limit) {
                 val r = iter.next()
                 val c = perAuthor[r.book.author] ?: 0
                 if (c >= authorCap) continue
+                val cc = perCategory[r.book.category] ?: 0
+                if (cc >= categoryCap) continue
                 perAuthor[r.book.author] = c + 1
+                perCategory[r.book.category] = cc + 1
                 slice += r
                 iter.remove()
             }

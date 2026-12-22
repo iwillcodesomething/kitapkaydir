@@ -2,15 +2,13 @@
 
 > Her sürüm sonunda güncellenir. Ajan bir şeyi hatırlamıyorsa önce buraya bakar.
 
-**Son güncelleme:** 2026-12-20 — V1–V4 ve gerçek okur motoru kararlı sürümde (`0.14.0-v4`, derleme 266, PR #22, #23, #25).
-Yol haritası V5–V10 yeniden düzenlendi (`docs/yol-haritasi/README.md`).
-**Şu anki sürüm:** `0.14.0-v4` (main, kararlı). V4 kalan işleri taslak PR #24'te (tasarım taraması).
-V5 (veri güvenliği) taslak PR #26'da, 8/8 ölçüt (`docs/surumler/V5.md`); birleştirme Ekrem'in kararı.
-V6 (kişisel kütüphane) taslak PR #27'de, 8/8 ölçüt (`docs/surumler/V6.md`).
-V7 (okuma içgörüleri) taslak PR #28'de, 6/6 ölçüt (`docs/surumler/V7.md`).
-V8 (çocuk güvenliği ve gizlilik) taslak PR #29'da, 9/9 ölçüt; gerçek okur ölçümü kapı içinde hafif düştü (`docs/surumler/V8.md`, KARARLAR #74).
-V9'un hesap gerektirmeyen kısmı (AAB, hız, çökme günlüğü, geri bildirim, mağaza metinleri, kapalı test kılavuzu) taslak PR'da (`docs/surumler/V9.md`).
-**Sıradaki:** Ekrem: Play Console hesabı ve kapalı test (`docs/yayin/kapali-test.md`); V10 reklam birimi ve 1.0.0.
+**Son güncelleme:** 2026-12-22 — V9.1 sürüm adayı (`0.20.0`, dal `v9-1-surum`).
+**Kararlı sürüm (main):** `0.19.0` (PR #31, 21.12.2026): V1–V9'un hesap gerektirmeyen kısmı.
+**Sürüm adayı:** `0.20.0` = algoritma v2 (PR #32) + çok adımlı geri al ve arayüz düzeltmeleri (PR #33) tek dalda
+(`docs/surumler/V9.1.md`). Birleştirme Ekrem'in kararı.
+**Ara yol haritası (V9 → V10 arası):** `docs/yol-haritasi/V9-ara.md` — V9.1 birleştirme (0.20.0), V9.2 zevk geri
+bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.23.0), V9.5 kapalı test paketi (0.24.0).
+**Sıradaki (Ekrem'e bağlı):** Play Console hesabı ve kapalı test (`docs/yayin/kapali-test.md`); V10 reklam ve 1.0.0.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
 ## Sürüm tablosu
@@ -23,11 +21,16 @@ V9'un hesap gerektirmeyen kısmı (AAB, hız, çökme günlüğü, geri bildirim
 | V3 | Alışkanlık döngüsü: hedef, widget, akıllı hatırlatma | main | ✅ kararlı |
 | V4 | Tasarım, erişilebilirlik, tablet, targetSdk 36 | main (PR #22, #23); PR #24 taslak | ✅ 6/8 ölçüt |
 | V4+ | Gerçek okur verisiyle öneri motoru (EASE, Open Library CC0) | main (PR #25) | ✅ ilk 100'de isabet %89 |
-| V5 | Veri güvenliği ve yedekleme | `v5-veri-guvenligi` (PR #26 taslak) | ✅ 8/8 ölçüt |
-| V6 | Kişisel kütüphane: raflar, notlar, alıntılar, tarihler, ISBN | `v6-kutuphane` (PR #27 taslak) | ✅ 8/8 ölçüt |
-| V7 | Okuma içgörüleri: yıllık hedef, "Yılım", takvim | `v7-icgoruler` (PR #28 taslak) | ✅ 6/6 ölçüt |
-| V8 | Çocuk güvenliği ve gizlilik | `v8-cocuk-guvenligi` (PR #29 taslak) | ✅ 9/9 ölçüt (gerçek okur −0,009, kapı içinde) |
-| V9 | Performans, kararlılık, AAB, mağaza hazırlığı — **kapalı test başlar** | `v9-yayin-hazirligi` (taslak) | 🔄 hesap gerektirmeyen kısım hazır; kapalı test Ekrem'de |
+| V5 | Veri güvenliği ve yedekleme | main (PR #31) | ✅ 8/8 ölçüt |
+| V6 | Kişisel kütüphane: raflar, notlar, alıntılar, tarihler, ISBN | main (PR #31) | ✅ 8/8 ölçüt |
+| V7 | Okuma içgörüleri: yıllık hedef, "Yılım", takvim | main (PR #31) | ✅ 6/6 ölçüt |
+| V8 | Çocuk güvenliği ve gizlilik | main (PR #31) | ✅ 9/9 ölçüt (gerçek okur −0,009, kapı içinde) |
+| V9 | Performans, kararlılık, AAB, mağaza hazırlığı — **kapalı test başlar** | main (PR #31, `0.19.0`) | ✅ hesap gerektirmeyen kısım; kapalı test Ekrem'de |
+| V9.1 | Algoritma v2 + çok adımlı geri al + arayüz düzeltmeleri (`0.20.0`) | `v9-1-surum` (taslak PR) | 🔄 CI |
+| V9.2 | Zevk geri bildirimi, öneri denetimi (`0.21.0`) | `v9-2-surum` | ⬜ |
+| V9.3 | Arayüz ikinci tur, tasarım dili (`0.22.0`) | `v9-3-surum` | ⬜ |
+| V9.4 | Akıcılık: Keşfet arka planda, StrictMode, R8 duman testi (`0.23.0`) | `v9-4-surum` | ⬜ |
+| V9.5 | Kapalı test paketi taslakları (`0.24.0`) | `v9-5-surum` | ⬜ |
 | V10 | Rahatsız etmeyen gelir ve 1.0.0 çıkış | — | ⬜ |
 
 ## Ölçüm geçmişi
@@ -57,6 +60,15 @@ V9'un hesap gerektirmeyen kısmı (AAB, hız, çökme günlüğü, geri bildirim
 | V3: ağ kapalıyken V3 özellikleri / ağ denemesi | — | — | — | 8/8 / 0 | | | | | | | |
 | V3: hatırlatma metni TR / EN (yasaklı kelime) | — | — | — | 24 / 24 (0) | | | | | | | |
 | Keşfet: sevilenlerin ortalama yeri (0 = en üst) | 0.29 | 0.27 (7674611) | | | | | | | | | |
+
+### 2026-12-21 — öneri algoritması v2 (dal `algoritma-v2`, taslak PR)
+- Türk okur tanınırlığı önseli (KARARLAR #77), aynı eser birleştirme (#78), Türk okur ölçütü (#79), denenenler (#80); ayrıntı `docs/algoritma/arastirma.md`.
+- Soğuk başlangıç öneri@100 tanınır 0,53 → 0,95; Keşfet 101–300 "adını duymadım" 0,17 → 0,00; Ekrem'in yedeğinde gizlenen okunanları bulma 0,578 → 0,733; Open Library okurları recall@100 0,642 → 0,611 (eşik 0,60).
+- İlk açılış favori aramasında "1984" sonuç vermeme hatası düzeltildi (arayüz kitaplığı toplamıyordu).
+- Kör liste 1 sonucu KARARLAR #83; zevk modeli denemesi #84 (bağlanmadı). V9.1'de 0.20.0 adayına girdi.
+
+### 2026-12-22 — çok adımlı geri al ve arayüz düzeltmeleri (dal `v-arayuz-surum`, PR #33)
+- `docs/surumler/arayuz-geri-al.md`; V9.1'de 0.20.0 adayına girdi (KARARLAR #85).
 
 ## Açık işler / bilinen sorunlar
 

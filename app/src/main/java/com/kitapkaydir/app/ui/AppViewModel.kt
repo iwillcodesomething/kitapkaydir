@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import java.time.LocalDate
@@ -412,9 +413,11 @@ class AppViewModel(
     }
 
     /** Soğuk başlangıç (V2): "En sevdiğin 1–3 kitabı ara" adımı için yerel katalog araması. */
-    fun searchFavorites(query: String): List<Book> {
+    fun searchFavorites(query: String, books: List<Book> = library.value.map { it.book }): List<Book> {
         if (query.isBlank()) return emptyList()
-        return com.kitapkaydir.app.domain.Search.rank(library.value.map { it.book }, query) { it }.take(8)
+        // Aynı eserin kopyaları (KARARLAR #78) tek sonuç: temsilci kayıt gösterilir.
+        val canon = com.kitapkaydir.app.domain.Works.canonical(books)
+        return com.kitapkaydir.app.domain.Search.rank(books.filter { (canon[it.id] ?: it.id) == it.id }, query) { it }.take(8)
     }
 
     /** Sevilen kitap: okudum + 5 yıldız (öneri ve tahmin motorunda en güçlü olumlu sinyal). */
@@ -646,7 +649,7 @@ class AppViewModel(
 
     fun setMode(m: SwipeMode) {
         if (_archiveBusy.value) return
-        if (mode.value != m) { _archiveOverride.value = null; _gridSelected.value = emptySet() }
+        if (mode.value != m) { _archiveOverride.value = null; _gridSelected.value = emptySet(); _restored.value = emptyList() }
         mode.value = m
     }
     fun setCategory(c: Category?) {
@@ -747,13 +750,13 @@ class AppViewModel(
         val ids = page.map { it.id }.toSet()
         viewModelScope.launch {
             try {
-                val snapshot = repo.recordArchivePage(page, selected)
+                val snapshot = swipeLock.withLock { repo.recordArchivePage(page, selected) }
                 val hits = page.count { it.id in selected }
                 scanTallies += ScanCoverage.Tally(hits, hits)
                 updateScanProgress()
                 _gridSelected.value = emptySet()
                 _gridHidden.value = _gridHidden.value + ids
-                _undoAvailable.value = true
+                pushUndo(UndoStep(page, page.size, gridPage = page, tally = true, selected = selected))
                 // Soru ve deste aynı atomik veriye dayanır; ikinci asenkron DB isteği yoktur.
                 refreshArchivePage(snapshot)
                 queueRelated(page.filter { it.id in selected }, snapshot)
@@ -840,13 +843,15 @@ class AppViewModel(
         val ids = r.books.map { it.id }.toSet()
         viewModelScope.launch {
             try {
-                val snapshot = repo.recordArchivePage(r.books, r.selected)
-                if (scanTallies.isNotEmpty() && r.selected.isNotEmpty()) {
+                val snapshot = swipeLock.withLock { repo.recordArchivePage(r.books, r.selected) }
+                val tallied = scanTallies.isNotEmpty() && r.selected.isNotEmpty()
+                if (tallied) {
                     val last = scanTallies.removeAt(scanTallies.lastIndex)
                     scanTallies += last.copy(found = last.found + r.books.count { it.id in r.selected })
                     updateScanProgress()
                 }
                 _gridHidden.value = _gridHidden.value + ids
+                pushUndo(UndoStep(r.books, r.books.size, related = r, found = if (tallied) r.books.count { it.id in r.selected } else 0))
                 r.books.filter { it.id in r.selected }.forEach { askedGroups += "a:${it.author}" }
                 refreshArchivePage(snapshot)
                 _related.value = nextRelated()
@@ -864,21 +869,94 @@ class AppViewModel(
         if (mode.value == SwipeMode.DISCOVER && ++discoverSwipes % 15 == 0) fetchMore()
         // Okundu işaretlenen kitap için tek dokunuşla beğeni sorulur; başka yöne kaydırmada önceki soru kalkar.
         _rateCandidate.value = if (status == ReadingStatus.READ) book else null
+        if (_restored.value.any { it.id == book.id }) _restored.value = _restored.value.filter { it.id != book.id }
+        val m = mode.value
+        pushUndo(UndoStep(listOf(book), 1))
         viewModelScope.launch {
-            repo.recordSwipe(book.id, status, mode.value)
+            swipeLock.withLock { repo.recordSwipe(book.id, status, m) }
             analyzeLibrary()
         }
-        _undoAvailable.value = true
     }
 
-    private val _undoAvailable = MutableStateFlow(false)
-    val undoAvailable: StateFlow<Boolean> = _undoAvailable.asStateFlow()
+    // ---- Çok adımlı geri al (Ekrem'in notu 21.12.2026: "tek adım geri sarmak yetersiz") ----
+
+    /**
+     * Bir kullanıcı eylemi: tek kart kaydırma (1 olay), 6'lı ekran (sayfadaki kitap sayısı kadar olay) ya da seri/yazar
+     * sorusu. Geri al bir eylemi bütünüyle geri sarar; art arda basıldıkça daha eskiye gider.
+     */
+    private class UndoStep(
+        val books: List<Book>,
+        val events: Int,
+        val gridPage: List<Book>? = null,
+        val tally: Boolean = false,
+        val related: RelatedPromptState? = null,
+        val selected: Set<String> = emptySet(),
+        /** Seri sorusunun tarama göstergesine eklediği bulunan sayısı (geri alınca düşülür). */
+        val found: Int = 0,
+    )
+
+    private companion object { const val UNDO_LIMIT = 200 }
+
+    private val undoStack = ArrayDeque<UndoStep>()
+    /** Kayıt ve geri alma aynı sırayla işlenir (hızlı kaydır-geri al-kaydır dizisinde olaylar karışmaz). */
+    private val swipeLock = kotlinx.coroutines.sync.Mutex()
+    private val _undoDepth = MutableStateFlow(0)
+    /** Geri alınabilecek eylem sayısı (bu oturumda, en çok [UNDO_LIMIT]). */
+    val undoDepth: StateFlow<Int> = _undoDepth.asStateFlow()
+    val undoAvailable: StateFlow<Boolean> = _undoDepth.map { it > 0 }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _restored = MutableStateFlow<List<Book>>(emptyList())
+    /** Geri alınan kartlar destenin en üstüne döner (en son geri alınan en üstte). */
+    val restored: StateFlow<List<Book>> = _restored.asStateFlow()
+
+    private fun pushUndo(step: UndoStep) {
+        undoStack.addLast(step)
+        while (undoStack.size > UNDO_LIMIT) undoStack.removeFirst()
+        _undoDepth.value = undoStack.size
+    }
+
+    /** Desteyi geri alınan kartlarla başlatır: yanıtı silinmiş kitap, motorun sırasından bağımsız olarak üstte görünür. */
+    fun withRestored(deck: List<Book>, answered: Set<String> = emptySet()): List<Book> {
+        val back = _restored.value.filter { it.id !in answered }
+        if (back.isEmpty()) return deck
+        val ids = back.mapTo(HashSet()) { it.id }
+        return back + deck.filter { it.id !in ids }
+    }
 
     fun undo() {
+        if (_archiveBusy.value) return
+        val step = undoStack.removeLastOrNull() ?: return
+        _undoDepth.value = undoStack.size
+        _rateCandidate.value = null
+        val ids = step.books.mapTo(HashSet()) { it.id }
+        // Tek kart: geri alınan kart hemen destenin üstüne alınır (veritabanı yanıtı beklenmeden; kart, yanıtı
+        // silinince görünür hâle gelir ve yanlış sırada bir an bile belirmez).
+        if (step.gridPage == null && step.related == null) {
+            _restored.value = step.books + _restored.value.filter { it.id !in ids }
+        }
         viewModelScope.launch {
-            repo.undoLastSwipe()
-            _undoAvailable.value = false
-            _rateCandidate.value = null
+            swipeLock.withLock { repo.undoSwipes(step.events) }
+            when {
+                step.gridPage != null -> {
+                    // 6'lı ekran: aynı sayfa aynı seçimlerle geri gelir.
+                    _gridHidden.value = _gridHidden.value - ids
+                    _archiveOverride.value = step.gridPage
+                    _gridSelected.value = step.selected
+                    if (step.tally && scanTallies.isNotEmpty()) { scanTallies.removeAt(scanTallies.lastIndex); updateScanProgress() }
+                }
+                step.related != null -> {
+                    _gridHidden.value = _gridHidden.value - ids
+                    if (step.found > 0 && scanTallies.isNotEmpty()) {
+                        val last = scanTallies.removeAt(scanTallies.lastIndex)
+                        scanTallies += last.copy(found = (last.found - step.found).coerceAtLeast(0))
+                        updateScanProgress()
+                    }
+                    _related.value?.let { relatedQueue.addFirst(it) }
+                    _related.value = step.related
+                }
+                else -> Unit
+            }
+            analyzeLibrary()
         }
     }
 

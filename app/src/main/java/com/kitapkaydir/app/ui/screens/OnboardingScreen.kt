@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -97,9 +98,10 @@ private val places get() = listOf(L.t("Evde", "At home"), L.t("Yatakta", "In bed
 /** İlk açılış akışı (Yönerge v2, 3.1). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
+fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
     val current by vm.settings.collectAsStateWithLifecycle()
-    var step by rememberSaveable { mutableStateOf(Step.WELCOME) }
+    // startStep yalnızca ekran görüntüsü taramasında kullanılır (her adımı ayrı çizmek için).
+    var step by rememberSaveable { mutableStateOf(Step.entries[startStep.coerceIn(0, Step.entries.lastIndex)]) }
     var draft by remember { mutableStateOf(current) }
     var goal by rememberSaveable { mutableIntStateOf(0) }
     var dailyGoal by remember { mutableStateOf(com.kitapkaydir.habit.DailyGoal.DEFAULT) }
@@ -123,11 +125,13 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (step != Step.WELCOME) {
             LinearProgressIndicator(
                 progress = { step.ordinal / Step.entries.lastIndex.toFloat() },
                 modifier = Modifier
+                    .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 12.dp),
             )
@@ -138,6 +142,9 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
             modifier = Modifier.weight(1f),
             label = "onboarding",
         ) { s ->
+          // Tablet ve yatay ekranda satırlar ekran boyu uzamaz: içerik ortada, okunur genişlikte kalır.
+          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+           Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
             when (s) {
                 Step.WELCOME -> Welcome(onStart = ::next)
                 Step.AGE -> Page(
@@ -224,6 +231,8 @@ fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit) {
                 }
                 Step.FIRST_BOOK -> FirstBookStep(vm, draft.categories, onDone = ::finish)
             }
+           }
+          }
         }
     }
 }
@@ -277,24 +286,41 @@ private fun Page(
     onSecondary: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val scroll = rememberScrollState()
     Column(
         Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp),
     ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Spacer(Modifier.height(16.dp))
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(8.dp))
-            Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(24.dp))
-            content()
+        Box(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll),
+            ) {
+                Spacer(Modifier.height(12.dp))
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(6.dp))
+                Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(20.dp))
+                content()
+                Spacer(Modifier.height(12.dp))
+            }
+            // İçerik ekrana sığmıyorsa alt kenar sert bir kesik gibi değil, solarak biter: aşağıda devamı olduğu
+            // anlaşılır (Ekrem'in notu: "bir kısmı aşağıda kalıyor, yarısı görünüyor, garip duruyor").
+            if (scroll.canScrollForward) {
+                val bg = MaterialTheme.colorScheme.background
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg.copy(alpha = 0.85f), bg))),
+                )
+            }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (scroll.canScrollForward || scroll.canScrollBackward) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (secondary != null && onSecondary != null) {
                 TextButton(onClick = onSecondary) { Text(secondary) }
             }
@@ -309,19 +335,23 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
     val lib by vm.library.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.setMode(SwipeMode.ARCHIVE) }
     val user = remember(lib) { lib.mapNotNull { it.user }.associateBy { it.bookId } }
-    val books = remember(lib, categories) {
+    val restored by vm.restored.collectAsStateWithLifecycle()
+    val undoDepth by vm.undoDepth.collectAsStateWithLifecycle()
+    val engineDeck = remember(lib, categories) {
         val all = lib.map { it.book }
         // Tüm katalog kullanılır: seçilen kategoriler önsel olarak öne alınır, okul klasikleri gibi diğer
         // raflardan okunanlar da yakalanır (motor her kaydırmada okurun kategorilerini kendisi öğrenir).
         Recommender.archiveDeck(all, user, LocalDate.now().toEpochDay(), ageRange, categories).take(80)
     }
+    // Geri alınan kartlar, motor sırasından bağımsız olarak destenin en üstüne döner.
+    val books = remember(engineDeck, restored, user) { vm.withRestored(engineDeck, user.keys) }
     val readCount = lib.count { it.status == ReadingStatus.READ }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Text(L.t("Hangilerini okudun?", "Which ones have you read?"), style = MaterialTheme.typography.headlineMedium)
+            Text(L.t("Hangilerini okudun?", "Which ones have you read?"), style = MaterialTheme.typography.headlineSmall)
             Text(
-                L.t("Okuduysan sağa, okumadıysan sola kaydır. İstediğin zaman bitirebilirsin.", "Swipe right if you've read it, left if not. Stop whenever you like."),
+                L.t("Okuduysan sağa, okumadıysan sola kaydır. Yanlış kaydırırsan geri al.", "Swipe right if you've read it, left if not. Slipped? Undo."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -337,11 +367,15 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
         )
         val rateCandidate by vm.rateCandidate.collectAsStateWithLifecycle()
         com.kitapkaydir.app.ui.components.QuickRateBar(rateCandidate, onRate = vm::quickRate)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Alt sıra: geri al (kaç adım geri gidilebileceği yazar) · okunan sayısı · bitir. Geri al başparmağa yakın.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.kitapkaydir.app.ui.components.UndoButton(undoDepth, onUndo = vm::undo)
             Text(
-                if (readCount > 0) L.t("$readCount kitap okudun", if (readCount == 1) "1 book read" else "$readCount books read") else L.t("Henüz kitap seçmedin", "No books picked yet"),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
+                if (readCount > 0) L.t("$readCount okundu", "$readCount read") else "",
+                style = MaterialTheme.typography.titleSmall,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
             Button(onClick = onDone, modifier = Modifier.height(52.dp)) { Text(L.t("Bitirdim", "Done")) }
         }
@@ -373,8 +407,9 @@ private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
             Text("${read.size}", style = MaterialTheme.typography.displaySmall.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize * 2), color = MaterialTheme.colorScheme.primary)
             Text(L.t("kitap okumuşsun", "books"), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy((-18).dp)) {
-                read.take(5).forEach { BookCover(it.book, Modifier.width(64.dp), size = CoverSize.Small) }
+            // Kapaklar üst üste binmez (önceden -18dp bindirme başlıkları kesiyordu); dar ekranda 4 kapak.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                read.take(5).forEach { BookCover(it.book, Modifier.width(52.dp), size = CoverSize.Small, elevation = 3.dp) }
             }
             Spacer(Modifier.height(20.dp))
             Text(
@@ -401,7 +436,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
 
     Page(
         title = L.t("Ne zaman ve nerede okuyacaksın?", "When and where will you read?"),
-        body = L.t("Okumayı günlük bir anına bağlamak, \"vakit bulunca\" demekten çok daha işe yarar.", "Tying reading to a moment in your day works much better than \"when I find time\"."),
+        body = L.t("Günün bir anına bağlanan okuma, \"vakit bulunca\"dan iyi işler.", "Reading tied to a moment beats \"when I find time\"."),
         primary = L.t("Devam", "Continue"),
         onPrimary = {
             if (draft.remindersEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -411,9 +446,27 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
             }
         },
     ) {
-        Text(L.t("Ne zaman?", "When?"), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Kompakt düzen: söz kartı en üstte (seçtikçe canlı güncellenir), seçenekler altında; hatırlatma saati ayrı bir
+        // "Saati değiştir" satırı yerine anahtarın yanındaki saate dokunarak değişir. Telefonda tamamı tek ekrana sığar.
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth().testTag("okuma-sozu"),
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Text(L.t("Okuma sözün", "Your reading promise"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    L.t("${draft.momentAnchor}, ${draft.momentPlace.lowercase()} en az 1 sayfa okuyacağım.", "${draft.momentAnchor}, ${draft.momentPlace.lowercase()}, I'll read at least 1 page."),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(L.t("Ne zaman?", "When?"), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             anchors.forEach { a ->
                 FilterChip(
                     selected = draft.momentAnchor == a.label,
@@ -422,45 +475,38 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 )
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text(L.t("Nerede?", "Where?"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
+        Text(L.t("Nerede?", "Where?"), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             places.forEach { p ->
                 FilterChip(selected = draft.momentPlace == p, onClick = { onChange(draft.copy(momentPlace = p)) }, label = { Text(p) })
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text(L.t("Okuma sözün", "Your reading promise"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    L.t("${draft.momentAnchor}, ${draft.momentPlace.lowercase()} en az 1 sayfa okuyacağım.", "${draft.momentAnchor}, ${draft.momentPlace.lowercase()}, I'll read at least 1 page."),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Schedule, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(L.t("Hatırlatma: $time", "Reminder: $time"), style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(L.t("Hatırlatma", "Reminder"), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.width(6.dp))
+                    TextButton(
+                        onClick = { picker = true },
+                        enabled = draft.remindersEnabled,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.testTag("saat"),
+                    ) { Text(time, style = MaterialTheme.typography.titleMedium) }
+                }
                 Text(
-                    L.t("Günde en fazla bir kez; o gün okuduysan gelmez.", "At most once a day; skipped if you've already read."),
+                    L.t("Günde en çok bir kez; o gün okuduysan gelmez.", "At most once a day; skipped if you've read."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.width(8.dp))
             Switch(checked = draft.remindersEnabled, onCheckedChange = { onChange(draft.copy(remindersEnabled = it)) })
         }
-        TextButton(onClick = { picker = true }) { Text(L.t("Saati değiştir", "Change time")) }
     }
 
     if (picker) {
@@ -487,7 +533,10 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
 private fun FavoritesStep(vm: AppViewModel, onDone: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf(listOf<com.kitapkaydir.app.data.Book>()) }
-    val results = remember(query) { vm.searchFavorites(query) }
+    // Kitaplık ilk açılışta henüz toplanmıyor olabilir (StateFlow WhileSubscribed): burada toplanır ve yüklendikçe
+    // arama yenilenir. Önceden library.value boş kalıyor, "1984" gibi aramalar hiç sonuç vermiyordu.
+    val lib by vm.library.collectAsStateWithLifecycle()
+    val results = remember(query, lib) { vm.searchFavorites(query, lib.map { it.book }) }
     Page(
         title = L.t("En sevdiğin kitaplar hangileri?", "Which books do you love most?"),
         body = L.t("1–3 kitap ara ve seç. Sana uygun kitapları bulmamıza en çok bunlar yardım eder.", "Search and pick 1–3 books. They help us most in finding books for you."),
