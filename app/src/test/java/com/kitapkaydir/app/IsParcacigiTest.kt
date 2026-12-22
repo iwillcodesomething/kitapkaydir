@@ -57,6 +57,10 @@ class IsParcacigiTest {
             vm.discover.first { it.deck.isNotEmpty() }
             vm.recommendations.first { it.forYou.isNotEmpty() }
             vm.taste.first { it.signalCount > 0 }
+            vm.similarTo("Q43361").first { it.isNotEmpty() }
+            // Ekranların ilk açılış destesi ve aramaları da hesap iş parçacığında (OnboardingScreen, AddBookScreen).
+            val tum = repo.books.first()
+            vm.hesapla { com.kitapkaydir.app.domain.Recommender.archiveDeck(tum, emptyMap(), 7L, null, emptySet()) }
         }
         val son = System.currentTimeMillis() + 60_000
         while (!is_.isCompleted && System.currentTimeMillis() < son) {
@@ -72,6 +76,8 @@ class IsParcacigiTest {
         )
         assertTrue("Katalog kurulumu bildirilmeli", kayit.any { it.first == "katalog-kurulumu" })
         assertTrue("Keşfet destesi bildirilmeli", kayit.any { it.first == "kesfet-destesi" })
+        assertTrue("Benzer kitaplar bildirilmeli", kayit.any { it.first == "benzer-kitaplar" })
+        assertTrue("İlk açılış destesi bildirilmeli", kayit.any { it.first == "arsiv-destesi" })
         assertTrue("Ana iş parçacığında ağır iş: $anaDa", anaDa.isEmpty())
         db.close()
     }

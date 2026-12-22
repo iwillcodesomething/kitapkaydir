@@ -419,6 +419,7 @@ object Recommender {
      * Okunmuş/bırakılmış/ilgi çekmemiş kitaplar gösterilmez; her 20 öneride aynı yazardan en çok [authorCap] kitap.
      */
     fun similar(target: Book, books: List<Book>, user: Map<String, UserBook>, limit: Int = 10, ageRange: String? = null): List<Recommendation> {
+        IsIzleyici.bildir("benzer-kitaplar")
         val canon = Works.canonical(books)
         val (b, u) = Works.collapse(books, user)
         val t = canon[target.id]?.let { id -> b.firstOrNull { it.id == id } } ?: target
