@@ -8,6 +8,7 @@
 (`docs/surumler/V9.1.md`). Birleştirme Ekrem'in kararı.
 **Ara yol haritası (V9 → V10 arası):** `docs/yol-haritasi/V9-ara.md` — V9.1 birleştirme (0.20.0), V9.2 zevk geri
 bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.23.0), V9.5 kapalı test paketi (0.24.0).
+**V9.1–V9.5 durumu (22.12.2026):** hepsi CI'da yeşil, yığılı taslak PR'lar #34 → #35 → #36 → V9.4 → V9.5; birleştirme Ekrem'in.
 **Sıradaki (Ekrem'e bağlı):** Play Console hesabı ve kapalı test (`docs/yayin/kapali-test.md`); V10 reklam ve 1.0.0.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
@@ -30,7 +31,7 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V9.2 | Zevk geri bildirimi, öneri denetimi (`0.21.0`) | `v9-2-surum` (PR #35 taslak) | ✅ 5★ 13/14, kapılar aynı |
 | V9.3 | Arayüz ikinci tur, tasarım dili (`0.22.0`) | `v9-3-surum` (taslak PR) | ✅ 4 düzende arayüz sorunu 0 |
 | V9.4 | Akıcılık: Keşfet arka planda, StrictMode, R8 duman testi (`0.23.0`) | `v9-4-surum` (taslak PR) | ✅ ana iş parçacığında ağır iş 0, R8 duman yeşil |
-| V9.5 | Kapalı test paketi taslakları (`0.24.0`) | `v9-5-surum` | ⬜ |
+| V9.5 | Kapalı test paketi taslakları (`0.24.0`) | `v9-5-surum` (taslak PR) | ✅ validate.py 0 hata |
 | V10 | Rahatsız etmeyen gelir ve 1.0.0 çıkış | — | ⬜ |
 
 ## Ölçüm geçmişi
