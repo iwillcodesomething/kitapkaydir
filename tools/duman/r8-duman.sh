@@ -30,6 +30,10 @@ PID2=$(adb shell pidof "$PKG" | tr -d '\r')
   echo "- logcat FATAL EXCEPTION: $FATAL"
   echo "- Sonda süreç: ${PID2:-yok (monkey uygulamadan çıkmış olabilir)}"
   if [ "$FATAL" != 0 ]; then echo; echo '```'; grep -A 25 "FATAL EXCEPTION" logcat.txt | head -60; echo '```'; fi
+  if [ "$CRASH" != 0 ]; then
+    echo; echo "### monkey çıktısı (çökme/ANR çevresi)"; echo '```'; grep -B 5 -A 40 "// CRASH\|// NOT RESPONDING" monkey.txt | head -80; echo '```'
+    echo; echo "### logcat ANR"; echo '```'; grep -A 30 "ANR in" logcat.txt | head -60; echo '```'
+  fi
 } > "$OUT"
 cat "$OUT"
 [ -n "$PID1" ] && [ "$CRASH" = 0 ] && [ "$FATAL" = 0 ]
