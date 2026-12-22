@@ -272,7 +272,7 @@ object Recommender {
         val count = HashMap<String, Int>()
         for (b in books) {
             val u = user[b.id] ?: continue
-            if (u.statusEnum != ReadingStatus.NOT_INTERESTED || u.updatedAt < since) continue
+            if (u.statusEnum != ReadingStatus.NOT_INTERESTED || u.updatedAt < since || ZevkGeriBildirimi.yalnizKitap(u.dropReason)) continue
             b.themeIds.take(2).forEach { count[it] = (count[it] ?: 0) + 1 }
         }
         return count.filterValues { it >= COOLDOWN_REJECTS }.keys
@@ -314,13 +314,19 @@ object Recommender {
         val niAuthor = HashMap<String, Int>()
         val niCat = HashMap<String, Int>()
         for (b in books) {
-            if (user[b.id]?.statusEnum != ReadingStatus.NOT_INTERESTED) continue
+            val ni = user[b.id] ?: continue
+            if (ni.statusEnum != ReadingStatus.NOT_INTERESTED) continue
+            // V9.2: "yalnızca bu kitap" ve öneri denetimindeki "alakasız" yanıtı genellenmez, yalnızca o kitabı gizler
+            // (nedenli yanıtların cezası ZevkGeriBildirimi'nde).
+            if (ZevkGeriBildirimi.yalnizKitap(ni.dropReason)) continue
             niAuthor[b.author] = (niAuthor[b.author] ?: 0) + 1
             niCat[b.category] = (niCat[b.category] ?: 0) + 1
         }
         val cooled = cooledThemes(books, user, now)
+        // V9.2 zevk geri bildirimi: "bana göre değil" nedenleri (yazar dışlanır, tür/konu cezalandırılır; KARARLAR #86).
+        val ceza = ZevkGeriBildirimi.kur(books, user)
         val scored = books
-            .filter { user[it.id]?.statusEnum !in excluded && Ages.suitable(it, ageRange) }
+            .filter { user[it.id]?.statusEnum !in excluded && Ages.suitable(it, ageRange) && !ceza.dislanir(it) }
             .map { book ->
                 // Logaritmik ölçek: tek bir seriden okunan 6 kitap (Harry Potter) bir kategoriyi ezici biçimde
                 // öne çıkarmasın; 1 → 0.69, 3 → 1.39, 6 → 1.95.
@@ -347,6 +353,7 @@ object Recommender {
                     T_DROP to f.drop,
                     T_NI to -(1.2 * (1.0 - 0.5.pow(nA)) + 0.6 * (1.0 - 0.5.pow(nC))),
                     T_COOL to if (coolHit) -3.0 else 0.0,
+                    T_FB to ceza.puan(book),
                     T_POP to pop(book) * popWeight,
                     // Merkezlenmiş (−0,5): sıralamayı değiştirmez, ama açıklama seçiminde diğer terimleri ezmez.
                     T_TR to (TurkTanin.capped(book) - 0.5).let { d -> d * TurkTanin.recWeight * (if (d > 0) trGate(book, p, f, preferred) else 1.0) },
@@ -364,6 +371,7 @@ object Recommender {
     const val T_AUTHOR = "author"; const val T_EASY = "easy"; const val T_SERIES = "series"; const val T_CO = "coread"
     const val T_THEME = "theme"; const val T_LENGTH = "length"; const val T_ERA = "era"; const val T_DROP = "drop"
     const val T_NI = "notInterested"; const val T_COOL = "cooldown"; const val T_POP = "popularity"; const val T_TR = "turkReaders"; const val T_JITTER = "explore"
+    const val T_FB = "feedback"
 
     private val REASON_PRIORITY = listOf(
         T_SERIES, T_CO, T_THEME, T_AUTHOR, T_CAT, T_PREF, T_LENGTH, T_ERA, T_EASY, T_AGE, T_POP, T_TR, T_JITTER,
@@ -420,8 +428,9 @@ object Recommender {
         val hidden = setOf(ReadingStatus.READ, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
         val targetThemes = target.themeIds
         val co = CoReadingModel.neighbors[target.id].orEmpty().toMap()
+        val ceza = ZevkGeriBildirimi.kur(books, user)
         val scored = books.asSequence()
-            .filter { it.id != target.id && user[it.id]?.statusEnum !in hidden && Ages.suitable(it, ageRange) }
+            .filter { it.id != target.id && user[it.id]?.statusEnum !in hidden && Ages.suitable(it, ageRange) && !ceza.dislanir(it) }
             .mapNotNull { b ->
                 val shared = b.themeIds.filter { it in targetThemes }
                 // Ortak temalar, her iki kitapta da öne çıkan temalarsa daha değerlidir.

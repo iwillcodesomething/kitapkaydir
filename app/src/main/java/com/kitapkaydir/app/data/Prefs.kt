@@ -103,6 +103,7 @@ class Prefs(context: Context) {
         _goalChosen.value = false
         _dailyGoal.value = readDailyGoal()
         _moments.value = readMoments()
+        _denetimler.value = emptyList()
     }
 
     val startDate: LocalDate get() = LocalDate.ofEpochDay(sp.getLong(KEY_START, LocalDate.now().toEpochDay()))
@@ -124,6 +125,18 @@ class Prefs(context: Context) {
         sp.edit().putInt(KEY_YEARLY_GOAL, v).apply()
         _yearlyGoal.value = v
     }
+
+    // ---- V9.2: öneri denetimi (kör liste) sonuçları; yedeğe girer ----
+
+    private val _denetimler = MutableStateFlow(OneriDenetimi.parse(sp.getString(KEY_DENETIM, null)))
+    val denetimler: StateFlow<List<OneriDenetimi.Tur>> = _denetimler.asStateFlow()
+
+    fun setDenetimler(turlar: List<OneriDenetimi.Tur>) {
+        sp.edit().putString(KEY_DENETIM, OneriDenetimi.toJson(turlar).toString()).apply()
+        _denetimler.value = turlar
+    }
+
+    fun addDenetim(tur: OneriDenetimi.Tur) = setDenetimler(OneriDenetimi.birlestir(_denetimler.value, listOf(tur)))
 
     // ---- V3: günlük hedef ve alışkanlık döngüsü ----
 
@@ -224,5 +237,6 @@ class Prefs(context: Context) {
         private const val KEY_GRADUATED = "graduation_celebrated"
         private const val KEY_SUMMARY_WEEK = "summary_dismissed_week"
         private const val KEY_WELCOME_DAY = "welcome_back_dismissed"
+        private const val KEY_DENETIM = "oneri_denetimi"
     }
 }
