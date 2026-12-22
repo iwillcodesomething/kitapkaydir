@@ -135,6 +135,9 @@ class AppViewModel(
 ) : ViewModel() {
 
     companion object {
+        /** Çok adımlı geri alın üst sınırı (adım). */
+        private const val UNDO_LIMIT = 200
+
         fun varsayilanHesap(): kotlinx.coroutines.CoroutineDispatcher =
             if (android.os.Build.FINGERPRINT == "robolectric") kotlinx.coroutines.Dispatchers.Main.immediate
             else kotlinx.coroutines.Dispatchers.Default
@@ -909,7 +912,7 @@ class AppViewModel(
         val found: Int = 0,
     )
 
-    private companion object { const val UNDO_LIMIT = 200 }
+    // (UNDO_LIMIT tepedeki companion nesnesinde)
 
     private val undoStack = ArrayDeque<UndoStep>()
     /** Kayıt ve geri alma aynı sırayla işlenir (hızlı kaydır-geri al-kaydır dizisinde olaylar karışmaz). */
