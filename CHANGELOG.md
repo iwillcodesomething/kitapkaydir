@@ -1,0 +1,29 @@
+# Değişiklik günlüğü
+
+Sürüm notlarının ayrıntısı `docs/surumler/`, kararlar `docs/KARARLAR.md`.
+
+## 1.0.0 (aday, 22.12.2026) — V10
+- Çıkış kontrolü: bütün kabul ölçütleri her sürüm adayında tek tabloda (`cikis-raporu.md`); tek kırmızı ölçüt sürümü durdurur.
+- R8 eşleme dosyası sürüme eklenir; reklam yalnızca Kütüphanem ve Önerilenler'de (testle).
+- Kademeli dağıtım planı ve yayın sonrası süreç belgeleri.
+
+## 0.24.0 — V9.5 kapalı test paketi
+Mağaza görselleri (TR/EN, 9:16) ve öne çıkan görsel, Veri güvenliği ve içerik derecelendirmesi taslakları, test kullanıcısı mesajları, geri bildirim taslağında yönlendirme soruları.
+
+## 0.23.0 — V9.4 akıcılık
+Keşfet destesi, öneriler ve okur profili arka planda; StrictMode (hata ayıklama); R8 sonrası öykünücüde duman testi; Baseline Profile.
+
+## 0.22.0 — V9.3 arayüz ikinci tur
+Tasarım dili (`docs/TASARIM.md`), boşluk belirteçleri, 4 düzende otomatik arayüz kapısı (kesik metin / taşma / bölünmüş kelime / erişilebilirlik 0), küçük ekranda sığan "ne zaman / nerede", okur kimliği boş durumu.
+
+## 0.21.0 — V9.2 zevk geri bildirimi
+"Bana göre değil" + neden (yazar / tür / konu / yalnızca bu kitap), cihazda öğrenen ceza katmanı, "İlgimi çeker", öneri denetimi (kör liste).
+
+## 0.20.0 — V9.1
+Öneri motoru v2 (Türk okur tanınırlığı, aynı eser birleştirme, düşük puan düzeltmesi), çok adımlı geri al, arayüz düzeltmeleri.
+
+## 0.19.0 — V5–V9
+Veri güvenliği ve otomatik yedek (V5), kişisel kütüphane: raflar, alıntılar, okuma tarihleri, ISBN (V6), okuma içgörüleri ve "Yılım" (V7), çocuk güvenliği ve gizlilik (V8), AAB, hız, çökme günlüğü, mağaza metinleri (V9).
+
+## 0.14.0 — V1–V4
+Katalog kapsamı ve arama (V1), öneri ve tahmin motoru v3 (V2), alışkanlık döngüsü: hedef, widget, akıllı hatırlatma (V3), tasarım, erişilebilirlik, tablet, targetSdk 36 (V4); gerçek okur verisiyle öneri motoru (EASE, Open Library CC0).

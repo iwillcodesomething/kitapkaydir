@@ -1,1 +1,1 @@
-Bu sürümde: kişisel raflar, alıntılar ve okuma tarihleri; yıllık kitap hedefi ve "Yılım" özeti; otomatik günlük yedek; 13 yaş altı için ek korumalar.
+KitapKaydır 1.0: okuduklarını kaydırarak kaydet, zevkine uygun kitapları keşfet, affedici haftalık seriyle her gün birkaç sayfa oku. Önerilerde "Bana göre değil" diyebilir, nedenini seçebilirsin. İnternetsiz çalışır; kitapların, notların ve yedeklerin telefonunda saklanır.

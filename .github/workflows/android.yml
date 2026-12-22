@@ -10,6 +10,8 @@ name: Android CI
 on:
   push:
     branches: [ "main", "faz-*", "v*" ]
+    # V10: sürüm etiketi (v1.0.0) çıkış kontrolünü tam koşturur.
+    tags: [ "v*" ]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -41,7 +43,7 @@ env:
   KITAPKAYDIR_ADMOBBANNERID: ${{ secrets.KITAPKAYDIR_ADMOBBANNERID }}
   # Ağır isteğe bağlı adımlar: main'e push, elle çalıştırma, taslak olmayan PR.
   # Sürüm adayı dalları (v…-surum) main'e girmeden önce yayın APK'sını da doğrular.
-  AGIR: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/heads/v') && endsWith(github.ref, '-surum')))) || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
+  AGIR: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || (startsWith(github.ref, 'refs/heads/v') && endsWith(github.ref, '-surum')))) || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
 
 jobs:
   build:
@@ -343,6 +345,23 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash tools/duman/r8-duman.sh app/build/outputs/apk/release/app-release.apk
 
+      # V10: çıkış kontrolü. Bütün kabul ölçütleri raporlarından tek tabloda (cikis-raporu.md); tek kırmızı → iş
+      # kırmızı, main'de sürüm yayımlanmaz. R8 eşleme dosyası (mapping.txt) Play'e çökme çözümlemesi için eklenir.
+      - name: Çıkış kontrolü (V10)
+        if: ${{ !cancelled() && env.AGIR == 'true' }}
+        run: |
+          mkdir -p cikis
+          cp app/build/outputs/screenshots/*.md cikis/ 2>/dev/null || true
+          cp preview-reports/*.md cikis/ 2>/dev/null || true
+          python3 tools/cikis/rapor.py cikis preview-reports/cikis-raporu.md | tee -a "$GITHUB_STEP_SUMMARY"
+          exit ${PIPESTATUS[0]}
+
+      - name: R8 eşleme dosyası
+        if: ${{ !cancelled() && env.AGIR == 'true' }}
+        run: |
+          M=app/build/outputs/mapping/release/mapping.txt
+          if [ -f "$M" ]; then mkdir -p preview-reports; cp "$M" preview-reports/mapping.txt; fi
+
       # Testler kırmızıyken de dalın APK'sı denenebilsin: ölçüm raporlarıyla kurulan "testler başarısız" önizleme
       # sürümüne hata ayıklama APK'sı eklenir. Sabit ad: .../releases/download/onizleme-<dal>/KitapKaydir-onizleme.apk
       - name: Önizleme sürümüne APK ekle (testler başarısız olsa da)
@@ -374,6 +393,9 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "release/KitapKaydir-${VN}-${GITHUB_RUN_NUMBER}.apk"
           # V9: Google Play'e yüklenecek paket (telefona kurulmaz).
           if [ -f app/build/outputs/bundle/release/app-release.aab ]; then cp app/build/outputs/bundle/release/app-release.aab "release/KitapKaydir-${VN}-${GITHUB_RUN_NUMBER}-play.aab"; fi
+          # V10: R8 eşlemesi (Play Console → Android vitals → Eşleme dosyası) ve çıkış raporu.
+          if [ -f app/build/outputs/mapping/release/mapping.txt ]; then cp app/build/outputs/mapping/release/mapping.txt "release/KitapKaydir-${VN}-${GITHUB_RUN_NUMBER}-mapping.txt"; fi
+          if [ -f preview-reports/cikis-raporu.md ]; then cp preview-reports/cikis-raporu.md release/; fi
           FLAGS="--latest"
           if [ "$SIGNED" = "1" ]; then
             NOTE="Yayın anahtarıyla imzalı sürüm."
