@@ -58,7 +58,7 @@ fun RecommendationsScreen(
     // V9.2: "Bana göre değil" nedeni sorulan kitap.
     var nedenSor by remember { mutableStateOf<Book?>(null) }
     nedenSor?.let { b ->
-        NedenDialog(
+        com.kitapkaydir.app.ui.components.BanaGoreDegilDialog(
             book = b,
             onPick = { neden, tema -> vm.banaGoreDegil(b.id, neden, tema); nedenSor = null },
             onDismiss = { nedenSor = null },
@@ -193,41 +193,3 @@ private fun Shelf(
     }
 }
 
-/** V9.2: "Bana göre değil" nedeni. Yazar seçilirse o yazar önerilerden çıkar; tür ve konu geri itilir. */
-@Composable
-private fun NedenDialog(
-    book: Book,
-    onPick: (ZevkGeriBildirimi.Neden, String?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val tema = book.themeIds.firstOrNull()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(L.t("Neden sana göre değil?", "Why isn't it for you?")) },
-        text = {
-            Column {
-                Text(
-                    L.t("Seçtiğin neden önerilerini değiştirir. Sonradan o yazardan ya da türden sevdiğin bir kitap okursan bu yanıt kendiliğinden yumuşar.",
-                        "Your answer changes your suggestions. If you later love a book by that author or in that genre, it softens by itself."),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(Bosluk.s))
-                NedenSecenek(L.t("Yazarı: ${book.author}", "The author: ${book.author}")) { onPick(ZevkGeriBildirimi.Neden.YAZAR, null) }
-                NedenSecenek(L.t("Türü: ${book.categoryEnum.label}", "The genre: ${book.categoryEnum.label}")) { onPick(ZevkGeriBildirimi.Neden.TUR, null) }
-                if (tema != null) {
-                    NedenSecenek(L.t("Konusu: ${Themes.label(tema).lowercase(L.locale)}", "The subject: ${Themes.label(tema).lowercase(L.locale)}")) { onPick(ZevkGeriBildirimi.Neden.KONU, tema) }
-                }
-                NedenSecenek(L.t("Yalnızca bu kitap", "Just this book")) { onPick(ZevkGeriBildirimi.Neden.KITAP, null) }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("Vazgeç", "Cancel")) } },
-    )
-}
-
-@Composable
-private fun NedenSecenek(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(text, modifier = Modifier.fillMaxWidth(), maxLines = 2)
-    }
-}

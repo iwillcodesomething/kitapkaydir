@@ -70,6 +70,17 @@ fun StatsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenYear: (Int) -> Unit 
                 .padding(bottom = Bosluk.xxl),
             verticalArrangement = Arrangement.spacedBy(Bosluk.l),
         ) {
+            // V9.3 boş durum: hiç kayıt yokken sıfırlarla dolu bir ekran yerine ne yapılacağı söylenir.
+            if (s.readCount == 0 && s.readingDays == 0 && s.totalMinutes == 0) {
+                com.kitapkaydir.app.ui.components.EmptyState(
+                    icon = androidx.compose.material.icons.Icons.Filled.CheckCircle,
+                    title = L.t("Okur kimliğin burada oluşacak", "Your reader identity will grow here"),
+                    body = L.t(
+                        "Okuduğun kitapları işaretleyip ilk okuma oturumunu başlattığında sayıların, türlerin ve haftaların burada belirir.",
+                        "Mark the books you've read and start your first reading session; your numbers, genres and weeks will appear here.",
+                    ),
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.m)) {
                 Tile("${s.readCount}", L.t("kitap okudun", "books read"), Modifier.weight(1f))
                 Tile("${s.readingDays}", L.t("okuma günü", "reading days"), Modifier.weight(1f))

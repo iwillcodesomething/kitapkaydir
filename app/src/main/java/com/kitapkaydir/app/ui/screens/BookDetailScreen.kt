@@ -89,6 +89,7 @@ fun BookDetailScreen(
     val sessionsFlow = remember(bookId) { vm.sessionsFor(bookId) }
     val sessions by sessionsFlow.collectAsStateWithLifecycle()
     var dropDialog by remember { mutableStateOf(false) }
+    var nedenDialog by remember { mutableStateOf(false) }
     var note by remember(bookId) { mutableStateOf("") }
     var noteLoaded by remember(bookId) { mutableStateOf(false) }
 
@@ -184,10 +185,30 @@ fun BookDetailScreen(
                     )
                 }
             }
-            if (status == ReadingStatus.READING || status == ReadingStatus.WANT) {
+            if (status == ReadingStatus.READING) {
                 TextButton(onClick = { dropDialog = true }, modifier = Modifier.align(Alignment.Start)) {
                     Text(L.t("Bu kitap bana göre değil", "This book isn't for me"))
                 }
+            } else if (status == null || status == ReadingStatus.WANT || status == ReadingStatus.UNSURE || status == ReadingStatus.NOT_READ) {
+                // V9.2/V9.3: başlanmamış kitapta "bana göre değil" nedenini sorar ve önerileri ona göre değiştirir.
+                TextButton(onClick = { nedenDialog = true }, modifier = Modifier.align(Alignment.Start)) {
+                    Text(L.t("Bu kitap bana göre değil", "This book isn't for me"))
+                }
+            }
+            if (status == ReadingStatus.NOT_INTERESTED) {
+                val neden = com.kitapkaydir.app.domain.ZevkGeriBildirimi.coz(current.user?.dropReason)?.first
+                val metin = when (neden) {
+                    com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden.YAZAR -> L.t("Bu yazarın kitaplarını artık önermiyoruz.", "We no longer suggest this author's books.")
+                    com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden.TUR -> L.t("Bu türü önerilerde geri plana aldık.", "We moved this genre back in your suggestions.")
+                    com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden.KONU -> L.t("Bu konuyu önerilerde geri plana aldık.", "We moved this subject back in your suggestions.")
+                    else -> L.t("Bu kitabı önerilerden çıkardık.", "We removed this book from your suggestions.")
+                }
+                Text(
+                    metin + L.t(" Fikrin değişirse yukarıdan başka bir durum seç.", " If you change your mind, pick another status above."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = Bosluk.s),
+                )
             }
             if (status == ReadingStatus.DROPPED) {
                 Text(
@@ -287,6 +308,15 @@ fun BookDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+
+    val nedenKitap = item?.book
+    if (nedenDialog && nedenKitap != null) {
+        com.kitapkaydir.app.ui.components.BanaGoreDegilDialog(
+            book = nedenKitap,
+            onPick = { neden, tema -> vm.banaGoreDegil(nedenKitap.id, neden, tema); nedenDialog = false },
+            onDismiss = { nedenDialog = false },
+        )
     }
 
     if (dropDialog) {
