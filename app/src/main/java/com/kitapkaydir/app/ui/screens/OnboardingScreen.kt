@@ -68,6 +68,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.semantics
 import com.kitapkaydir.app.data.Category
 import com.kitapkaydir.app.data.ReadingStatus
 import com.kitapkaydir.app.data.Settings
@@ -219,13 +223,18 @@ fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
                     primary = L.t("Devam", "Continue"),
                     onPrimary = ::next,
                 ) {
+                    // V9.3: satırın tamamı tek onay kutusu (etiketiyle birlikte okunur, 48dp).
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable { draft = draft.copy(dataConsent = !draft.dataConsent) },
+                            .toggleable(
+                                value = draft.dataConsent,
+                                role = Role.Checkbox,
+                                onValueChange = { draft = draft.copy(dataConsent = it) },
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = draft.dataConsent, onCheckedChange = { draft = draft.copy(dataConsent = it) })
+                        Checkbox(checked = draft.dataConsent, onCheckedChange = null, modifier = Modifier.padding(12.dp))
                         Text(L.t("Anonim okuma verimle önerilere katkı vermek istiyorum", "I want to contribute my anonymous reading data to suggestions"), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
@@ -505,7 +514,11 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Switch(checked = draft.remindersEnabled, onCheckedChange = { onChange(draft.copy(remindersEnabled = it)) })
+            Switch(
+                checked = draft.remindersEnabled,
+                onCheckedChange = { onChange(draft.copy(remindersEnabled = it)) },
+                modifier = Modifier.semantics { contentDescription = L.t("Hatırlatma", "Reminder") },
+            )
         }
     }
 
