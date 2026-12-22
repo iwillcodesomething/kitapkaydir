@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,11 +89,11 @@ fun GoalRing(progress: Float, modifier: Modifier = Modifier, track: Color, fill:
 @Composable
 fun GoalRingCard(loop: HabitLoopState, onEdit: () -> Unit, modifier: Modifier = Modifier) {
     Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable(onClick = onEdit),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar).clickable(onClick = onEdit),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(Bosluk.l), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
                 GoalRing(
                     progress = loop.progress,
@@ -106,17 +108,17 @@ fun GoalRingCard(loop: HabitLoopState, onEdit: () -> Unit, modifier: Modifier = 
                     Text("/ ${LoopTexts.unit(loop.dailyGoal)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.width(18.dp))
+            Spacer(Modifier.width(Bosluk.l))
             Column(Modifier.weight(1f)) {
                 Text(L.t("Bugünkü hedef", "Today's goal"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(LoopTexts.goalLabel(loop.dailyGoal), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(Bosluk.xs))
                 Text(
                     LoopTexts.remaining(loop),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (loop.goalMet) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 Text(
                     L.t(
                         "Bu hafta hedefe ulaşılan gün: ${loop.goalWeek.daysMet}/${loop.goalWeek.weeklyDays}",
@@ -135,12 +137,12 @@ fun GoalRingCard(loop: HabitLoopState, onEdit: () -> Unit, modifier: Modifier = 
 @Composable
 fun DailyGoalChooser(selected: DailyGoal, onChoose: (DailyGoal) -> Unit) {
     Column {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
             FilterChip(selected = selected.unit == GoalUnit.MINUTES, onClick = { onChoose(selected.copy(unit = GoalUnit.MINUTES)) }, label = { Text(L.t("Dakika", "Minutes")) })
             FilterChip(selected = selected.unit == GoalUnit.PAGES, onClick = { onChoose(selected.copy(unit = GoalUnit.PAGES)) }, label = { Text(L.t("Sayfa", "Pages")) })
         }
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(Bosluk.s))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
             DailyGoal.OPTIONS.forEach { n ->
                 FilterChip(
                     selected = selected.amount == n,
@@ -156,11 +158,11 @@ fun DailyGoalChooser(selected: DailyGoal, onChoose: (DailyGoal) -> Unit) {
 @Composable
 fun WeeklySummaryCard(report: WeeklyReport, onShare: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, saveOnly: Boolean = false) {
     Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Bosluk.kenar)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(L.t("Geçen haftan", "Your last week"), style = MaterialTheme.typography.titleLarge)
@@ -168,21 +170,21 @@ fun WeeklySummaryCard(report: WeeklyReport, onShare: () -> Unit, onDismiss: () -
                 }
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, L.t("Kapat", "Close")) }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Bosluk.m))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Stat("${report.minutes}", L.t("dakika", "minutes"))
                 Stat("${report.pages}", L.t("sayfa", "pages"))
                 Stat("${report.readingDays}/${report.weeklyGoal}", L.t("gün", "days"))
                 Stat("${report.streakWeeks}", L.t("hafta seri", "wk streak"))
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Bosluk.m))
             Text(L.t("Bu hafta için tek öneri", "One tip for this week"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
             Text(LoopTexts.tip(report.tip), style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             // V8: 13 yaş altında paylaşım sayfası yok, yalnızca galeriye kaydetme.
             OutlinedButton(onClick = onShare) {
                 Icon(if (saveOnly) Icons.Filled.Download else Icons.Filled.Share, null)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(Bosluk.s))
                 Text(if (saveOnly) L.t("Galeriye kaydet", "Save to gallery") else L.t("Paylaş", "Share"))
             }
         }
@@ -201,13 +203,13 @@ private fun Stat(value: String, label: String) {
 @Composable
 fun GraduationCard(totalDays: Int, onClose: () -> Unit, modifier: Modifier = Modifier) {
     Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Bosluk.kenar)) {
             Icon(Icons.Filled.Celebration, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(36.dp))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Bosluk.s))
             Text(L.t("$totalDays okuma günü: mezun oldun!", "$totalDays reading days: you've graduated!"), style = MaterialTheme.typography.titleLarge)
             Text(
                 L.t(
@@ -216,7 +218,7 @@ fun GraduationCard(totalDays: Int, onClose: () -> Unit, modifier: Modifier = Mod
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             Button(onClick = onClose) { Text(L.t("Teşekkürler", "Thanks")) }
         }
     }
@@ -233,11 +235,11 @@ fun WelcomeBackCard(
     modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Bosluk.kenar)) {
             Text(L.t("Tekrar hoş geldin", "Welcome back"), style = MaterialTheme.typography.titleLarge)
             Text(
                 L.t(
@@ -246,7 +248,7 @@ fun WelcomeBackCard(
                 ),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
                 Text(if (bookTitle != null) L.t("Kaldığın yerden devam: $bookTitle", "Pick up where you left off: $bookTitle") else L.t("Kaldığın yerden devam", "Pick up where you left off"))
             }

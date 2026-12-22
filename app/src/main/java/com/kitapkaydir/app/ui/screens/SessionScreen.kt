@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -195,10 +197,10 @@ private fun TimerView(
     Column(
         Modifier
             .fillMaxSize()
-            .padding(28.dp),
+            .padding(Bosluk.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Bosluk.xl))
         Text(
             title ?: L.t("Okuma zamanı", "Reading time"),
             color = SessionFg,
@@ -216,7 +218,7 @@ private fun TimerView(
             fontWeight = FontWeight.Light,
             fontSize = 76.sp,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Bosluk.m))
         Text(
             when {
                 !running -> L.t("Duraklatıldı", "Paused")
@@ -235,8 +237,8 @@ private fun TimerView(
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Spacer(Modifier.height(Bosluk.xl))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Bosluk.xl)) {
             FilledIconButton(
                 onClick = onToggle,
                 modifier = Modifier.size(64.dp),
@@ -258,7 +260,7 @@ private fun TimerView(
                 Text(L.t("Bitir", "Finish"))
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Bosluk.m))
     }
 }
 
@@ -300,7 +302,7 @@ private fun FinishView(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(24.dp),
+            .padding(Bosluk.xl),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.t("Güzel bir oturumdu", "Nice session"), color = SessionFg, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
@@ -311,7 +313,7 @@ private fun FinishView(
             color = SessionMuted,
             style = MaterialTheme.typography.bodyMedium,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Bosluk.xl))
 
         if (hasBook) {
             Text(
@@ -319,7 +321,7 @@ private fun FinishView(
                 color = SessionMuted,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Bosluk.s))
             PageWheel(range = 0..wheelMax, value = wheelPage, onValue = { wheelPage = it })
         } else {
             OutlinedTextField(
@@ -333,7 +335,7 @@ private fun FinishView(
             )
         }
         if (derivedPages == null) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Bosluk.s))
             OutlinedTextField(
                 value = pages,
                 onValueChange = { pages = it.filter(Char::isDigit).take(4) },
@@ -344,11 +346,11 @@ private fun FinishView(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Bosluk.s))
             Text(L.t("Bu oturumda $derivedPages sayfa okudun.", "You read $derivedPages pages this session."), color = SessionAccent, style = MaterialTheme.typography.bodyMedium)
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(Bosluk.l))
         OutlinedTextField(
             value = note,
             onValueChange = { note = it.take(240) },
@@ -362,13 +364,13 @@ private fun FinishView(
             L.t("Bir sonraki açılışta önce bu notu göreceksin; kaldığın yere dönmek kolaylaşır.", "You'll see this note first next time, making it easy to pick up again."),
             color = SessionMuted,
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = Bosluk.s),
         )
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(Bosluk.l))
         Text(L.t("Nasıldı?", "How was it?"), color = SessionFg, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(Bosluk.s))
+        Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
             moods.forEach { (value, label) ->
                 FilterChip(
                     selected = mood == value,
@@ -383,7 +385,7 @@ private fun FinishView(
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(Bosluk.xl))
         Button(
             onClick = { onSave(pagesInt, endPageInt, note, mood.takeIf { it > 0 }) },
             modifier = Modifier
@@ -465,11 +467,11 @@ private fun SavedView(vm: AppViewModel, bookId: String?, onClose: () -> Unit) {
         ) {
             Icon(Icons.Filled.Check, null, tint = SessionBg, modifier = Modifier.size(44.dp))
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Bosluk.kenar))
         Text(L.t("Kaydedildi", "Saved"), color = SessionFg, style = MaterialTheme.typography.headlineSmall)
         Text(L.t("Her sayfa alışkanlığına bir tuğla daha.", "Every page is another brick in your habit."), color = SessionMuted, style = MaterialTheme.typography.bodyMedium)
         if (estimate != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Bosluk.l))
             Text(
                 L.t("Sayfa ${estimate.currentPage}/${estimate.totalPages} · %${estimate.percent}", "Page ${estimate.currentPage}/${estimate.totalPages} · ${estimate.percent}%"),
                 color = SessionFg,

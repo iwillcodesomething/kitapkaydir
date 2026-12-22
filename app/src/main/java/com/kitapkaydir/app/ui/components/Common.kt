@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +61,7 @@ fun WeekStrip(
                 ) {
                     if (read) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 Text(
                     dayLabels[i],
                     style = MaterialTheme.typography.labelSmall,
@@ -72,10 +74,10 @@ fun WeekStrip(
 
 @Composable
 fun SectionTitle(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 20.dp)) {
+    Column(modifier.padding(horizontal = Bosluk.kenar)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         if (subtitle != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Bosluk.xxs))
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -92,7 +94,7 @@ fun EmptyState(
     Column(
         modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(Bosluk.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -103,9 +105,9 @@ fun EmptyState(
         ) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(34.dp))
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Bosluk.l))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Bosluk.s))
         Text(
             body,
             style = MaterialTheme.typography.bodyMedium,
@@ -113,7 +115,7 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         if (action != null) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Bosluk.kenar))
             action()
         }
     }

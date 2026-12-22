@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -76,9 +78,9 @@ private fun InsightCard(title: String, content: @Composable () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(Bosluk.l)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             content()
         }
     }
@@ -105,13 +107,13 @@ fun YearlyGoalCard(vm: AppViewModel) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Bosluk.s))
             Button(onClick = { editing = true }) { Text(L.t("Hedef koy", "Set a goal")) }
         } else {
             Text(L.t("${g.finished} / ${g.goal} kitap", "${g.finished} / ${g.goal} books"), style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Bosluk.s))
             LinearProgressIndicator(progress = { g.fraction }, modifier = Modifier.fillMaxWidth().height(8.dp))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Bosluk.s))
             Text(goalLine(g), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { editing = true }) { Text(L.t("Hedefi değiştir", "Change goal")) }
         }
@@ -185,17 +187,17 @@ fun ReadingCalendarCard(vm: AppViewModel) {
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Bosluk.s))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(L.t("Az", "Less"), style = MaterialTheme.typography.labelSmall)
             levels.forEach { col ->
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(Bosluk.xs))
                 Box(Modifier.size(12.dp).background(col, RoundedCornerShape(2.dp)))
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(Bosluk.xs))
             Text(L.t("Çok", "More"), style = MaterialTheme.typography.labelSmall)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(Bosluk.s))
         Text(summary, style = MaterialTheme.typography.bodyMedium)
     }
 }
@@ -214,8 +216,8 @@ fun YearsCard(vm: AppViewModel, onOpenYear: (Int) -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.height(Bosluk.s))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
             years.forEach { y -> OutlinedButton(onClick = { onOpenYear(y) }) { Text(L.t("$y yılım", "My $y")) } }
         }
     }
@@ -261,23 +263,23 @@ fun YearScreen(vm: AppViewModel, year: Int, onBack: () -> Unit, onOpenBook: (Str
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = Bosluk.kenar)
+                .padding(bottom = Bosluk.xxl),
+            verticalArrangement = Arrangement.spacedBy(Bosluk.l),
         ) {
             if (s.isEmpty) {
                 Text(
                     L.t("$year yılında kaydedilmiş bir okuman yok. Kitap bitirdiğinde ya da okuma oturumu kaydettiğinde burası dolacak.", "No reading logged in $year. This fills up as you finish books or log reading sessions."),
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(top = 24.dp),
+                    modifier = Modifier.padding(top = Bosluk.xl),
                 )
                 return@Column
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.m)) {
                 YearTile("${s.finished.size}", L.t("kitap bitirdin", "books finished"), Modifier.weight(1f))
                 YearTile("${s.pages}", L.t("sayfa", "pages"), Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.m)) {
                 YearTile(hoursText(s.minutes), L.t("kitapla geçti", "with books"), Modifier.weight(1f))
                 YearTile("${s.readingDays}", L.t("okuma günü", "reading days"), Modifier.weight(1f))
             }
@@ -301,7 +303,7 @@ fun YearScreen(vm: AppViewModel, year: Int, onBack: () -> Unit, onOpenBook: (Str
             if (highlights.isNotEmpty()) {
                 InsightCard(L.t("Öne çıkanlar", "Highlights")) {
                     highlights.forEach { (label, f) ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = Bosluk.s)) {
                             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                             Text("${f.book.title} · ${f.book.author}", style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
@@ -348,7 +350,7 @@ private fun YearTile(value: String, label: String, modifier: Modifier) {
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(Bosluk.l)) {
             Text(value, style = MaterialTheme.typography.headlineMedium, maxLines = 1, color = MaterialTheme.colorScheme.onSecondaryContainer)
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
@@ -357,7 +359,7 @@ private fun YearTile(value: String, label: String, modifier: Modifier) {
 
 @Composable
 private fun CountRow(label: String, n: Int) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Bosluk.xs)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("$n", style = MaterialTheme.typography.labelLarge)
     }
@@ -368,7 +370,7 @@ private fun MonthBars(perMonth: IntArray) {
     val max = (perMonth.maxOrNull() ?: 0).coerceAtLeast(1)
     val months = (1..12).map { java.time.Month.of(it).getDisplayName(TextStyle.NARROW, L.locale) }
     val color: Color = MaterialTheme.colorScheme.primary
-    Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(Bosluk.xs), verticalAlignment = Alignment.Bottom) {
         perMonth.forEachIndexed { i, n ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (n > 0) "$n" else "", style = MaterialTheme.typography.labelSmall)

@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -34,7 +36,7 @@ fun UndoButton(depth: Int, onUndo: () -> Unit, modifier: Modifier = Modifier) {
             .semantics { contentDescription = a11y },
     ) {
         Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(Bosluk.s))
         Text(if (depth > 0) "$label ($depth)" else label, maxLines = 1)
     }
 }

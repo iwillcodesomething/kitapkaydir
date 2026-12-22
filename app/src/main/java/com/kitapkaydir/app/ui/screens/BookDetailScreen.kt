@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,6 +89,7 @@ fun BookDetailScreen(
     val sessionsFlow = remember(bookId) { vm.sessionsFor(bookId) }
     val sessions by sessionsFlow.collectAsStateWithLifecycle()
     var dropDialog by remember { mutableStateOf(false) }
+    var nedenDialog by remember { mutableStateOf(false) }
     var note by remember(bookId) { mutableStateOf("") }
     var noteLoaded by remember(bookId) { mutableStateOf(false) }
 
@@ -118,16 +121,16 @@ fun BookDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .padding(horizontal = Bosluk.xl)
+                .padding(bottom = Bosluk.xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BookCover(book, Modifier.height(260.dp), size = CoverSize.Large, elevation = 14.dp)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Bosluk.kenar))
             Text(book.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Text(book.author, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+            Spacer(Modifier.height(Bosluk.m))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s, Alignment.CenterHorizontally)) {
                 MetaChip(book.categoryEnum.label)
                 book.year?.let { MetaChip(L.t("İlk yayın $it", "First published $it")) }
                 book.series?.let { s -> MetaChip(if (book.seriesIndex != null) "$s #${book.seriesIndex}" else s) }
@@ -138,13 +141,13 @@ fun BookDetailScreen(
             // Okur profilinin kullandığı temalar: önerilerin neden geldiği görünür olsun.
             val themes = book.themeIds
             if (themes.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                Spacer(Modifier.height(Bosluk.s))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s, Alignment.CenterHorizontally)) {
                     themes.forEach { MetaChip("# " + com.kitapkaydir.app.domain.Themes.label(it)) }
                 }
             }
             book.description?.let {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(Bosluk.m))
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyLarge,
@@ -153,7 +156,7 @@ fun BookDetailScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Bosluk.xl))
             Button(
                 onClick = {
                     if (status != ReadingStatus.READING) vm.setStatus(book.id, ReadingStatus.READING)
@@ -168,11 +171,11 @@ fun BookDetailScreen(
                 Text(if (status == ReadingStatus.READING) L.t("Okumaya devam et", "Continue reading") else L.t("Bu kitabı okumaya başla", "Start reading this book"))
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(Bosluk.xl))
             SectionLabel(L.t("Durum", "Status"))
             FlowRow(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Bosluk.s),
             ) {
                 statusOptions.forEach { s ->
                     FilterChip(
@@ -182,10 +185,30 @@ fun BookDetailScreen(
                     )
                 }
             }
-            if (status == ReadingStatus.READING || status == ReadingStatus.WANT) {
+            if (status == ReadingStatus.READING) {
                 TextButton(onClick = { dropDialog = true }, modifier = Modifier.align(Alignment.Start)) {
                     Text(L.t("Bu kitap bana göre değil", "This book isn't for me"))
                 }
+            } else if (status == null || status == ReadingStatus.WANT || status == ReadingStatus.UNSURE || status == ReadingStatus.NOT_READ) {
+                // V9.2/V9.3: başlanmamış kitapta "bana göre değil" nedenini sorar ve önerileri ona göre değiştirir.
+                TextButton(onClick = { nedenDialog = true }, modifier = Modifier.align(Alignment.Start)) {
+                    Text(L.t("Bu kitap bana göre değil", "This book isn't for me"))
+                }
+            }
+            if (status == ReadingStatus.NOT_INTERESTED) {
+                val neden = com.kitapkaydir.app.domain.ZevkGeriBildirimi.coz(current.user?.dropReason)?.first
+                val metin = when (neden) {
+                    com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden.YAZAR -> L.t("Bu yazarın kitaplarını artık önermiyoruz.", "We no longer suggest this author's books.")
+                    com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden.TUR -> L.t("Bu türü önerilerde geri plana aldık.", "We moved this genre back in your suggestions.")
+                    com.kitapkaydir.app.domain.ZevkGeriBildirimi.Neden.KONU -> L.t("Bu konuyu önerilerde geri plana aldık.", "We moved this subject back in your suggestions.")
+                    else -> L.t("Bu kitabı önerilerden çıkardık.", "We removed this book from your suggestions.")
+                }
+                Text(
+                    metin + L.t(" Fikrin değişirse yukarıdan başka bir durum seç.", " If you change your mind, pick another status above."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = Bosluk.s),
+                )
             }
             if (status == ReadingStatus.DROPPED) {
                 Text(
@@ -193,12 +216,12 @@ fun BookDetailScreen(
                         L.t(". Bırakmak başarısızlık değil; sana uygun kitabı bulmanın bir parçası.", ". Dropping a book isn't failure; it's part of finding the right one for you."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = Bosluk.s),
                 )
             }
 
             if (status == ReadingStatus.READ) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(Bosluk.kenar))
                 SectionLabel(L.t("Puanın", "Your rating"))
                 Row(Modifier.fillMaxWidth()) {
                     (1..5).forEach { r ->
@@ -215,7 +238,7 @@ fun BookDetailScreen(
             }
 
             if (status != null) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(Bosluk.kenar))
                 SectionLabel(L.t("Notun", "Your note"))
                 OutlinedTextField(
                     value = note,
@@ -237,11 +260,11 @@ fun BookDetailScreen(
 
             val notes = sessions.filter { it.note != null }
             if (notes.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(Bosluk.kenar))
                 SectionLabel(L.t("Kaldığın yerler", "Where you left off"))
                 val fmt = DateTimeFormatter.ofPattern("d MMMM", L.locale)
                 notes.take(10).forEach { s ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = Bosluk.s)) {
                         Text(
                             Instant.ofEpochMilli(s.startedAt).atZone(ZoneId.systemDefault()).toLocalDate().format(fmt) +
                                 (s.endPage?.let { L.t(" · sayfa $it", " · page $it") } ?: ""),
@@ -255,9 +278,9 @@ fun BookDetailScreen(
             }
 
             if (similar.isNotEmpty()) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(Bosluk.xl))
                 SectionLabel(L.t("Buna benzer kitaplar", "Books like this"))
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.m)) {
                     items(similar.size) { i ->
                         val r = similar[i]
                         com.kitapkaydir.app.ui.components.BookTile(
@@ -269,7 +292,7 @@ fun BookDetailScreen(
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(Bosluk.xl))
             Text(
                 when (book.source) {
                     SOURCE_CATALOG -> L.t("Kaynak: Wikidata (CC0) ve Open Library / Internet Archive", "Source: Wikidata (CC0) and Open Library / Internet Archive") +
@@ -287,6 +310,15 @@ fun BookDetailScreen(
         }
     }
 
+    val nedenKitap = item?.book
+    if (nedenDialog && nedenKitap != null) {
+        com.kitapkaydir.app.ui.components.BanaGoreDegilDialog(
+            book = nedenKitap,
+            onPick = { neden, tema -> vm.banaGoreDegil(nedenKitap.id, neden, tema); nedenDialog = false },
+            onDismiss = { nedenDialog = false },
+        )
+    }
+
     if (dropDialog) {
         AlertDialog(
             onDismissRequest = { dropDialog = false },
@@ -294,8 +326,8 @@ fun BookDetailScreen(
             text = {
                 Column {
                     Text(L.t("Her kitap herkese göre değil. Nedenini seçersen sana daha uygun kitaplar öneririz.", "Not every book is for everyone. Tell us why and we'll suggest better ones."))
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(Bosluk.m))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                         dropReasons.forEach { r ->
                             FilterChip(
                                 selected = false,
@@ -321,6 +353,6 @@ private fun SectionLabel(text: String) {
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 8.dp),
+            .padding(bottom = Bosluk.s),
     )
 }

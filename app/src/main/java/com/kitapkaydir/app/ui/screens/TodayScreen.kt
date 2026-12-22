@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,7 +92,7 @@ fun TodayScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp),
+            .padding(bottom = Bosluk.xl),
     ) {
         Header(onOpenSettings, onOpenGroups)
 
@@ -110,11 +112,11 @@ fun TodayScreen(
                 },
                 onDismiss = { vm.dismissWeeklySummary() },
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Bosluk.l))
         }
         if (loop.showGraduation && habit != null) {
             GraduationCard(totalDays = habit.totalReadingDays, onClose = { vm.celebrateGraduation() })
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Bosluk.l))
         }
         if (loop.showWelcomeBack && habit != null) {
             val current = state.reading.firstOrNull()
@@ -125,19 +127,19 @@ fun TodayScreen(
                 onShortBook = onFindBook,
                 onNewWeek = { vm.startFreshWeek() },
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Bosluk.l))
         }
         if (!state.goalChosen) {
             GoalChooserCard(onChoose = { vm.setWeeklyGoal(it) })
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Bosluk.l))
         }
         if (habit != null) {
             HabitCard(habit, freshWeek = loop.freshWeek, today = vm.todayDate(), onClick = { goalDialog = true })
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Bosluk.l))
             GoalRingCard(loop, onEdit = { dailyGoalDialog = true })
             // Geri dönüş kartı açıksa aynı "tekrar hoş geldin" mesajı ikinci kez gösterilmez.
             if (!loop.showWelcomeBack) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(Bosluk.l))
                 MessageCard(habit)
             }
             if (habit.state == HabitState.LONG_BREAK && !loop.showWelcomeBack) {
@@ -148,15 +150,15 @@ fun TodayScreen(
                     onDrop = { id -> vm.drop(id, L.t("Uzun ara sonrası", "After a long break")) },
                 )
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(Bosluk.kenar))
         }
 
         Text(
             L.t("Şu an okuduğun", "Currently reading"),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = Bosluk.kenar),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Bosluk.m))
 
         if (state.reading.isEmpty()) {
             NoBookCard(onFindBook = onFindBook, onReadAnyway = { onStartSession(null) })
@@ -173,17 +175,17 @@ fun TodayScreen(
                     },
                     onOpen = { onOpenBook(item.book.id) },
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Bosluk.m))
             }
         }
 
         if (state.minutesThisWeek > 0) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Bosluk.s))
             Text(
                 L.t("Bu hafta kitapla ${state.minutesThisWeek} dakika geçirdin.", "You spent ${state.minutesThisWeek} minutes with books this week."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(horizontal = Bosluk.kenar),
             )
         }
     }
@@ -207,7 +209,7 @@ fun TodayScreen(
             text = {
                 Column {
                     Text(L.t("Günde ne kadar okumak istersin? Seri yine 5 dakika ya da 1 sayfayla sayılır; hedef günü görünür kılar.", "How much would you like to read each day? Your streak still counts 5 minutes or 1 page; the goal just makes the day visible."))
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(Bosluk.m))
                     DailyGoalChooser(goal, onChoose = { vm.setDailyGoal(it) })
                 }
             },
@@ -235,7 +237,7 @@ private fun Header(onOpenSettings: () -> Unit, onOpenGroups: () -> Unit) {
         in 12..17 -> L.t("İyi günler", "Good afternoon")
         else -> L.t("İyi akşamlar", "Good evening")
     }
-    Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 24.dp, bottom = 20.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.padding(start = Bosluk.kenar, end = Bosluk.s, top = Bosluk.xl, bottom = Bosluk.kenar), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text(greeting, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(L.t("Bugün", "Today"), style = MaterialTheme.typography.displaySmall)
@@ -251,12 +253,12 @@ private fun HabitCard(habit: HabitSnapshot, freshWeek: Boolean, today: LocalDate
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = Bosluk.kenar)
             .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Bosluk.kenar)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 if (habit.graduated) {
                     BigNumber(habit.totalReadingDays.toString(), L.t("okuma günü", "reading days"))
@@ -280,7 +282,7 @@ private fun HabitCard(habit: HabitSnapshot, freshWeek: Boolean, today: LocalDate
                     )
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(Bosluk.l))
             WeekStrip(
                 readDates = habit.currentWeekReadDates,
                 today = today,
@@ -288,7 +290,7 @@ private fun HabitCard(habit: HabitSnapshot, freshWeek: Boolean, today: LocalDate
                 fillColor = MaterialTheme.colorScheme.tertiary,
             )
             if (habit.graduated) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(Bosluk.m))
                 Text(
                     L.t("Okumak artık hayatının bir parçası. Seri: ${habit.streakWeeks} hafta.", "Reading is part of your life now. Streak: ${habit.streakWeeks} weeks."),
                     style = MaterialTheme.typography.bodySmall,
@@ -321,13 +323,13 @@ private fun MessageCard(habit: HabitSnapshot) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Bosluk.kenar),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(Bosluk.l), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Spa, null, tint = MaterialTheme.colorScheme.secondary)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(Bosluk.m))
             Column {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -346,8 +348,8 @@ private fun LongBreakOptions(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = Bosluk.kenar, vertical = Bosluk.m),
+        verticalArrangement = Arrangement.spacedBy(Bosluk.s),
     ) {
         if (current != null) {
             Button(onClick = { onContinue(current.book.id) }, modifier = Modifier.fillMaxWidth()) {
@@ -375,29 +377,29 @@ private fun ReadingCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Bosluk.kenar),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(Bosluk.l)) {
             Row(Modifier.clickable(onClick = onOpen)) {
                 BookCover(item.book, Modifier.width(84.dp), size = CoverSize.Small, elevation = 4.dp)
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(Bosluk.l))
                 Column(Modifier.weight(1f)) {
                     Text(item.book.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(item.book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (estimate != null) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(Bosluk.s))
                         Text(
                             L.t("Sayfa ${estimate.currentPage}/${estimate.totalPages} · %${estimate.percent}", "Page ${estimate.currentPage}/${estimate.totalPages} · ${estimate.percent}%"),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(Bosluk.xs))
                         LinearProgressIndicator(progress = { estimate.percent / 100f }, modifier = Modifier.fillMaxWidth())
                         estimate.daysLeft?.takeIf { it > 0 }?.let { d ->
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(Bosluk.xs))
                             Text(
                                 L.t("Bu hızla $d günde biter", if (d == 1) "At this pace, done in 1 day" else "At this pace, done in $d days"),
                                 style = MaterialTheme.typography.bodySmall,
@@ -406,12 +408,12 @@ private fun ReadingCard(
                         }
                     } else {
                         item.user?.currentPage?.let {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(Bosluk.s))
                             Text(L.t("Sayfa $it", "Page $it"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                     if (lastNote != null) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(Bosluk.s))
                         Text(L.t("Kaldığın yer", "Where you left off"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                         Text(
                             "“$lastNote”",
@@ -423,18 +425,18 @@ private fun ReadingCard(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(Bosluk.l))
             // Büyük yazıda ya da dar ekranda düğme yazısı kesilmez ("Okumay…" görünüyordu): iki düğme genişliği paylaşır,
             // yazı gerekirse iki satıra iner ve düğme uzar.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.s), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onStart, modifier = Modifier.weight(1.25f).heightIn(min = 52.dp)) {
                     Icon(Icons.Filled.PlayArrow, null)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Bosluk.s))
                     Text(L.t("Okumaya başla", "Start reading"), textAlign = TextAlign.Center)
                 }
                 OutlinedButton(onClick = onQuickLog, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
                     Icon(Icons.Filled.EditNote, null)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Bosluk.s))
                     Text(L.t("Hızlı kaydet", "Quick log"), textAlign = TextAlign.Center)
                 }
             }
@@ -447,22 +449,22 @@ private fun NoBookCard(onFindBook: () -> Unit, onReadAnyway: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Bosluk.kenar),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Bosluk.kenar)) {
             Icon(Icons.Filled.AutoStories, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Bosluk.s))
             Text(L.t("Henüz okuduğun bir kitap yok", "You're not reading a book yet"), style = MaterialTheme.typography.titleLarge)
             Text(
                 L.t("Sana uygun, kısa ve akıcı kitaplar seçtik. Ya da elindeki kitapla hemen başla.", "We picked short, gripping books for you. Or start right away with your own book."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(Bosluk.l))
+            Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                 Button(onClick = onFindBook, modifier = Modifier.weight(1f)) { Text(L.t("Kitap seç", "Pick a book")) }
                 OutlinedButton(onClick = onReadAnyway, modifier = Modifier.weight(1f)) { Text(L.t("Elimdekini oku", "Read my own")) }
             }
@@ -476,19 +478,19 @@ private fun GoalChooserCard(onChoose: (Int) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = Bosluk.kenar),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Bosluk.kenar)) {
             Text(L.t("Haftada kaç gün okumak istersin?", "How many days a week would you like to read?"), style = MaterialTheme.typography.titleLarge)
             Text(
                 L.t("Kendi hedefini sen seç. Her gün olmak zorunda değil; çoğu okur için 5 gün iyi bir başlangıç.", "Choose your own goal. It doesn't have to be daily; 5 days is a good start for most readers."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
             )
-            Spacer(Modifier.height(14.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(Bosluk.m))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                 (3..7).forEach { d ->
                     FilterChip(selected = false, onClick = { onChoose(d) }, label = { Text(L.t("$d gün", "$d days")) })
                 }
@@ -506,8 +508,8 @@ private fun GoalDialog(current: Int, onDismiss: () -> Unit, onChoose: (Int) -> U
         text = {
             Column {
                 Text(L.t("Haftada kaç gün okumak istersin? Bir gün kaçırmak sorun değil; dinlenme günlerin seni korur.", "How many days a week would you like to read? Missing a day is fine; your rest days protect you."))
-                Spacer(Modifier.height(12.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(Bosluk.m))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     (1..7).forEach { d ->
                         FilterChip(selected = d == current, onClick = { onChoose(d) }, label = { Text("$d") })
                     }
@@ -529,7 +531,7 @@ private fun QuickLogDialog(item: BookWithStatus?, onDismiss: () -> Unit, onSave:
             Column {
                 if (item != null) {
                     Text(item.book.title, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(Bosluk.m))
                 }
                 OutlinedTextField(
                     value = pages,
@@ -538,7 +540,7 @@ private fun QuickLogDialog(item: BookWithStatus?, onDismiss: () -> Unit, onSave:
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 OutlinedTextField(
                     value = endPage,
                     onValueChange = { endPage = it.filter(Char::isDigit).take(5) },

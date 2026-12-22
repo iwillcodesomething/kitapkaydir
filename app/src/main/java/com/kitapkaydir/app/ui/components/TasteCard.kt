@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,14 +43,14 @@ fun TasteCard(taste: TasteProfile, analyzing: Boolean, onlineEnabled: Boolean, m
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
     ) {
-        Column(Modifier.padding(18.dp).animateContentSize()) {
+        Column(Modifier.padding(Bosluk.l).animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Psychology, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(Bosluk.s))
                 Text(L.t("Okur profilin", "Your reader profile"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 if (analyzing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Bosluk.xs))
             Text(
                 when {
                     taste.signalCount == 0 -> L.t(
@@ -67,14 +69,14 @@ fun TasteCard(taste: TasteProfile, analyzing: Boolean, onlineEnabled: Boolean, m
             val liked = taste.likedThemes.take(6)
             if (liked.isNotEmpty()) {
                 Label(L.t("Seni çeken temalar", "Themes that draw you in"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s), verticalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     liked.forEach { (id, w) -> ThemeChip(Themes.label(id), strong = w >= 0.6) }
                 }
             }
             val avoided = taste.avoidedThemes.take(3)
             if (avoided.isNotEmpty()) {
                 Label(L.t("Pek sevmediklerin", "Not really your thing"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s), verticalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     avoided.forEach { (id, _) -> ThemeChip(Themes.label(id), strong = false, muted = true) }
                 }
             }
@@ -103,7 +105,7 @@ fun TasteCard(taste: TasteProfile, analyzing: Boolean, onlineEnabled: Boolean, m
                 else -> null
             }
             note?.let {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(Bosluk.s))
                 Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
@@ -112,14 +114,14 @@ fun TasteCard(taste: TasteProfile, analyzing: Boolean, onlineEnabled: Boolean, m
 
 @Composable
 private fun Label(text: String) {
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(Bosluk.m))
     Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(Bosluk.s))
 }
 
 @Composable
 private fun Fact(label: String, value: String) {
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(Bosluk.s))
     Row {
         Text("$label: ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -143,7 +145,7 @@ private fun ThemeChip(text: String, strong: Boolean, muted: Boolean = false) {
             text,
             style = MaterialTheme.typography.labelLarge,
             color = if (muted) fg.copy(alpha = 0.8f) else fg,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = Bosluk.m, vertical = Bosluk.s),
         )
     }
 }

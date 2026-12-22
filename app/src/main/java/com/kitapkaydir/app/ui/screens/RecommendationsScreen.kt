@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import com.kitapkaydir.app.ui.L
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +58,7 @@ fun RecommendationsScreen(
     // V9.2: "Bana göre değil" nedeni sorulan kitap.
     var nedenSor by remember { mutableStateOf<Book?>(null) }
     nedenSor?.let { b ->
-        NedenDialog(
+        com.kitapkaydir.app.ui.components.BanaGoreDegilDialog(
             book = b,
             onPick = { neden, tema -> vm.banaGoreDegil(b.id, neden, tema); nedenSor = null },
             onDismiss = { nedenSor = null },
@@ -68,10 +70,10 @@ fun RecommendationsScreen(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        contentPadding = PaddingValues(bottom = Bosluk.xxl),
     ) {
         item {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 8.dp)) {
+            Column(Modifier.padding(start = Bosluk.kenar, end = Bosluk.kenar, top = Bosluk.xl, bottom = Bosluk.s)) {
                 Text(L.t("Önerilenler", "For you"), style = MaterialTheme.typography.displaySmall)
                 Text(
                     L.t("Kaydırdıkça seni daha iyi tanıyoruz. Her önerinin yanında nedenini görürsün.", "We get to know you as you swipe. Each suggestion shows why."),
@@ -86,7 +88,7 @@ fun RecommendationsScreen(
                 taste = taste,
                 analyzing = analysis.running,
                 onlineEnabled = settings.onlineDiscovery,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s),
             )
         }
 
@@ -113,7 +115,7 @@ fun RecommendationsScreen(
         }
 
         if (state.starters.isNotEmpty() || state.wantList.isNotEmpty()) {
-            item { com.kitapkaydir.app.ads.AdBanner(Modifier.padding(top = 8.dp)) }
+            item { com.kitapkaydir.app.ads.AdBanner(Modifier.padding(top = Bosluk.s)) }
         }
 
         if (state.forYou.isNotEmpty()) {
@@ -128,9 +130,9 @@ fun RecommendationsScreen(
                 )
             }
             item {
-                TextButton(onClick = onAudit, modifier = Modifier.padding(start = 12.dp, top = 8.dp)) {
+                TextButton(onClick = onAudit, modifier = Modifier.padding(start = Bosluk.m, top = Bosluk.s)) {
                     Icon(Icons.Filled.TaskAlt, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(Bosluk.s))
                     Text(L.t("Önerileri denetle", "Check your suggestions"))
                 }
             }
@@ -158,12 +160,12 @@ private fun Shelf(
     onNotForMe: ((Book) -> Unit)? = null,
     onWant: ((Book) -> Unit)? = null,
 ) {
-    Column(Modifier.padding(top = 20.dp)) {
+    Column(Modifier.padding(top = Bosluk.kenar)) {
         SectionTitle(title, subtitle)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Bosluk.m))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = Bosluk.kenar),
+            horizontalArrangement = Arrangement.spacedBy(Bosluk.m),
         ) {
             items(books, key = { it.first.id }) { (book, reason) ->
                 Column(Modifier.width(124.dp)) {
@@ -191,41 +193,3 @@ private fun Shelf(
     }
 }
 
-/** V9.2: "Bana göre değil" nedeni. Yazar seçilirse o yazar önerilerden çıkar; tür ve konu geri itilir. */
-@Composable
-private fun NedenDialog(
-    book: Book,
-    onPick: (ZevkGeriBildirimi.Neden, String?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val tema = book.themeIds.firstOrNull()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(L.t("Neden sana göre değil?", "Why isn't it for you?")) },
-        text = {
-            Column {
-                Text(
-                    L.t("Seçtiğin neden önerilerini değiştirir. Sonradan o yazardan ya da türden sevdiğin bir kitap okursan bu yanıt kendiliğinden yumuşar.",
-                        "Your answer changes your suggestions. If you later love a book by that author or in that genre, it softens by itself."),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(8.dp))
-                NedenSecenek(L.t("Yazarı: ${book.author}", "The author: ${book.author}")) { onPick(ZevkGeriBildirimi.Neden.YAZAR, null) }
-                NedenSecenek(L.t("Türü: ${book.categoryEnum.label}", "The genre: ${book.categoryEnum.label}")) { onPick(ZevkGeriBildirimi.Neden.TUR, null) }
-                if (tema != null) {
-                    NedenSecenek(L.t("Konusu: ${Themes.label(tema).lowercase(L.locale)}", "The subject: ${Themes.label(tema).lowercase(L.locale)}")) { onPick(ZevkGeriBildirimi.Neden.KONU, tema) }
-                }
-                NedenSecenek(L.t("Yalnızca bu kitap", "Just this book")) { onPick(ZevkGeriBildirimi.Neden.KITAP, null) }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(L.t("Vazgeç", "Cancel")) } },
-    )
-}
-
-@Composable
-private fun NedenSecenek(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(text, modifier = Modifier.fillMaxWidth(), maxLines = 2)
-    }
-}

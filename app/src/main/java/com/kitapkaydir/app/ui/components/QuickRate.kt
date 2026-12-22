@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.components
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -38,16 +40,16 @@ fun QuickRateBar(book: Book?, onRate: (Book, Int) -> Unit, modifier: Modifier = 
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Bosluk.kenar, vertical = Bosluk.xs),
         ) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = Bosluk.m, vertical = Bosluk.s)) {
                 Text(
                     L.t("“${b.title}” nasıldı?", "How was “${b.title}”?"),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                     AssistChip(onClick = { onRate(b, 5) }, label = { Text(L.t("😍 Çok sevdim", "😍 Loved it")) })
                     AssistChip(onClick = { onRate(b, 3) }, label = { Text(L.t("🙂 İyiydi", "🙂 It was ok")) })
                     AssistChip(onClick = { onRate(b, 1) }, label = { Text(L.t("😕 Sevmedim", "😕 Didn't like")) })

@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,9 +82,9 @@ fun OneriDenetimiScreen(vm: AppViewModel, onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = Bosluk.kenar)
+                .padding(bottom = Bosluk.xxl),
+            verticalArrangement = Arrangement.spacedBy(Bosluk.l),
         ) {
             val l = liste
             val sonuc = bitti
@@ -145,19 +147,19 @@ private fun Giris(gecmis: List<OneriDenetimi.Tur>, onBasla: () -> Unit) {
 @Composable
 private fun Kart(book: Book, onIsaret: (Isaret) -> Unit) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(Bosluk.l), horizontalAlignment = Alignment.CenterHorizontally) {
             BookCover(book, Modifier.width(120.dp), size = CoverSize.Medium)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(Bosluk.m))
             WholeWordText(book.title, style = MaterialTheme.typography.titleLarge, maxLines = 3)
             Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
     // 2×2 düğme; her biri en az 48dp yüksek.
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.m)) {
         OutlinedButton(onClick = { onIsaret(Isaret.OKUDUM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(L.t("Okudum", "Read it")) }
         OutlinedButton(onClick = { onIsaret(Isaret.TANIYORUM) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(L.t("Tanıyorum", "I know it")) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Bosluk.m)) {
         Button(onClick = { onIsaret(Isaret.ILGIMI_CEKER) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(L.t("İlgimi çeker", "Interested")) }
         OutlinedButton(onClick = { onIsaret(Isaret.ALAKASIZ) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(L.t("Alakasız", "Unrelated")) }
     }

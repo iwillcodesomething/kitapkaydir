@@ -1,5 +1,7 @@
 package com.kitapkaydir.app.ui.screens
 
+import com.kitapkaydir.app.ui.theme.Bosluk
+
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -97,14 +99,14 @@ fun LibraryScreen(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 108.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(start = Bosluk.kenar, end = Bosluk.kenar, bottom = 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(Bosluk.m),
+        verticalArrangement = Arrangement.spacedBy(Bosluk.kenar),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.padding(top = 24.dp)) {
+            Column(Modifier.padding(top = Bosluk.xl)) {
                 Text(L.t("Kütüphanem", "Library"), style = MaterialTheme.typography.displaySmall)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(Bosluk.m))
                 IdentityCard(stats, onClick = onOpenStats)
             }
         }
@@ -124,7 +126,7 @@ fun LibraryScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Bosluk.m))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -135,8 +137,8 @@ fun LibraryScreen(
                     shape = MaterialTheme.shapes.medium,
                 )
                 if (userShelves.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(Bosluk.s))
+                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(Bosluk.s)) {
                         items(userShelves.size) { i ->
                             val sh = userShelves[i]
                             androidx.compose.material3.FilterChip(
@@ -214,7 +216,7 @@ fun LibraryScreen(
         text = { Text(L.t("Kitap ekle", "Add a book")) },
         modifier = Modifier
             .align(Alignment.BottomEnd)
-            .padding(20.dp)
+            .padding(Bosluk.kenar)
             // Ekran okuyucu düğmeyi tek etiketle okur (V4 erişilebilirlik taraması).
             .clearAndSetSemantics {
                 contentDescription = addLabel
@@ -234,13 +236,13 @@ private fun IdentityCard(stats: LibraryStats, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(Bosluk.kenar)) {
             Text(
                 L.t("Okur kimliğin · ayrıntılar", "Your reader identity · details"),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Bosluk.s))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Stat(stats.readCount.toString(), L.t("kitap okudun", "books read"))
                 Stat(stats.readingDays.toString(), L.t("okuma günü", "reading days"))
