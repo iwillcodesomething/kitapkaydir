@@ -97,7 +97,7 @@ private val places get() = listOf(L.t("Evde", "At home"), L.t("Yatakta", "In bed
 /** İlk açılış akışı (Yönerge v2, 3.1). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(vm: AppViewModel, onDone: () -> Unit, startStep: Int = 0) {
+fun OnboardingScreen(vm: AppViewModel, startStep: Int = 0, onDone: () -> Unit) {
     val current by vm.settings.collectAsStateWithLifecycle()
     // startStep yalnızca ekran görüntüsü taramasında kullanılır (her adımı ayrı çizmek için).
     var step by rememberSaveable { mutableStateOf(Step.entries[startStep.coerceIn(0, Step.entries.lastIndex)]) }
