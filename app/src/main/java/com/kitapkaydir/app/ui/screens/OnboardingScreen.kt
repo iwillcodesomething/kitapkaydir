@@ -314,8 +314,8 @@ private fun Page(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(40.dp)
-                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg))),
+                        .height(56.dp)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg.copy(alpha = 0.85f), bg))),
                 )
             }
         }
@@ -499,7 +499,7 @@ private fun MomentStep(draft: Settings, onChange: (Settings) -> Unit, onNext: ()
                     ) { Text(time, style = MaterialTheme.typography.titleMedium) }
                 }
                 Text(
-                    L.t("Saate dokunup değiştirebilirsin. Günde en fazla bir kez; o gün okuduysan gelmez.", "Tap the time to change it. At most once a day; skipped if you've already read."),
+                    L.t("Günde en çok bir kez; o gün okuduysan gelmez.", "At most once a day; skipped if you've read."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
