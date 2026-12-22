@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.runtime.remember
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material3.Button
@@ -54,7 +54,8 @@ fun DiscoverScreen(
     onGoRead: () -> Unit,
 ) {
     val state by vm.discover.collectAsStateWithLifecycle()
-    val undo by vm.undoAvailable.collectAsStateWithLifecycle()
+    val undoDepth by vm.undoDepth.collectAsStateWithLifecycle()
+    val restored by vm.restored.collectAsStateWithLifecycle()
     val recs by vm.recommendations.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val online by vm.online.collectAsStateWithLifecycle()
@@ -79,9 +80,7 @@ fun DiscoverScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(L.t("Keşfet", "Discover"), style = MaterialTheme.typography.displaySmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = { vm.undo() }, enabled = undo) {
-                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = L.t("Son kaydırmayı geri al", "Undo last swipe"))
-            }
+            com.kitapkaydir.app.ui.components.UndoButton(undoDepth, onUndo = vm::undo)
         }
 
         SingleChoiceSegmentedButtonRow(
@@ -260,7 +259,7 @@ fun DiscoverScreen(
                     }
                 }
                 else -> SwipeDeck(
-                    books = state.deck,
+                    books = remember(state.deck, restored) { vm.withRestored(state.deck) },
                     allowVertical = state.mode == SwipeMode.DISCOVER,
                     onSwiped = { book, dir ->
                         val status = when {
