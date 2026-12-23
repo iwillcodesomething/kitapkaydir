@@ -14,6 +14,9 @@ object TurkTanin {
     /** Wikidata kaydı olmayan eser için varsayılan tanınırlık (az bilinen Türkçe baskıların çoğu bu gruptadır). */
     @Volatile var UNKNOWN = 0.2
 
+    /** Türkiye'de tanınır sayılan puan: ayda ≥ 100 Türkçe Vikipedi görüntülenmesi (log10(101) / 3,5). */
+    const val TANINIR = 0.573
+
     /** Öneri motorunda tanınırlık teriminin ağırlığı. */
     @Volatile var recWeight = 8.0
 
