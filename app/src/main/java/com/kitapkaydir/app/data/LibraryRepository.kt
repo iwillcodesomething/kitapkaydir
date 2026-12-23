@@ -125,6 +125,8 @@ class LibraryRepository(
     }
 
     private companion object {
+        val ISARET = Regex("\\p{Mn}+")
+        val HARF_DISI = Regex("[^a-z0-9]+")
         /** Adı katalogdakinden farklı olan örnek kitaplar ("1984" ↔ "Bin Dokuz Yüz Seksen Dört"). */
         val SAMPLE_TO_CATALOG = mapOf(
             "bin-dokuz-yuz-seksen-dort" to "Q208460",
@@ -161,7 +163,13 @@ class LibraryRepository(
      * Çevrim içi gelen eserleri ekler; zaten olanları (aynı kimlik ya da aynı ad + yazar) atlar.
      * Eklenen eser sayısını döndürür.
      */
-    suspend fun addOnlineBooks(books: List<Book>): Int {
+    suspend fun addOnlineBooks(books: List<Book>): Int = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        // Kataloğun tamamı üzerinde eşleştirme: ana iş parçacığında değil (R8 duman testindeki ANR'nin kaynağı).
+        com.kitapkaydir.app.domain.IsIzleyici.bildir("cevrimici-ekleme")
+        addOnlineBooksNow(books)
+    }
+
+    private suspend fun addOnlineBooksNow(books: List<Book>): Int {
         if (books.isEmpty()) return 0
         val existing = db.bookDao().all()
         val ids = existing.map { it.id }.toHashSet()
@@ -176,7 +184,11 @@ class LibraryRepository(
     }
 
     /** Tek bir çevrim içi eseri kaydeder (zaten varsa mevcut kimliği döndürür). */
-    suspend fun saveOnlineBook(book: Book): String {
+    suspend fun saveOnlineBook(book: Book): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        saveOnlineBookNow(book)
+    }
+
+    private suspend fun saveOnlineBookNow(book: Book): String {
         val existing = db.bookDao().all().firstOrNull { it.id == book.id || dedupeKey(it) == dedupeKey(book) }
         if (existing != null) return existing.id
         db.bookDao().upsert(book)
@@ -192,8 +204,8 @@ class LibraryRepository(
     private fun normalizeKey(s: String): String {
         val lower = s.replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i')
         return java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
-            .replace(Regex("[^a-z0-9]+"), " ")
+            .replace(ISARET, "")
+            .replace(HARF_DISI, " ")
             .trim()
     }
 

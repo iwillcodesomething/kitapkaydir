@@ -88,11 +88,13 @@ sealed interface IsbnLookup {
     data object Invalid : IsbnLookup
 }
 
+private val BIRLESIK_ISARET = Regex("\\p{Mn}+")
+
 /** Türkçe duyarlı arama anahtarı: küçük harf, aksansız, ı→i. */
 fun String.foldForSearch(): String {
     val lower = replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i')
     val decomposed = java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
-    return decomposed.replace(Regex("\\p{Mn}+"), "").trim()
+    return decomposed.replace(BIRLESIK_ISARET, "").trim()
 }
 
 data class Milestone(val title: String, val achieved: Boolean)
