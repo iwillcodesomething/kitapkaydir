@@ -1,1 +1,1 @@
-KitapKaydır 1.0: swipe to log what you've read, discover books that fit your taste, and read a few pages a day with a forgiving weekly streak. Tell suggestions "Not for me" and pick why. Works offline; your books, notes and backups are stored on your phone.
+KitapKaydır 1.1: books you mark "Interested" now steer your suggestions too. Choose how covers look: the book's own cover or a typographic one. First launch and search are smoother, and stutters on older phones are fixed.

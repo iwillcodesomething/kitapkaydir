@@ -2,7 +2,13 @@
 
 Sürüm notlarının ayrıntısı `docs/surumler/`, kararlar `docs/KARARLAR.md`.
 
-## 1.0.0 (aday, 22.12.2026) — V10
+## 1.1.0 (aday, 23.12.2026) — V11
+- "İlgimi çeker" dediğin kitaplar önerileri de yönlendirir (eş-okuma sinyali; KARARLAR #92).
+- Ayarlar → Kapaklar: kitabın kendi kapağı (varsayılan) ya da yazılı kapak; yazılı kapakta kapak indirilmez.
+- İlk açılış destesi, aramalar ve internetten gelen kitapların eşleştirmesi ana iş parçacığından çıktı (ANR düzeltmesi, KARARLAR #91).
+- Test kapsamı raporu, iki tohumlu duman testi; Play Console doldurma listesi ve mağaza metinleri.
+
+## 1.0.0 (22.12.2026) — V10
 - Çıkış kontrolü: bütün kabul ölçütleri her sürüm adayında tek tabloda (`cikis-raporu.md`); tek kırmızı ölçüt sürümü durdurur.
 - R8 eşleme dosyası sürüme eklenir; reklam yalnızca Kütüphanem ve Önerilenler'de (testle).
 - Kademeli dağıtım planı ve yayın sonrası süreç belgeleri.

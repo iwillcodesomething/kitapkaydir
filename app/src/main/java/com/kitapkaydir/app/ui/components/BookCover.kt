@@ -44,6 +44,9 @@ import androidx.compose.ui.platform.LocalContext
 
 enum class CoverSize { Small, Medium, Large }
 
+/** V11.4: Ayarlar → Kapaklar. false iken her kitapta yazılı kapak çizilir ve kapak indirilmez. */
+val LocalKitapKapagi = androidx.compose.runtime.staticCompositionLocalOf { true }
+
 /**
  * Özgün tipografik kapak (yönerge v2, Bölüm 6.4). Gerçek kapak bulunamadığında ya da örnek
  * katalogda kullanılır. Yayınevi kapaklarını taklit etmez; uygulamaya ait bir tasarımdır.
@@ -138,7 +141,7 @@ fun BookCover(
         }
         // Gerçek kapak (Open Library, kapak kimliğiyle). Yüklenene kadar ya da bulunamazsa
         // altındaki özgün tipografik kapak görünür (Yönerge v2, 6.4).
-        val url = book.coverUrl(large = size == CoverSize.Large)
+        val url = if (LocalKitapKapagi.current) book.coverUrl(large = size == CoverSize.Large) else null
         if (url != null) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(true).build(),

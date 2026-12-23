@@ -193,6 +193,30 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit, onRestartOnboarding: ()
                     }
                 }
             }
+            // V11.4: kapak görünümü (KARARLAR #95). Varsayılan kitabın kendi kapağı; yazılı kapakta kapak indirilmez.
+            Column(Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)) {
+                Text(L.t("Kapaklar", "Covers"), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(Bosluk.s))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val kapaklar = listOf(true to L.t("Kitabın kapağı", "Book's cover"), false to L.t("Yazılı kapak", "Typographic"))
+                    kapaklar.forEachIndexed { i, (gercek, etiket) ->
+                        SegmentedButton(
+                            selected = settings.bookCovers == gercek,
+                            onClick = { vm.updateSettings { it.copy(bookCovers = gercek) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, kapaklar.size),
+                        ) { Text(etiket, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                    }
+                }
+                Text(
+                    L.t(
+                        "Yazılı kapakta kapaklar indirilmez; her kitap türünün rengiyle, adı ve yazarıyla görünür.",
+                        "With typographic covers nothing is downloaded; each book shows its title and author in its genre's colour.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Bosluk.xs),
+                )
+            }
             Column(Modifier.padding(horizontal = Bosluk.kenar, vertical = Bosluk.s)) {
                 Text(L.t("Dil", "Language"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(Bosluk.s))

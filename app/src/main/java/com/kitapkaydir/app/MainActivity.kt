@@ -103,6 +103,9 @@ class MainActivity : ComponentActivity() {
             }
             L.override = settings.language
             KitapKaydirTheme(darkTheme = dark) {
+              androidx.compose.runtime.CompositionLocalProvider(
+                  com.kitapkaydir.app.ui.components.LocalKitapKapagi provides settings.bookCovers,
+              ) {
                 // Dil değişince tüm arayüz yeni dille yeniden kurulur.
                 val route by pendingRoute.collectAsStateWithLifecycle()
                 key(settings.language) {
@@ -117,6 +120,7 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(Unit) { vm.checkRestoreOffer() }
                 val offer by vm.restoreOffer.collectAsStateWithLifecycle()
                 offer?.let { RestoreOfferDialog(it, onAnswer = vm::answerRestoreOffer) }
+              }
             }
         }
     }
