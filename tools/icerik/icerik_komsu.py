@@ -54,15 +54,59 @@ def donem(yil):
     return "d:<1800" if yil < 1800 else "d:19" if yil < 1900 else "d:1900" if yil < 1950 else "d:1950" if yil < 2000 else "d:2000"
 
 
+DURAK = set("bir ve ile ilk yılında yayımladığı yayımlanan eseri eser kitabı kitap tarafından yazılan yazdığı olan "
+             "adlı için gibi en çok da de bu ilgili üzerine kurulu".split())
+EKLER = ("larının", "lerinin", "ları", "leri", "nın", "nin", "nun", "nün", "ının", "inin", "unun", "ünün", "sı", "si", "su",
+         "sü", "ı", "i", "u", "ü", "lar", "ler")
+
+
+def aciklama_ozellikleri(b):
+    """Wikidata kısa açıklamasındaki tür sözcükleri (destan, masal, trajedi, felsefi…); yazar adı ve yıllar atılır."""
+    metin = (b.get("description") or "").lower()
+    yazar = set(re.findall(r"\w+", (b.get("author") or "").lower()))
+    out = set()
+    for w in re.findall(r"[a-zçğıöşü]+", metin):
+        if len(w) < 4 or w in DURAK or any(w.startswith(y[:5]) for y in yazar if len(y) >= 4):
+            continue
+        for e in EKLER:
+            if w.endswith(e) and len(w) - len(e) >= 4:
+                w = w[: -len(e)]
+                break
+        out.add("ac:" + w)
+    return out
+
+
+def kitle_cikar(b):
+    """Okur kitlesi boşsa Open Library konularından (children's, juvenile, young adult) tahmin edilir; yalnız bu tabloda."""
+    if b.get("audience"):
+        return b["audience"]
+    s = " ".join(b.get("qualitySubjects") or []).lower()
+    if "children" in s or "juvenile" in s or "picture book" in s:
+        return "cocuk"
+    if "young adult" in s or "teen" in s:
+        return "genc"
+    return None
+
+
+# Seri özelliği (2,0) denendi: profil-2 gizli@100 0,756 → 0,733; kapalı (KARARLAR #102).
+SECENEK = {"aciklama": 0.8, "seri": 0.0, "kitle_cikar": True}
+
+
 def torba(b):
     f = collections.Counter()
     for k in konu_ozellikleri(b.get("qualitySubjects")):
         f[k] = 1.0
+    if SECENEK["aciklama"]:
+        for k in aciklama_ozellikleri(b):
+            f[k] = SECENEK["aciklama"]
+    if SECENEK["seri"] and b.get("series"):
+        f["s:" + b["series"]] = SECENEK["seri"]
     for i, t in enumerate(b.get("themes") or []):
         f["t:" + t] = 2.0 * (1.0 if i < 3 else 0.6)
     f["c:" + b.get("category", "")] = 1.5
-    if b.get("audience"):
-        f["a:" + b["audience"]] = 1.5
+    kitle = kitle_cikar(b) if SECENEK["kitle_cikar"] else b.get("audience")
+    if kitle:
+        f["a:" + kitle] = 1.5
     d = donem(b.get("year"))
     if d:
         f[d] = 0.7
@@ -101,14 +145,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--k", type=int, default=60)
     ap.add_argument("--esik", type=float, default=0.08)
+    ap.add_argument("--aciklama", type=float, default=SECENEK["aciklama"])
+    ap.add_argument("--seri", type=float, default=SECENEK["seri"])
+    ap.add_argument("--kitle-cikarma", type=int, default=1)
     ap.add_argument("--cikti", default=str(KOK / "app/src/main/resources/icerik_komsu.json.gz"))
     a = ap.parse_args()
+    SECENEK.update(aciklama=a.aciklama, seri=a.seri, kitle_cikar=bool(a.kitle_cikarma))
     kitaplar = json.load(gzip.open(KOK / "app/src/main/assets/catalog.json.gz"))["books"]
     items = kur(kitaplar, a.k, a.esik)
-    veri = {"version": 1, "method": "tfidf-kosinus konu+tema+kategori+kitle+donem+yazar", "k": a.k, "items": items}
+    veri = {"version": 1, "method": "tfidf-kosinus konu+aciklama+tema+seri+kategori+kitle+donem+yazar", "k": a.k, "items": items}
     with gzip.open(a.cikti, "wt", encoding="utf-8", compresslevel=9) as f:
         json.dump(veri, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"kitap {len(kitaplar)}, komşulu {len(items)}, {pathlib.Path(a.cikti).stat().st_size // 1024} KB")
+    zayif = sum(1 for b in kitaplar if sum(1 for k in torba(b) if k.startswith(("k:", "t:", "ac:", "s:"))) < 3)
+    print(f"kitap {len(kitaplar)}, komşulu {len(items)}, {pathlib.Path(a.cikti).stat().st_size // 1024} KB; "
+          f"zayıf vektör (<3 konu/tema/açıklama/seri) {zayif}")
 
 
 if __name__ == "__main__":

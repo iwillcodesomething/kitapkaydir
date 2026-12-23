@@ -1,0 +1,32 @@
+{
+  "aciklama": "Buna benzer kitaplar kalite kümesi (V15, KARARLAR #102): her kitap için çoğu okurun 'benzer' diyeceği, elle seçilmiş eserler. Ölçüt: beklenenlerden en az biri ilk 10'da (isabet) ve beklenenlerin ilk 10'daki payı (kapsama).",
+  "ciftler": {
+    "Harry Potter ve Felsefe Taşı": ["Harry Potter ve Sırlar Odası"],
+    "Hobbit": ["Yüzük Kardeşliği", "İki Kule", "Kralın Dönüşü", "Yüzüklerin Efendisi"],
+    "Bin Dokuz Yüz Seksen Dört": ["Hayvan Çiftliği", "Cesur Yeni Dünya", "Fahrenheit 451"],
+    "Fahrenheit 451": ["Bin Dokuz Yüz Seksen Dört", "Cesur Yeni Dünya"],
+    "Cesur Yeni Dünya": ["Bin Dokuz Yüz Seksen Dört", "Fahrenheit 451"],
+    "Denizler Altında Yirmi Bin Fersah": ["Dünyanın Merkezine Yolculuk", "Seksen Günde Devr-i Âlem", "Esrarlı Ada"],
+    "Matilda": ["Charlie'nin Çikoata Fabrikası", "Cadılar", "Koca Sevimli Dev"],
+    "On Küçük Zenci": ["Doğu Ekspresinde Cinayet", "Roger Ackroyd Cinayeti"],
+    "Suç ve Ceza": ["Karamazov Kardeşler", "Yeraltından Notlar", "Beyaz Geceler"],
+    "Açlık Oyunları": ["Ateşi Yakalamak", "Alaycı Kuş"],
+    "Aslan, Cadı ve Dolap": ["Prens Caspian"],
+    "Define Adası": ["Robinson Crusoe"],
+    "Beyaz Diş": ["Vahşetin Çağrısı"],
+    "Çöl Gezegeni Dune": ["Dune Mesihi"],
+    "Drakula": ["Frankenstein"],
+    "Sefiller": ["Notre Dame'ın Kamburu"],
+    "Tutunamayanlar": ["Saatleri Ayarlama Enstitüsü", "Huzur"],
+    "Benim Adım Kırmızı": ["Masumiyet Müzesi", "Kar"],
+    "Zaman Makinesi": ["Dünyaların Savaşı"],
+    "Tom Sawyer'in Maceraları": ["Huckleberry Finn'in Maceraları"],
+    "Oliver Twist": ["Büyük Umutlar"],
+    "Gurur ve Önyargı": ["Akıl ve Tutku", "Emma"],
+    "Jane Eyre": ["Uğultulu Tepeler"],
+    "Savaş ve Barış": ["Anna Karenina"],
+    "Dönüşüm": ["Dava", "Şato"],
+    "Yabancı": ["Veba"],
+    "Kürk Mantolu Madonna": ["İçimizdeki Şeytan"]
+  }
+}

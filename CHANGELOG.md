@@ -2,6 +2,9 @@
 
 Sürüm notlarının ayrıntısı `docs/surumler/`, kararlar `docs/KARARLAR.md`.
 
+## 1.2.1 (aday, 23.12.2026) — V15.1
+- İçerik benzerliği, kısa Vikipedi açıklamalarındaki tür sözcüklerini (destan, masal, trajedi…) ve konulardan çıkarılan okur kitlesini de kullanır; bilgisi az kitap sayısı 669'dan 377'ye indi. "Buna benzer kitaplar" için 27 kitaplık kalite testi (KARARLAR #102).
+
 ## 1.2.0 (aday, 23.12.2026) — V14.1
 - Öneri motoruna içerik benzerliği eklendi: sevdiğin kitaplara konu, tema, tür ve okur kitlesi olarak benzeyen kitaplar öne çıkar ("… kitabına benziyor"). "Buna benzer kitaplar" da bunu kullanır (KARARLAR #101).
 
