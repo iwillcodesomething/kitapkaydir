@@ -34,7 +34,10 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V9.4 | Akıcılık: Keşfet arka planda, StrictMode, R8 duman testi (`0.23.0`) | `v9-4-surum` (taslak PR) | ✅ ana iş parçacığında ağır iş 0, R8 duman yeşil |
 | V9.5 | Kapalı test paketi taslakları (`0.24.0`) | `v9-5-surum` (taslak PR) | ✅ validate.py 0 hata |
 | V10 | Rahatsız etmeyen gelir ve 1.0.0 çıkış | main (`v1.0.0-366`) | ✅ 1.0.0 main'de; Play adımları Ekrem'de |
-| V11.1 | Okuma listesi öğrenme sinyali (`1.0.1`) | `v11-1-surum` (taslak PR) | ✅ ölçüt kapısı yeşil (yerel); CI bekleniyor |
+| V11.1 | Okuma listesi öğrenme sinyali (`1.0.1`) | `v11-1-surum` (PR #40) | ✅ recall@100 0,537 → 0,543 (CI) |
+| V11.2 | Test kapsamı kapısı, iki tohumlu duman testi (`1.0.2`) | `v11-2-surum` (PR #41) | ✅ kapsam 0,712; duman 0 ANR |
+| V11.3 | Play doldurma listesi, mağaza metinleri (`1.0.3`) | `v11-3-surum` (PR #42) | ✅ validate 0 hata, 4 yer tutucu |
+| V11.4 | Kapak seçeneği, 1.1 adayı (`1.1.0`) | `v11-4-surum` (PR #43) | 🔄 CI; varsayılan kapak Ekrem'de |
 
 ## Ölçüm geçmişi
 
