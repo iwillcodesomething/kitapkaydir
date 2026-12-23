@@ -238,8 +238,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="onizleme-${GITHUB_REF_NAME}"
-          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
-          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
+          bash tools/ci/guncel_mi.sh || { echo "Güncel önizleme korunuyor."; exit 0; }
           mkdir -p dist
           cp app/build/outputs/screenshots/*.md dist/ 2>/dev/null || true
           ls dist/*.md >/dev/null 2>&1 || exit 0
@@ -380,8 +379,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="onizleme-${GITHUB_REF_NAME}"
-          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
-          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
+          bash tools/ci/guncel_mi.sh || { echo "Güncel önizleme korunuyor."; exit 0; }
           APK=app/build/outputs/apk/debug/app-debug.apk
           if [ ! -f "$APK" ]; then echo "APK derlenemedi; önizlemede yalnız raporlar var."; exit 0; fi
           gh release view "$TAG" >/dev/null 2>&1 || { echo "Önizleme sürümü yok."; exit 0; }
@@ -426,8 +424,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="onizleme-${GITHUB_REF_NAME}"
-          HEAD=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
-          if [ "$HEAD" != "$GITHUB_SHA" ]; then echo "Eski commit; güncel önizleme korunuyor."; exit 0; fi
+          bash tools/ci/guncel_mi.sh || { echo "Güncel önizleme korunuyor."; exit 0; }
           SHORT="${GITHUB_SHA::7}"
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk "dist/KitapKaydir-${GITHUB_REF_NAME}-${SHORT}.apk"
