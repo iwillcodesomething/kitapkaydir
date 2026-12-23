@@ -47,7 +47,10 @@ def check_images(folder: pathlib.Path, errors: list) -> None:
             errors.append(f"{fg.name}: {png_size(fg)} (1024×500 olmalı)")
 
 
-DRAFTS = ["data-safety.md", "icerik-derecelendirmesi.md", "test-kullanicisi-mesaji.md", "kapali-test.md"]
+DRAFTS = ["data-safety.md", "icerik-derecelendirmesi.md", "test-kullanicisi-mesaji.md", "kapali-test.md",
+          "play-console-listesi.md", "surum-notlari-1.1.md"]
+# V11.3: gerçek iletişim bilgisi yalnız Ekrem'in onayıyla girer; yer tutucular uyarı olarak listelenir (hata değil).
+PLACEHOLDERS = ["[GELİŞTİRİCİ ADI]", "[İLETİŞİM E-POSTASI]", "[GİZLİLİK SAYFASI ADRESİ]", "[YÜRÜRLÜK TARİHİ]"]
 
 
 def main(root: str, images: str = None) -> int:
@@ -73,6 +76,20 @@ def main(root: str, images: str = None) -> int:
                 if re.search(pat, text, re.IGNORECASE):
                     errors.append(f"{lang}/{name}: yasaklı ifade '{pat}'")
             print(f"{lang}/{name}: {len(text)}/{limit}")
+    liste = base.parent / "play-console-listesi.md"
+    if liste.exists():
+        metin = liste.read_text(encoding="utf-8")
+        bekleyen = [y for y in PLACEHOLDERS if y in metin]
+        print(f"Yer tutucu (Ekrem'in onayıyla doldurulacak): {len(bekleyen)} — " + ", ".join(bekleyen))
+    # 1.1 sürüm notları taslağı da Play sınırına uymalı.
+    notlar = base.parent / "surum-notlari-1.1.md"
+    if notlar.exists():
+        for blok in re.split(r"^## ", notlar.read_text(encoding="utf-8"), flags=re.M)[1:]:
+            dil, _, govde = blok.partition("\n")
+            govde = govde.strip()
+            if len(govde) > LIMITS["surum-notlari.txt"]:
+                errors.append(f"surum-notlari-1.1.md/{dil.strip()}: {len(govde)} karakter (sınır 500)")
+            print(f"1.1 notları {dil.strip()}: {len(govde)}/500")
     for e in errors:
         print("HATA:", e)
     print("Hata:", len(errors))
