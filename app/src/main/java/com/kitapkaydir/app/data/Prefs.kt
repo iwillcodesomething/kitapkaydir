@@ -32,6 +32,11 @@ data class Settings(
     val language: String? = null,
     /** Okuma oturumunda Rahatsız Etmeyin modunu aç (izin verilirse). */
     val dndDuringSession: Boolean = false,
+    /**
+     * V11.4: kapak görünümü. true: kitabın kendi kapağı (Open Library, yoksa yazılı kapak), false: her kitapta
+     * uygulamanın yazılı kapağı (kapak indirilmez). Varsayılan 1.0'daki davranış; seçim Ekrem'in (KARARLAR #95).
+     */
+    val bookCovers: Boolean = true,
 )
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("kitapkaydir", Context.MODE_PRIVATE)
@@ -66,6 +71,7 @@ class Prefs(context: Context) {
         cardBreak = sp.getInt("card_break", DAILY_CARD_BREAK),
         reduceMotion = sp.getBoolean("reduce_motion", false),
         dndDuringSession = sp.getBoolean("dnd_session", false),
+        bookCovers = sp.getBoolean("book_covers", true),
         language = sp.getString("language", null),
         onlineDiscovery = sp.getBoolean("online_discovery", true),
     )
@@ -87,6 +93,7 @@ class Prefs(context: Context) {
             .putInt("card_break", s.cardBreak)
             .putBoolean("reduce_motion", s.reduceMotion)
             .putBoolean("dnd_session", s.dndDuringSession)
+            .putBoolean("book_covers", s.bookCovers)
             .putString("language", s.language)
             .putBoolean("online_discovery", s.onlineDiscovery)
             .apply()

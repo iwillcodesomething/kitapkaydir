@@ -1,1 +1,1 @@
-KitapKaydır 1.0: okuduklarını kaydırarak kaydet, zevkine uygun kitapları keşfet, affedici haftalık seriyle her gün birkaç sayfa oku. Önerilerde "Bana göre değil" diyebilir, nedenini seçebilirsin. İnternetsiz çalışır; kitapların, notların ve yedeklerin telefonunda saklanır.
+KitapKaydır 1.1: "İlgimi çeker" dediğin kitaplar artık önerileri de yönlendirir. Kapakları dilediğin gibi gör: kitabın kendi kapağı ya da yazılı kapak. İlk açılış ve arama daha akıcı, eski telefonlarda takılma giderildi.
