@@ -6,6 +6,9 @@ KAYDIR, KAYDET
 SANA GÖRE ÖNERİLER
 Öneriler okuduklarından ve okurların herkese açık listelerinden öğrenilen benzerliklerden gelir. Her önerinin nedeni yazar: "Bunu okuyanlar şunu da okudu", "aynı yazar", "aynı seri".
 
+ÖNERİLERİ SEN YÖNET
+Sana uymayan bir öneriye "Bana göre değil" de, nedenini seç: yazarı, türü, konusu ya da yalnızca o kitap. "İlgimi çeker" dediklerin okuma listene girer ve sonraki önerileri yönlendirir. "Önerileri denetle" ekranında ilk 20 öneriyi nedenleri gizli halde puanlarsın; motor işaretlerinden öğrenir.
+
 OKUMA ALIŞKANLIĞI
 Günlük ve haftalık hedef, affedici okuma serisi, okuma oturumu sayacı, kaldığın sayfa ve "bu hızla kaç günde biter" tahmini. Ana ekran widget'ı ve okuma saatine göre ayarlanan nazik hatırlatmalar.
 
