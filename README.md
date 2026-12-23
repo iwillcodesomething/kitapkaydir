@@ -6,15 +6,12 @@ Okuma alışkanlığı kazandıran, Türkçe odaklı Android uygulaması. Kitap 
 
 ## Durum
 
-| Faz | Kapsam | Durum |
-| --- | --- | --- |
-| 1 — Alışkanlık çekirdeği | Haftalık seri motoru, Bugün ekranı, okuma oturumu, hızlı kayıt, dört yönlü kaydırma, Önerilenler, Kütüphanem, kitap detayı | Bu dalda |
-| 2 — Gerçek katalog | `tools/catalog/` veri hattı (Wikidata + Open Library), gömülü katalog, kapaklar, ISBN | Sırada |
-| 3 — Tam deneyim | İlk açılış akışı, istatistikler, bildirimler, ayarlar, içe/dışa aktarma, İngilizce | Planlı |
-| 4 — Bulut ve gelir | Firebase, okuma grupları, anonim eş-okuma, AdMob | Planlı |
-| 5 — Kalite ve yayın | Tablet düzenleri, erişilebilirlik, imzalı AAB, Play kapalı testi | Planlı |
+Güncel durum, ölçümler ve açık işler: [`docs/DURUM.md`](docs/DURUM.md). Yol haritası: [`docs/yol-haritasi/`](docs/yol-haritasi/)
+(V1–V10, ara sürümler V9.1–V9.5). Kararlar: [`docs/KARARLAR.md`](docs/KARARLAR.md). Değişiklikler: [`CHANGELOG.md`](CHANGELOG.md).
+Tasarım dili: [`docs/TASARIM.md`](docs/TASARIM.md). Yayın: [`docs/yayin/`](docs/yayin/) (kapalı test, dağıtım planı, yayın sonrası).
 
-> **Örnek katalog:** Faz 1, test amaçlı ve açıkça etiketlenmiş 61 eserlik küçük bir katalogla çalışır (`SampleCatalog.kt`). Yalnızca eser adı, yazar, ilk yayın yılı ve seri bilgisi içerir; sayfa sayısı ve tanıtım metni bilinçli olarak boştur. Kapaklar uygulamaya ait özgün tipografik tasarımlardır.
+Sürüm süreci: her sürüm `v…-surum` dalında; CI bütün testleri, imzalı yayın APK'sını, R8 duman testini ve çıkış kontrolünü
+(`tools/cikis/rapor.py` → `cikis-raporu.md`) koşturur. main'e birleştirme ve sürüm etiketi Ekrem'in onayıyla.
 
 ## Mimari
 
@@ -23,7 +20,7 @@ Okuma alışkanlığı kazandıran, Türkçe odaklı Android uygulaması. Kitap 
 
 ## Derleme
 
-GitHub Actions her gönderimde birim testlerini çalıştırır ve hata ayıklama APK'sını üretir. APK, iş akışı çalışmasının **Artifacts** bölümünden indirilir (`kitapkaydir-debug-apk`).
+GitHub Actions her gönderimde testleri çalıştırır; APK'lar GitHub Releases'tadır: kararlı sürüm `releases/latest/download/KitapKaydir.apk`, dal önizlemeleri `onizleme-<dal>` sürümlerinde.
 
 ### Yerelde tek komutla derleme (Mac, ücretsiz)
 
