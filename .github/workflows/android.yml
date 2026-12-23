@@ -158,6 +158,14 @@ jobs:
             tail -20 test-log.txt
           fi
 
+      # V11.2: satır kapsamı (JaCoCo). Testler yukarıda koştu; rapor görevi onları yeniden çalıştırmaz.
+      - name: Test kapsamı (V11.2)
+        run: |
+          ./gradlew -q :app:kapsamRaporu
+          python3 tools/kapsam/kapsam.py app/build/reports/jacoco/kapsamRaporu/kapsamRaporu.xml \
+            app/build/outputs/screenshots/kapsam-raporu.md | tee -a "$GITHUB_STEP_SUMMARY"
+          exit ${PIPESTATUS[0]}
+
       - name: Katalog kabul ölçütleri (zorunlu)
         if: always()
         run: |

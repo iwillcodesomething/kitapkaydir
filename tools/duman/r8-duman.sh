@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# V9.4 R8 duman testi: küçültülmüş (R8) yayın APK'sını öykünücüye kurar, açar, 400 rastgele dokunuşla gezer;
+# V9.4 R8 duman testi: küçültülmüş (R8) yayın APK'sını öykünücüye kurar, açar, iki tohumla 2 × 400 rastgele olayla gezer;
 # çökme, ANR ya da "FATAL EXCEPTION" varsa başarısız olur. Rapor: preview-reports/r8-duman-raporu.md
 set -u
 APK="${1:?APK yolu}"
@@ -14,9 +14,20 @@ adb shell am start -W -n "$PKG/.MainActivity" | tee acilis.txt
 SURE=$(grep -m1 "TotalTime" acilis.txt | awk '{print $2}')
 sleep 8
 PID1=$(adb shell pidof "$PKG" | tr -d '\r')
-adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 150 -s 42 -v 400 > monkey.txt 2>&1
-MONKEY_CIKIS=$?
-sleep 3
+# V11.2: iki tohum (42 ve 7), her biri 400 olay; ikinci tur uygulama yeniden açılarak başlar. Tek çökme ya da ANR kırmızı.
+: > monkey.txt
+TOHUM_SATIRLARI=""
+MONKEY_CIKIS=0
+for TOHUM in 42 7; do
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1; sleep 3
+  adb shell monkey -p "$PKG" --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --throttle 150 -s "$TOHUM" -v 400 > "monkey-$TOHUM.txt" 2>&1
+  C=$?
+  [ "$C" != 0 ] && MONKEY_CIKIS=$C
+  N=$(grep -c "// CRASH\|// NOT RESPONDING" "monkey-$TOHUM.txt")
+  TOHUM_SATIRLARI="${TOHUM_SATIRLARI}  - Tohum $TOHUM: çıkış kodu $C, çökme ya da ANR $N\n"
+  cat "monkey-$TOHUM.txt" >> monkey.txt
+  sleep 3
+done
 adb logcat -d > logcat.txt
 CRASH=$(grep -c "// CRASH\|// NOT RESPONDING" monkey.txt)
 FATAL=$(grep -c "FATAL EXCEPTION" logcat.txt)
@@ -32,7 +43,8 @@ fi
   echo
   echo "- Açılış (am start -W TotalTime): ${SURE:-?} ms"
   echo "- Açılıştan 8 sn sonra süreç: ${PID1:-YOK}"
-  echo "- 400 rastgele olay (monkey, tohum 42): çıkış kodu $MONKEY_CIKIS, çökme/ANR $CRASH"
+  echo "- 800 rastgele olay (monkey, tohum 42 ve 7, 400'er): çıkış kodu $MONKEY_CIKIS, çökme/ANR $CRASH"
+  printf "$TOHUM_SATIRLARI"
   echo "- logcat FATAL EXCEPTION: $FATAL"
   echo "- Sonda süreç: ${PID2:-yok (monkey uygulamadan çıkmış olabilir)}"
   if [ "$FATAL" != 0 ]; then echo; echo '```'; grep -A 25 "FATAL EXCEPTION" logcat.txt | head -60; echo '```'; fi
