@@ -211,6 +211,8 @@ object Recommender {
                     ReadingStatus.READ -> readWeight(u.rating)
                     ReadingStatus.READING -> 0.8
                     ReadingStatus.DROPPED -> -0.3
+                    // V11.1: "İlgimi çeker" (okuma listesi) eş-okuma sinyali; 0 = kullanılmaz.
+                    ReadingStatus.WANT -> if (wantWeight > 0.0) wantWeight else continue
                     else -> continue
                 }
                 for ((target, score) in neighbors[id] ?: continue) {
@@ -228,6 +230,9 @@ object Recommender {
         if (coMax > 0) for (k in co.keys.toList()) co[k] = co.getValue(k) / coMax
         return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, Taste.build(books, user))
     }
+
+    /** V11.1: okuma listesindeki ("İlgimi çeker") kitabın eş-okuma ağırlığı (KARARLAR #92). */
+    @Volatile var wantWeight = 0.8
 
     /** Eş-okuma teriminde okunan kitabın ağırlığı; null = puansız. Önceden 1 yıldız bile +0,5 sayılıyordu. */
     @Volatile var ratingWeights = doubleArrayOf(-0.6, 0.0, 0.8, 1.2, 1.5)
