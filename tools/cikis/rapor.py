@@ -30,8 +30,8 @@ def main(klasor: str, cikti: str = None) -> int:
     g = oku(d, "gercek-okur-raporu.md").split("Motor + eş-listeleme")[-1] if "Motor + eş-listeleme" in oku(d, "gercek-okur-raporu.md") else ""
     r100 = sayi(g, r"recall@100 ([\d.]+)")
     i100 = sayi(g, r"isabet@100 ([\d.]+)")
-    olcut("Gerçek okur recall@100", "≥ 0,60", r100, r100 is not None and r100 >= 0.60)
-    olcut("Gerçek okur isabet@100", "≥ 0,85", i100, i100 is not None and i100 >= 0.85)
+    olcut("Gerçek okur recall@100", "≥ 0,62", r100, r100 is not None and r100 >= 0.62)
+    olcut("Gerçek okur isabet@100", "≥ 0,87", i100, i100 is not None and i100 >= 0.87)
 
     t = oku(d, "turk-okur-raporu.md")
     on = sayi(t, r"öneri@100 tanınır ([\d.]+)")

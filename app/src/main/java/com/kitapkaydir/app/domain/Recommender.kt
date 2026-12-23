@@ -248,6 +248,29 @@ object Recommender {
     @Volatile var trUnrelated = 0.2
 
     /**
+     * V12.1: Türk okur önselinin okura göre ölçeği. Okuduğu (ya da okuduğu/okumak istediği) kitapların çoğu Türkiye'de
+     * az bilinen eserlerse önsel küçülür; az sinyalli (soğuk) okurda ve Türkiye'de bilinen eserleri okuyan okurda tam
+     * kalır. [trOkurEsik] altındaki tanınır payında 0, [trOkurTam] ve üstünde 1, arası doğrusal (KARARLAR #96).
+     */
+    @Volatile var trOkurEsik = 0.5
+    @Volatile var trOkurTam = 0.9
+    @Volatile var trOkurEnAz = 5
+
+    fun trOkurOlcegi(books: List<Book>, user: Map<String, UserBook>): Double {
+        if (trOkurEsik < 0.0) return 1.0
+        var n = 0; var tanir = 0
+        for (b in books) {
+            val s = user[b.id]?.statusEnum ?: continue
+            if (s != ReadingStatus.READ && s != ReadingStatus.READING) continue
+            n++
+            if (TurkTanin.score(b) >= TurkTanin.TANINIR) tanir++
+        }
+        if (n < trOkurEnAz) return 1.0
+        val pay = tanir.toDouble() / n
+        return ((pay - trOkurEsik) / (trOkurTam - trOkurEsik).coerceAtLeast(1e-6)).coerceIn(0.0, 1.0)
+    }
+
+    /**
      * Tanınırlığın artı katkısı profille ilişkili eserlerde tam, ilişkisizlerde [trUnrelated] oranındadır (az bilinen
      * esere eksi katkı her zaman tamdır): ünlü ama okurun
      * zevkine uzak kitaplar (Türk edebiyatı okuruna Gazap Üzümleri) öneriyi doldurmaz; ilişkili adaylar arasında ise
@@ -331,6 +354,7 @@ object Recommender {
         val cooled = cooledThemes(books, user, now)
         // V9.2 zevk geri bildirimi: "bana göre değil" nedenleri (yazar dışlanır, tür/konu cezalandırılır; KARARLAR #86).
         val ceza = ZevkGeriBildirimi.kur(books, user)
+        val trOlcek = trOkurOlcegi(books, user)
         val scored = books
             .filter { user[it.id]?.statusEnum !in excluded && Ages.suitable(it, ageRange) && !ceza.dislanir(it) }
             .map { book ->
@@ -362,7 +386,7 @@ object Recommender {
                     T_FB to ceza.puan(book),
                     T_POP to pop(book) * popWeight,
                     // Merkezlenmiş (−0,5): sıralamayı değiştirmez, ama açıklama seçiminde diğer terimleri ezmez.
-                    T_TR to (TurkTanin.capped(book) - 0.5).let { d -> d * TurkTanin.recWeight * (if (d > 0) trGate(book, p, f, preferred) else 1.0) },
+                    T_TR to (TurkTanin.capped(book) - 0.5).let { d -> d * TurkTanin.recWeight * trOlcek * (if (d > 0) trGate(book, p, f, preferred) else 1.0) },
                     T_JITTER to jitter(book.id, seed),
                 )
                 val score = terms.values.sum()

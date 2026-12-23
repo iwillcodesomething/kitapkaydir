@@ -9,7 +9,7 @@
 **Ara yol haritası (V9 → V10 arası):** `docs/yol-haritasi/V9-ara.md` — V9.1 birleştirme (0.20.0), V9.2 zevk geri
 bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.23.0), V9.5 kapalı test paketi (0.24.0).
 **V9.1–V9.5 durumu (22.12.2026):** hepsi CI'da yeşil, yığılı taslak PR'lar #34 → #35 → #36 → V9.4 → V9.5; birleştirme Ekrem'in.
-**1.1 turu:** `docs/yol-haritasi/V11.md` (V11.1–V11.4, 1.0.1–1.1.0).
+**1.1 turu:** `docs/yol-haritasi/V11.md` (V11.1–V11.4, 1.0.1–1.1.0). **V12 (gerçek okura isabet):** `docs/yol-haritasi/V12.md`.
 **Sıradaki (Ekrem'e bağlı):** Play Console hesabı ve kapalı test (`docs/yayin/kapali-test.md`); V10 reklam ve 1.0.0.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
@@ -37,7 +37,8 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V11.1 | Okuma listesi öğrenme sinyali (`1.0.1`) | `v11-1-surum` (PR #40) | ✅ recall@100 0,537 → 0,543 (CI) |
 | V11.2 | Test kapsamı kapısı, iki tohumlu duman testi (`1.0.2`) | `v11-2-surum` (PR #41) | ✅ kapsam 0,712; duman 0 ANR |
 | V11.3 | Play doldurma listesi, mağaza metinleri (`1.0.3`) | `v11-3-surum` (PR #42) | ✅ validate 0 hata, 4 yer tutucu |
-| V11.4 | Kapak seçeneği, 1.1 adayı (`1.1.0`) | `v11-4-surum` (PR #43) | 🔄 CI; varsayılan kapak Ekrem'de |
+| V11.4 | Kapak seçeneği, 1.1 adayı (`1.1.0`) | `v11-4-surum` (PR #43) | ✅ çıkış 19/19; varsayılan kapak Ekrem'de |
+| V12.1 | Türk okur önseli okura göre (`1.1.1`) | `v12-1-surum` (PR #44) | ✅ recall@100 0,633, isabet@100 0,879 (CI); çıkış 19/19 |
 
 ## Ölçüm geçmişi
 
