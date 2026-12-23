@@ -159,11 +159,13 @@ jobs:
           fi
 
       # V11.2: satır kapsamı (JaCoCo). Testler yukarıda koştu; rapor görevi onları yeniden çalıştırmaz.
+      # Alt sınırlar 23.12.2026 ölçümünün hemen altında (toplam 0,712, domain 0,982, data 0,805; KARARLAR #93).
       - name: Test kapsamı (V11.2)
         run: |
           ./gradlew -q :app:kapsamRaporu
           python3 tools/kapsam/kapsam.py app/build/reports/jacoco/kapsamRaporu/kapsamRaporu.xml \
-            app/build/outputs/screenshots/kapsam-raporu.md | tee -a "$GITHUB_STEP_SUMMARY"
+            app/build/outputs/screenshots/kapsam-raporu.md --alt 0.70 --alan-alt domain=0.97 --alan-alt data=0.79 \
+            | tee -a "$GITHUB_STEP_SUMMARY"
           exit ${PIPESTATUS[0]}
 
       - name: Katalog kabul ölçütleri (zorunlu)
