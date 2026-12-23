@@ -362,7 +362,7 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
     val books = remember(engineDeck, restored, user) {
         vm.withRestored(engineDeck.filter { it.id !in user.keys }, user.keys)
     }
-    val readCount = lib.count { it.status == ReadingStatus.READ }
+    val readCount = com.kitapkaydir.app.domain.Works.tekEser(lib.filter { it.status == ReadingStatus.READ }) { it.book }.size
 
     Column(Modifier.fillMaxSize().padding(horizontal = Bosluk.xs)) {
         Column(Modifier.padding(horizontal = Bosluk.kenar)) {
@@ -402,7 +402,7 @@ private fun ArchiveStep(vm: AppViewModel, categories: Set<String>, ageRange: Str
 @Composable
 private fun RevealStep(vm: AppViewModel, onNext: () -> Unit) {
     val lib by vm.library.collectAsStateWithLifecycle()
-    val read = lib.filter { it.status == ReadingStatus.READ }
+    val read = com.kitapkaydir.app.domain.Works.tekEser(lib.filter { it.status == ReadingStatus.READ }) { it.book }
     Column(
         Modifier
             .fillMaxSize()

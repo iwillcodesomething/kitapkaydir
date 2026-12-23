@@ -37,6 +37,25 @@ object Works {
     /** Kayıt kimliği → temsilci kimliği; yalnız çoğul gruplar yer alır. */
     fun canonical(books: List<Book>): Map<String, String> {
         if (cacheKey === books) return cache
+        val out = compute(books)
+        cache = out; cacheKey = books
+        return out
+    }
+
+    /**
+     * Kullanıcının kendi listesindeki (okunanlar gibi) öğeleri eser başına bire indirir; sıra korunur, gruptan ilk
+     * görülen kalır. Sayaçlar "1984" ile "Bin Dokuz Yüz Seksen Dört"ü iki kitap saymasın diye. Motorun büyük
+     * katalog önbelleğini bozmamak için [canonical] önbelleğine dokunmaz.
+     */
+    fun <T> tekEser(items: List<T>, book: (T) -> Book): List<T> {
+        if (items.size < 2) return items
+        val canon = compute(items.map(book))
+        if (canon.isEmpty()) return items
+        val seen = HashSet<String>()
+        return items.filter { val b = book(it); seen.add(canon[b.id] ?: b.id) }
+    }
+
+    private fun compute(books: List<Book>): Map<String, String> {
         val parent = HashMap<String, String>()
         fun find(x: String): String {
             var r = x
@@ -66,7 +85,6 @@ object Works {
             val head = list.maxBy { rank(it) }.id
             for (m in list) if (byId.containsKey(m.id)) out[m.id] = head
         }
-        cache = out; cacheKey = books
         return out
     }
 

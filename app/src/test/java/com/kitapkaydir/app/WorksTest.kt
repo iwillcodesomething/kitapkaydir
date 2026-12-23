@@ -54,4 +54,14 @@ class WorksTest {
         assertFalse("Q208460" in deck); assertFalse("ol:OL1099280W" in deck)
         assertTrue("Q1919989" in ids)
     }
+
+    @Test
+    fun `sayaclar ayni eserin iki kaydini tek kitap sayar ve motor onbellegini bozmaz`() {
+        val c = Works.canonical(all)
+        val okunan = listOf(online1984, orwell, verne, memed1, memed2)
+        val tek = Works.tekEser(okunan) { it }
+        assertEquals(listOf(online1984, verne, memed1, memed2), tek)
+        assertTrue(Works.canonical(all) === c)
+        assertEquals(listOf(verne), Works.tekEser(listOf(verne)) { it })
+    }
 }

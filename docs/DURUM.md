@@ -39,6 +39,8 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V11.3 | Play doldurma listesi, mağaza metinleri (`1.0.3`) | `v11-3-surum` (PR #42) | ✅ validate 0 hata, 4 yer tutucu |
 | V11.4 | Kapak seçeneği, 1.1 adayı (`1.1.0`) | `v11-4-surum` (PR #43) | ✅ çıkış 19/19; varsayılan kapak Ekrem'de |
 | V12.1 | Türk okur önseli okura göre (`1.1.1`) | `v12-1-surum` (PR #44) | ✅ recall@100 0,633, isabet@100 0,879 (CI); çıkış 19/19 |
+| V13.1 | Doğrulama modeli aracı, denenip bağlanmayanlar (KARARLAR #98) | `v13-1-surum` (PR #45) | ✅ uygulama kodu değişmedi |
+| V13.2 | Sayaçlarda tek eser, önizleme güncelliği (`1.1.2`) | `v13-2-surum` (PR #46) | ✅ çıkış 19/19, gerçek okur 0,633 / 0,879, duman 0 |
 
 ## Ölçüm geçmişi
 

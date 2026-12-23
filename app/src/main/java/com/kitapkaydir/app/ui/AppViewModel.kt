@@ -17,6 +17,7 @@ import com.kitapkaydir.app.data.statusEnum
 import com.kitapkaydir.app.domain.Recommendation
 import com.kitapkaydir.app.domain.Recommender
 import com.kitapkaydir.app.domain.ScanCoverage
+import com.kitapkaydir.app.domain.Works
 import com.kitapkaydir.habit.HabitSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -355,7 +356,7 @@ class AppViewModel(
     val stats: StateFlow<LibraryStats> =
         combine(library, sessions) { lib, ses ->
             LibraryStats(
-                readCount = lib.count { it.status == ReadingStatus.READ },
+                readCount = Works.tekEser(lib.filter { it.status == ReadingStatus.READ }) { it.book }.size,
                 readingDays = repo.readingDays(ses).size,
                 totalMinutes = ses.sumOf { it.minutes },
             )
@@ -372,7 +373,7 @@ class AppViewModel(
                 start to days.count { !it.isBefore(start) && it.isBefore(start.plusWeeks(1)) }
             }
             val monthStart = today.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-            val read = lib.filter { it.status == ReadingStatus.READ }
+            val read = Works.tekEser(lib.filter { it.status == ReadingStatus.READ }) { it.book }
             val categories = read.groupingBy { Category.from(it.book.category) }.eachCount()
                 .toList().sortedByDescending { it.second }
             val authors = read.groupingBy { it.book.author }.eachCount()

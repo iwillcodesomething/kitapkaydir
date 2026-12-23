@@ -2,6 +2,10 @@
 
 Sürüm notlarının ayrıntısı `docs/surumler/`, kararlar `docs/KARARLAR.md`.
 
+## 1.1.2 (aday, 23.12.2026) — V13.2
+- Okunan sayısı, okur profili ve kilometre taşları aynı eserin iki kaydını ("1984" ve "Bin Dokuz Yüz Seksen Dört") tek kitap sayar (KARARLAR #99).
+- CI: dal ucuna yalnız belge eklenince önizleme sürümü artık eskimiş sayılmıyor.
+
 ## 1.1.0 (aday, 23.12.2026) — V11
 - "İlgimi çeker" dediğin kitaplar önerileri de yönlendirir (eş-okuma sinyali; KARARLAR #92).
 - Ayarlar → Kapaklar: kitabın kendi kapağı (varsayılan) ya da yazılı kapak; yazılı kapakta kapak indirilmez.
