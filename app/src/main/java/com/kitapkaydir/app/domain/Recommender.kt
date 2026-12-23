@@ -114,7 +114,7 @@ object CoReadingModel {
         deckNeighbors = mergeWithBundled(model, bundledDeck, limit = 40)
     }
 
-    private fun loadBundled(path: String): Map<String, List<Pair<String, Double>>> = runCatching {
+    internal fun loadBundled(path: String): Map<String, List<Pair<String, Double>>> = runCatching {
         val stream = CoReadingModel::class.java.getResourceAsStream(path) ?: return@runCatching emptyMap()
         val text = java.util.zip.GZIPInputStream(stream).bufferedReader(Charsets.UTF_8).use { it.readText() }
         val items = org.json.JSONObject(text).getJSONObject("items")
@@ -125,6 +125,22 @@ object CoReadingModel {
         }
         out
     }.getOrDefault(emptyMap())
+}
+
+/**
+ * İçerik benzerliği (V14, KARARLAR #101): eş-okuma verisinden bağımsız, kitabın kendi konu, tema, tür, okur kitlesi
+ * ve dönem bilgisinden derleme zamanında üretilen komşular (tools/icerik/icerik_komsu.py). Eş-okuma verisi Open Library
+ * liste yazarlarının (çoğu yetişkin edebiyat okuru) zevkini taşır; içerik terimi bu verinin az kapsadığı okuru
+ * (Verne, Harry Potter, Dahl okuru gibi) kendi okuduklarına benzeyen kitaplara yöneltir.
+ */
+object IcerikModel {
+    val komsular: Map<String, List<Pair<String, Double>>> by lazy { CoReadingModel.loadBundled("/icerik_komsu.json.gz") }
+
+    /**
+     * İçerik teriminin ağırlığı; terim okur başına 0–1 normalleştirilir ve tanınırlığın karesiyle kısılır. 0 = kapalı.
+     * 6: Türk gerçek okurlarda (profil-2, Ekrem'in yedeği) iyileşme, Open Library okurlarında kapı içinde (KARARLAR #101).
+     */
+    @Volatile var weight = 6.0
 }
 
 /**
@@ -145,6 +161,9 @@ object Recommender {
         val coread: Map<String, Double>,
         /** Eş-okuma puanının en çok geldiği, okunmuş eserin adı (açıklama için). */
         val coreadSource: Map<String, String>,
+        /** İçerik benzerliği: sevdiğin kitaplara konu/tema/kitle olarak benzeyen eserler (hedef → 0–1). */
+        val icerik: Map<String, Double>,
+        val icerikSource: Map<String, String>,
         /** Tema, uzunluk ve dönem eğilimleriyle okur profili. */
         val taste: TasteProfile,
     )
@@ -228,8 +247,48 @@ object Recommender {
         // 1000+ kitaplık okurda ham toplam diğer sinyalleri eziyordu (KARARLAR #64).
         val coMax = co.values.maxOrNull() ?: 0.0
         if (coMax > 0) for (k in co.keys.toList()) co[k] = co.getValue(k) / coMax
-        return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, Taste.build(books, user))
+        val (ic, icSrc) = icerikProfili(books, user)
+        return Profile(cat, auth, readAuthors, readSeries, rejectedSeries, co, coSrc, ic, icSrc, Taste.build(books, user))
     }
+
+    /** İçerik komşuları (V14): okunan, okunmakta olan ve okumak istenen kitapların benzerleri artı; bırakılan ve "ilgimi çekmedi" eksi. */
+    private fun icerikProfili(books: List<Book>, user: Map<String, UserBook>): Pair<Map<String, Double>, Map<String, String>> {
+        if (IcerikModel.weight == 0.0) return emptyMap<String, Double>() to emptyMap()
+        val komsu = IcerikModel.komsular
+        if (komsu.isEmpty()) return emptyMap<String, Double>() to emptyMap()
+        val titles = books.associate { it.id to it.title }
+        val ic = HashMap<String, Double>(); val src = HashMap<String, String>(); val best = HashMap<String, Double>()
+        for ((id, u) in user) {
+            val w = when (u.statusEnum) {
+                ReadingStatus.READ -> readWeight(u.rating)
+                ReadingStatus.READING -> 0.8
+                ReadingStatus.WANT -> wantWeight
+                ReadingStatus.DROPPED -> -0.3
+                ReadingStatus.NOT_INTERESTED -> if (ZevkGeriBildirimi.yalnizKitap(u.dropReason)) 0.0 else icerikRed
+                else -> 0.0
+            }
+            if (w == 0.0) continue
+            for ((target, s) in komsu[id] ?: continue) {
+                ic[target] = (ic[target] ?: 0.0) + s * w
+                if (s * w > (best[target] ?: 0.0)) { best[target] = s * w; titles[id]?.let { src[target] = it } }
+            }
+        }
+        val mx = ic.values.maxOrNull() ?: 0.0
+        if (mx > 0) for (k in ic.keys.toList()) ic[k] = ic.getValue(k) / mx
+        return ic to src
+    }
+
+    /**
+     * İçerik benzerliği tanınırlığa göre kısılır: konu benzerliği az bilinen kitapları da yakalar (Ermenice çevriyazı
+     * kopyaları, yerel baskılar); okur bu kitapları tanımadığında öneri "alakasız" görünür (KARARLAR #100).
+     */
+    @Volatile var icerikTaninTaban = 0.0
+    @Volatile var icerikTaninUs = 2.0
+    private fun icerikTanin(book: Book): Double =
+        if (icerikTaninTaban >= 1.0) 1.0 else icerikTaninTaban + (1.0 - icerikTaninTaban) * Math.pow(TurkTanin.capped(book), icerikTaninUs)
+
+    /** İçerik teriminde "ilgimi çekmedi" kitabın ağırlığı (V14). */
+    @Volatile var icerikRed = -0.3
 
     /** V11.1: okuma listesindeki ("İlgimi çeker") kitabın eş-okuma ağırlığı (KARARLAR #92). */
     @Volatile var wantWeight = 0.8
@@ -377,6 +436,7 @@ object Recommender {
                     T_EASY to if (earlyHabit && book.easyEntry) 1.2 else 0.0,
                     T_SERIES to if (nextInSeries) 2.5 else 0.0,
                     T_CO to (p.coread[book.id] ?: 0.0) * CoReadingModel.weight,
+                    T_ICERIK to (p.icerik[book.id] ?: 0.0) * IcerikModel.weight * icerikTanin(book),
                     T_THEME to f.themeScore,
                     T_LENGTH to f.lengthAdj,
                     T_ERA to f.era,
@@ -401,10 +461,10 @@ object Recommender {
     const val T_AUTHOR = "author"; const val T_EASY = "easy"; const val T_SERIES = "series"; const val T_CO = "coread"
     const val T_THEME = "theme"; const val T_LENGTH = "length"; const val T_ERA = "era"; const val T_DROP = "drop"
     const val T_NI = "notInterested"; const val T_COOL = "cooldown"; const val T_POP = "popularity"; const val T_TR = "turkReaders"; const val T_JITTER = "explore"
-    const val T_FB = "feedback"
+    const val T_FB = "feedback"; const val T_ICERIK = "content"
 
     private val REASON_PRIORITY = listOf(
-        T_SERIES, T_CO, T_THEME, T_AUTHOR, T_CAT, T_PREF, T_LENGTH, T_ERA, T_EASY, T_AGE, T_POP, T_TR, T_JITTER,
+        T_SERIES, T_CO, T_ICERIK, T_THEME, T_AUTHOR, T_CAT, T_PREF, T_LENGTH, T_ERA, T_EASY, T_AGE, T_POP, T_TR, T_JITTER,
     )
 
     private fun Double.pow(n: Int): Double = Math.pow(this, n.toDouble())
@@ -429,6 +489,7 @@ object Recommender {
     private fun reasonText(key: String, book: Book, f: Fit, p: Profile): String? = when (key) {
         T_SERIES -> L.t("Serinin devamı: ${book.series}", "Next in the series: ${book.series}")
         T_CO -> p.coreadSource[book.id]?.let { L.t("$it okuyanlar bunu da okudu", "Readers of $it also read this") }
+        T_ICERIK -> p.icerikSource[book.id]?.let { L.t("$it kitabına benziyor", "Similar to $it") }
         T_THEME -> if (f.themes.isNotEmpty()) themeReason(f.themes) else null
         T_AUTHOR -> L.t("${book.author} kitaplarını seviyorsun", "You enjoy ${book.author}'s books")
         T_CAT -> L.t("${book.categoryEnum.label} okumalarına yakın", "Close to your ${book.categoryEnum.label} reads")
@@ -459,6 +520,8 @@ object Recommender {
         val hidden = setOf(ReadingStatus.READ, ReadingStatus.DROPPED, ReadingStatus.NOT_INTERESTED)
         val targetThemes = target.themeIds
         val co = CoReadingModel.neighbors[target.id].orEmpty().toMap()
+        // V14: konu/tema/kitle benzerliği (eş-okuma verisi olmayan kitaplarda da çalışır).
+        val ic = if (IcerikModel.weight > 0.0) IcerikModel.komsular[target.id].orEmpty().toMap() else emptyMap()
         val ceza = ZevkGeriBildirimi.kur(books, user)
         val scored = books.asSequence()
             .filter { it.id != target.id && user[it.id]?.statusEnum !in hidden && Ages.suitable(it, ageRange) && !ceza.dislanir(it) }
@@ -474,8 +537,9 @@ object Recommender {
                 val nextInSeries = target.series != null && b.series == target.series &&
                     target.seriesIndex != null && b.seriesIndex == target.seriesIndex + 1
                 val coScore = co[b.id] ?: 0.0
+                val icScore = ic[b.id] ?: 0.0
                 val score = themeScore * 1.4 + (if (sameAuthor) 1.2 else 0.0) + (if (nextInSeries) 3.0 else 0.0) +
-                    coScore * 3.0 + (if (b.category == target.category) 0.5 else 0.0) + pop(b) * 0.05
+                    coScore * 3.0 + icScore * 2.0 + (if (b.category == target.category) 0.5 else 0.0) + pop(b) * 0.05
                 if (score < 1.0) return@mapNotNull null
                 val reason = when {
                     nextInSeries -> L.t("Serinin devamı", "Next in the series")
@@ -486,6 +550,7 @@ object Recommender {
                     )
                     shared.size == 1 && !sameAuthor -> L.t("Ortak tema: ${Themes.label(shared[0]).lowercase(L.locale)}", "Shared theme: ${Themes.label(shared[0]).lowercase(L.locale)}")
                     sameAuthor -> L.t("Aynı yazardan", "Same author")
+                    icScore >= 0.3 -> L.t("Konusu benzer", "Similar subject")
                     else -> L.t("Benzer tür", "Similar genre")
                 }
                 Recommendation(b, score, reason)
