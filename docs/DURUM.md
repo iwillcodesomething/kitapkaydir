@@ -38,7 +38,7 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V11.2 | Test kapsamı kapısı, iki tohumlu duman testi (`1.0.2`) | `v11-2-surum` (PR #41) | ✅ kapsam 0,712; duman 0 ANR |
 | V11.3 | Play doldurma listesi, mağaza metinleri (`1.0.3`) | `v11-3-surum` (PR #42) | ✅ validate 0 hata, 4 yer tutucu |
 | V11.4 | Kapak seçeneği, 1.1 adayı (`1.1.0`) | `v11-4-surum` (PR #43) | ✅ çıkış 19/19; varsayılan kapak Ekrem'de |
-| V12.1 | Türk okur önseli okura göre (`1.1.1`) | `v12-1-surum` (taslak PR) | 🔄 test okurlarında recall@100 0,633 (lab) |
+| V12.1 | Türk okur önseli okura göre (`1.1.1`) | `v12-1-surum` (PR #44) | ✅ recall@100 0,633, isabet@100 0,879 (CI); çıkış 19/19 |
 
 ## Ölçüm geçmişi
 
