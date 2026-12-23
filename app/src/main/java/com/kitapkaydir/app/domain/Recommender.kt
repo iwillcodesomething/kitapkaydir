@@ -134,7 +134,25 @@ object CoReadingModel {
  * (Verne, Harry Potter, Dahl okuru gibi) kendi okuduklarına benzeyen kitaplara yöneltir.
  */
 object IcerikModel {
-    val komsular: Map<String, List<Pair<String, Double>>> by lazy { CoReadingModel.loadBundled("/icerik_komsu.json.gz") }
+    val komsular: Map<String, List<Pair<String, Double>>> by lazy { yukle("/icerik_komsu.json.gz") }
+
+    /** Sürüm 2 (V16): kimlik listesi + [sıra, benzerlik×1000] satırları (daha küçük APK, daha hızlı yükleme). */
+    internal fun yukle(path: String): Map<String, List<Pair<String, Double>>> = runCatching {
+        val stream = IcerikModel::class.java.getResourceAsStream(path) ?: return@runCatching emptyMap()
+        val text = java.util.zip.GZIPInputStream(stream).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val o = org.json.JSONObject(text)
+        if (!o.has("ids")) return@runCatching CoReadingModel.loadBundled(path)
+        val ids = o.getJSONArray("ids")
+        val rows = o.getJSONArray("rows")
+        val idList = Array(ids.length()) { ids.getString(it) }
+        val out = HashMap<String, List<Pair<String, Double>>>(idList.size * 2)
+        for (i in idList.indices) {
+            val r = rows.getJSONArray(i)
+            if (r.length() == 0) continue
+            out[idList[i]] = (0 until r.length() / 2).map { k -> idList[r.getInt(2 * k)] to r.getInt(2 * k + 1) / 1000.0 }
+        }
+        out
+    }.getOrDefault(emptyMap())
 
     /**
      * İçerik teriminin ağırlığı; terim okur başına 0–1 normalleştirilir ve tanınırlığın karesiyle kısılır. 0 = kapalı.
