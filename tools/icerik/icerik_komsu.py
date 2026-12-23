@@ -2,8 +2,8 @@
 """İçerik benzerliği komşuları (V14, KARARLAR #101): eş-okuma verisinden bağımsız, kitabın kendi bilgisinden.
 
 Girdi: app/src/main/assets/catalog.json.gz (Open Library konuları `qualitySubjects`, temalar, kategori, okur kitlesi,
-dönem, yazar). Çıktı: app/src/main/resources/icerik_komsu.json.gz, eş-okuma tablosuyla aynı biçim
-({"items": {kimlik: [[komşu, benzerlik], ...]}}), kitap başına en çok K komşu.
+dönem, yazar). Çıktı: app/src/main/resources/icerik_komsu.json.gz, sürüm 2: {"ids": [kimlik, ...], "rows": [[sıra, benzerlik×1000, ...], ...]}
+(satır i, ids[i] kitabının komşuları), kitap başına en çok K komşu.
 
 Yöntem: her kitap bir özellik torbası. Konular küçük harfe çevrilip "--", ",", " - " ile parçalanır; dil/çeviri/baskı
 gibi içerik söylemeyen konular atılır. "Reading Level-Grade N" okul düzeyi kovasına çevrilir (yaş sinyali). Temalar 2,
@@ -137,7 +137,7 @@ def kur(kitaplar, k=60, esik=0.08):
                     skor[j] += x * y
         en = sorted(((j, s) for j, s in skor.items() if s >= esik), key=lambda p: -p[1])[:k]
         if en:
-            out[i] = [[j, round(s, 4)] for j, s in en]
+            out[i] = [[j, round(s, 3)] for j, s in en]
     return out
 
 
@@ -153,7 +153,12 @@ def main():
     SECENEK.update(aciklama=a.aciklama, seri=a.seri, kitle_cikar=bool(a.kitle_cikarma))
     kitaplar = json.load(gzip.open(KOK / "app/src/main/assets/catalog.json.gz"))["books"]
     items = kur(kitaplar, a.k, a.esik)
-    veri = {"version": 1, "method": "tfidf-kosinus konu+aciklama+tema+seri+kategori+kitle+donem+yazar", "k": a.k, "items": items}
+    # Sürüm 2 (V16): kimlikler bir kez listelenir, komşular [sıra, benzerlik×1000] düz dizisidir; 1,1 MB → ~0,7 MB.
+    ids = sorted(set(items) | {j for v in items.values() for j, _ in v})
+    sira = {k: i for i, k in enumerate(ids)}
+    rows = [[x for j, s in items.get(k, []) for x in (sira[j], int(round(s * 1000)))] for k in ids]
+    veri = {"version": 2, "method": "tfidf-kosinus konu+aciklama+tema+kategori+kitle+donem+yazar", "k": a.k,
+            "ids": ids, "rows": rows}
     with gzip.open(a.cikti, "wt", encoding="utf-8", compresslevel=9) as f:
         json.dump(veri, f, ensure_ascii=False, separators=(",", ":"))
     zayif = sum(1 for b in kitaplar if sum(1 for k in torba(b) if k.startswith(("k:", "t:", "ac:", "s:"))) < 3)

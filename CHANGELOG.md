@@ -2,6 +2,9 @@
 
 Sürüm notlarının ayrıntısı `docs/surumler/`, kararlar `docs/KARARLAR.md`.
 
+## 1.2.2 (aday, 23.12.2026) — V16.1
+- İçerik benzerliği tablosu daha küçük biçimde: 1,1 MB → 0,68 MB, yükleme yaklaşık 430 → 175 ms (masaüstü ölçümü). Öneriler değişmedi (KARARLAR #103).
+
 ## 1.2.1 (aday, 23.12.2026) — V15.1
 - İçerik benzerliği, kısa Vikipedi açıklamalarındaki tür sözcüklerini (destan, masal, trajedi…) ve konulardan çıkarılan okur kitlesini de kullanır; bilgisi az kitap sayısı 669'dan 377'ye indi. "Buna benzer kitaplar" için 27 kitaplık kalite testi (KARARLAR #102).
 
