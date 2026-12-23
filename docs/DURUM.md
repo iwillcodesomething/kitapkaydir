@@ -9,7 +9,7 @@
 **Ara yol haritası (V9 → V10 arası):** `docs/yol-haritasi/V9-ara.md` — V9.1 birleştirme (0.20.0), V9.2 zevk geri
 bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.23.0), V9.5 kapalı test paketi (0.24.0).
 **V9.1–V9.5 durumu (22.12.2026):** hepsi CI'da yeşil, yığılı taslak PR'lar #34 → #35 → #36 → V9.4 → V9.5; birleştirme Ekrem'in.
-**1.1 turu:** `docs/yol-haritasi/V11.md` (V11.1–V11.4, 1.0.1–1.1.0). **V12 (gerçek okura isabet):** `docs/yol-haritasi/V12.md`.
+**1.1 turu:** `docs/yol-haritasi/V11.md` (V11.1–V11.4, 1.0.1–1.1.0). **V12 (gerçek okura isabet):** `docs/yol-haritasi/V12.md`. **V14 (hibrit motor):** `docs/yol-haritasi/V14.md`.
 **Sıradaki (Ekrem'e bağlı):** Play Console hesabı ve kapalı test (`docs/yayin/kapali-test.md`); V10 reklam ve 1.0.0.
 **Çıkış hedefi:** V10 = `1.0.0`, Google Play üretim sürümü.
 
@@ -41,6 +41,7 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V12.1 | Türk okur önseli okura göre (`1.1.1`) | `v12-1-surum` (PR #44) | ✅ recall@100 0,633, isabet@100 0,879 (CI); çıkış 19/19 |
 | V13.1 | Doğrulama modeli aracı, denenip bağlanmayanlar (KARARLAR #98) | `v13-1-surum` (PR #45) | ✅ uygulama kodu değişmedi |
 | V13.2 | Sayaçlarda tek eser, önizleme güncelliği (`1.1.2`) | `v13-2-surum` (PR #46) | ✅ çıkış 19/19, gerçek okur 0,633 / 0,879, duman 0 |
+| V14.1 | İçerik benzerliği: hibrit öneri motoru (`1.2.0`) | `v14-1-surum` (PR #47) | ✅ çıkış 19/19, gerçek okur 0,631 / 0,871, Türk okur 0,96 / 0,95 / 0,79, duman 0 |
 
 ## Ölçüm geçmişi
 

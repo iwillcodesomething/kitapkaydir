@@ -2,6 +2,9 @@
 
 Sürüm notlarının ayrıntısı `docs/surumler/`, kararlar `docs/KARARLAR.md`.
 
+## 1.2.0 (aday, 23.12.2026) — V14.1
+- Öneri motoruna içerik benzerliği eklendi: sevdiğin kitaplara konu, tema, tür ve okur kitlesi olarak benzeyen kitaplar öne çıkar ("… kitabına benziyor"). "Buna benzer kitaplar" da bunu kullanır (KARARLAR #101).
+
 ## 1.1.2 (aday, 23.12.2026) — V13.2
 - Okunan sayısı, okur profili ve kilometre taşları aynı eserin iki kaydını ("1984" ve "Bin Dokuz Yüz Seksen Dört") tek kitap sayar (KARARLAR #99).
 - CI: dal ucuna yalnız belge eklenince önizleme sürümü artık eskimiş sayılmıyor.
