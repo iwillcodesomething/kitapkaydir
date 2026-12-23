@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    jacoco
 }
 
 // Firebase yalnızca app/google-services.json varsa etkinleşir (Firebase konsolundan indirilir, repoya girmez).
@@ -34,7 +35,7 @@ android {
         targetSdk = 36
         // CI her sürümde artan bir sayı verir (telefondaki eski sürümün üstüne kurulabilsin diye).
         versionCode = cfg("versionCode", "8").toInt()
-        versionName = "1.0.1"
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Haftalık katalog güncellemesinin adresi (ör. https://<proje>.web.app/catalog). Boşsa kapalı.
@@ -165,4 +166,31 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.glance.appwidget.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// V11.2: test kapsamı. Robolectric testleri JaCoCo ajanıyla çalışır; `kapsamRaporu` XML üretir,
+// tools/kapsam/kapsam.py okur ve alt sınırı denetler (KARARLAR #93).
+jacoco { toolVersion = "0.8.12" }
+
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+tasks.register<JacocoReport>("kapsamRaporu") {
+    description = "Birim ve Robolectric testlerinin satır kapsamı (XML)."
+    reports {
+        xml.required.set(true)
+        html.required.set(false)
+        csv.required.set(false)
+    }
+    val haric = listOf(
+        "**/R.class", "**/R$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+        "**/*_Impl*", "**/ComposableSingletons*",
+    )
+    classDirectories.setFrom(fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) { exclude(haric) })
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(fileTree(layout.buildDirectory) { include("jacoco/testDebugUnitTest.exec") })
 }

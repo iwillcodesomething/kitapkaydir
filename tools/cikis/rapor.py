@@ -54,6 +54,14 @@ def main(klasor: str, cikti: str = None) -> int:
     ana = sayi(ip, r"Ana iş parçacığında: (\d+)")
     olcut("Ana iş parçacığında ağır iş", "0", ana, ana == 0)
 
+    eh = oku(d, "ekran-hesap-raporu.md")
+    ekran = sayi(eh, r"Ana iş parçacığında katalog hesabı: (\d+)")
+    olcut("Ekranda ana iş parçacığında katalog hesabı", "0", ekran, ekran == 0)
+
+    ks = oku(d, "kapsam-raporu.md")
+    kapsam = sayi(ks, r"Satır kapsamı: ([\d.]+)")
+    olcut("Test kapsamı raporu (V11.2)", "var, alt sınırda", kapsam, kapsam is not None and "Sonuç: yeşil" in ks)
+
     ol = oku(d, "olcek-raporu.md")
     deste = sayi(ol, r"Keşfet destesi (\d+) ms")
     olcut("Keşfet destesi (5000 eser)", "< 150 ms", deste, deste is not None and deste < 150)
