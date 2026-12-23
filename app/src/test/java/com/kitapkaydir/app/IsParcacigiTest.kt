@@ -50,6 +50,12 @@ class IsParcacigiTest {
         assertTrue(Looper.myLooper() == Looper.getMainLooper())
         runBlocking {
             repo.installCatalog { CatalogInstaller.readAsset(context) }
+            // İnternetten gelen eserlerin eşleştirmesi de (uygulamada ana iş parçacığındaki eşyordamdan çağrılır).
+            repo.addOnlineBooks(listOf(com.kitapkaydir.app.data.Book(
+                id = "ol-test-1", title = "Deneme Eseri", author = "Deneme Yazar", year = null, category = "roman",
+                pages = 200, description = null, coverId = null, series = null, seriesIndex = null,
+                easyEntry = true, isSample = false, popularity = 1, source = com.kitapkaydir.app.data.SOURCE_ONLINE,
+            )))
             listOf("Q43361", "Q180736", "Q208460").forEach { db.userBookDao().upsert(UserBook(it, ReadingStatus.READ.name, 5, updatedAt = 1L)) }
         }
         val vm = AppViewModel(repo, fixedSeed = 7L, hesap = Dispatchers.Default)
@@ -57,6 +63,10 @@ class IsParcacigiTest {
             vm.discover.first { it.deck.isNotEmpty() }
             vm.recommendations.first { it.forYou.isNotEmpty() }
             vm.taste.first { it.signalCount > 0 }
+            vm.similarTo("Q43361").first { it.isNotEmpty() }
+            // Ekranların ilk açılış destesi ve aramaları da hesap iş parçacığında (OnboardingScreen, AddBookScreen).
+            val tum = repo.books.first()
+            vm.hesapla { com.kitapkaydir.app.domain.Recommender.archiveDeck(tum, emptyMap(), 7L, null, emptySet()) }
         }
         val son = System.currentTimeMillis() + 60_000
         while (!is_.isCompleted && System.currentTimeMillis() < son) {
@@ -72,6 +82,9 @@ class IsParcacigiTest {
         )
         assertTrue("Katalog kurulumu bildirilmeli", kayit.any { it.first == "katalog-kurulumu" })
         assertTrue("Keşfet destesi bildirilmeli", kayit.any { it.first == "kesfet-destesi" })
+        assertTrue("Çevrim içi ekleme bildirilmeli", kayit.any { it.first == "cevrimici-ekleme" })
+        assertTrue("Benzer kitaplar bildirilmeli", kayit.any { it.first == "benzer-kitaplar" })
+        assertTrue("İlk açılış destesi bildirilmeli", kayit.any { it.first == "arsiv-destesi" })
         assertTrue("Ana iş parçacığında ağır iş: $anaDa", anaDa.isEmpty())
         db.close()
     }

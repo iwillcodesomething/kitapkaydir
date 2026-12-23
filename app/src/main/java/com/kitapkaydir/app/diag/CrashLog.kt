@@ -57,6 +57,8 @@ object CrashLog {
     /** Geri bildirim e-posta taslağı. Alıcı boşsa kullanıcı e-posta uygulamasında yazar. */
     fun feedbackIntent(context: Context, to: String, versionName: String, includeCrashes: Boolean): Intent {
         val body = buildString {
+            // V9.5: kapalı test için kısa yönlendirme; kullanıcı istediği gibi siler ya da doldurur.
+            append(com.kitapkaydir.app.ui.L.t("Ne oldu?\n\n\nNe bekliyordun?\n\n\nHangi ekrandaydın?\n", "What happened?\n\n\nWhat did you expect?\n\n\nWhich screen were you on?\n"))
             append("\n\n\n---\n")
             append(deviceInfo(versionName))
             if (includeCrashes) {

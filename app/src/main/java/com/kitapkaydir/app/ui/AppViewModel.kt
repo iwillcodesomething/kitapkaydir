@@ -88,11 +88,13 @@ sealed interface IsbnLookup {
     data object Invalid : IsbnLookup
 }
 
+private val BIRLESIK_ISARET = Regex("\\p{Mn}+")
+
 /** Türkçe duyarlı arama anahtarı: küçük harf, aksansız, ı→i. */
 fun String.foldForSearch(): String {
     val lower = replace('İ', 'i').replace('I', 'ı').lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i')
     val decomposed = java.text.Normalizer.normalize(lower, java.text.Normalizer.Form.NFD)
-    return decomposed.replace(Regex("\\p{Mn}+"), "").trim()
+    return decomposed.replace(BIRLESIK_ISARET, "").trim()
 }
 
 data class Milestone(val title: String, val achieved: Boolean)
@@ -138,10 +140,20 @@ class AppViewModel(
         /** Çok adımlı geri alın üst sınırı (adım). */
         private const val UNDO_LIMIT = 200
 
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         fun varsayilanHesap(): kotlinx.coroutines.CoroutineDispatcher =
             if (android.os.Build.FINGERPRINT == "robolectric") kotlinx.coroutines.Dispatchers.Main.immediate
-            else kotlinx.coroutines.Dispatchers.Default
+            // Ağır hesaplar en çok çekirdeklerin yarısını alır: ana iş parçacığı ve çizim aç kalmaz (R8 duman ANR'si).
+            else kotlinx.coroutines.Dispatchers.Default.limitedParallelism(
+                (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1),
+            )
     }
+
+    /**
+     * Ekranların kataloğun tamamı üzerinde çalışan hesapları (ilk açılış destesi, arama, başlangıç kitapları) için:
+     * hesap iş parçacığında çalışır, kompozisyonu ve dokunmaları bekletmez.
+     */
+    suspend fun <T> hesapla(blok: () -> T): T = kotlinx.coroutines.withContext(hesap) { blok() }
 
     /** V3: bugünün tarihi depo saatinden gelir (testlerde sabit saat). */
     private val clock: java.time.Clock get() = repo.clock
@@ -682,7 +694,7 @@ class AppViewModel(
         combine(repo.books, userBooks, repo.prefs.settings) { books, user, st ->
             val target = books.firstOrNull { it.id == bookId } ?: return@combine emptyList()
             Recommender.similar(target, books, user, ageRange = st.ageRange)
-        }
+        }.flowOn(hesap)
 
     private val _rateCandidate = MutableStateFlow<Book?>(null)
 
@@ -711,14 +723,18 @@ class AppViewModel(
 
     /** Kaydedilen yanıtların aynı DB anlık görüntüsünden yeni sabit sayfayı çıkar.
      * Compose/Flow yenilemesini bekleyerek ana iş akışını kilitlemez. */
-    private fun refreshArchivePage(snapshot: Pair<List<Book>, Map<String, UserBook>>) {
+    private suspend fun refreshArchivePage(snapshot: Pair<List<Book>, Map<String, UserBook>>) {
         val (books, statuses) = snapshot
         val c = category.value
         val st = repo.prefs.settings.value
-        _archiveOverride.value = Recommender.archiveDeck(
-            if (c == null) books else books.filter { it.category == c.id },
-            statuses, seed, st.ageRange, st.categories, quickScan = _archiveGrid.value,
-        ).filter { it.id !in _gridHidden.value }.take(6)
+        val quick = _archiveGrid.value
+        val hidden = _gridHidden.value
+        _archiveOverride.value = hesapla {
+            Recommender.archiveDeck(
+                if (c == null) books else books.filter { it.category == c.id },
+                statuses, seed, st.ageRange, st.categories, quickScan = quick,
+            ).filter { it.id !in hidden }.take(6)
+        }
     }
 
     private val _gridSelected = MutableStateFlow<Set<String>>(emptySet())

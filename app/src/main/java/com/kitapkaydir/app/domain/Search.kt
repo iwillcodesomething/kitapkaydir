@@ -6,10 +6,14 @@ import java.util.Locale
 
 /** Tamamen yerel, deterministik katalog araması. */
 object Search {
+    // Düzenli ifadeler bir kez derlenir: fold kataloğun her eseri için çağrılır.
+    private val ISARET = Regex("\\p{M}+")
+    private val HARF_DISI = Regex("[^\\p{L}\\p{N}]+")
+
     fun fold(text: String): String = Normalizer.normalize(
         text.replace('İ', 'i').replace('I', 'ı').lowercase(Locale.ROOT).replace('ı', 'i'),
         Normalizer.Form.NFKD,
-    ).replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    ).replace(ISARET, "").replace(HARF_DISI, " ").trim()
 
     private fun aliases(book: Book): List<String> {
         val result = book.aliases.orEmpty().split('|').map(::fold).filter { it.isNotEmpty() }.toMutableList()

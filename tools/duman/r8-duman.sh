@@ -21,6 +21,12 @@ adb logcat -d > logcat.txt
 CRASH=$(grep -c "// CRASH\|// NOT RESPONDING" monkey.txt)
 FATAL=$(grep -c "FATAL EXCEPTION" logcat.txt)
 PID2=$(adb shell pidof "$PKG" | tr -d '\r')
+# ANR'de ana iş parçacığının yığını kök nedeni gösterir (google_apis kalıbında adb root çalışır).
+if [ "$CRASH" != 0 ]; then
+  adb root >/dev/null 2>&1; sleep 3; adb wait-for-device
+  SON=$(adb shell ls -t /data/anr/ 2>/dev/null | tr -d '\r' | grep '^anr_' | head -1)
+  if [ -n "$SON" ]; then adb shell cat "/data/anr/$SON" > anr.txt 2>/dev/null; fi
+fi
 {
   echo "# R8 duman testi (yayın APK'sı, öykünücü API 34)"
   echo
@@ -32,6 +38,9 @@ PID2=$(adb shell pidof "$PKG" | tr -d '\r')
   if [ "$FATAL" != 0 ]; then echo; echo '```'; grep -A 25 "FATAL EXCEPTION" logcat.txt | head -60; echo '```'; fi
   if [ "$CRASH" != 0 ]; then
     echo; echo "### monkey çıktısı (çökme/ANR çevresi)"; echo '```'; grep -B 5 -A 40 "// CRASH\|// NOT RESPONDING" monkey.txt | head -80; echo '```'
+    if [ -s anr.txt ]; then
+      echo; echo "### ANR anındaki ana iş parçacığı"; echo '```'; awk '/^"main"/{p=1} p&&/^$/{exit} p' anr.txt | head -70; echo '```'
+    fi
     echo; echo "### logcat ANR"; echo '```'; grep -A 30 "ANR in" logcat.txt | head -60; echo '```'
   fi
 } > "$OUT"

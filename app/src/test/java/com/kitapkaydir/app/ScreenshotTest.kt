@@ -64,64 +64,7 @@ class ScreenshotTest {
     @Before
     fun setUp() {
         L.override = "tr"
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
-            .allowMainThreadQueries()
-            .setQueryExecutor { it.run() }
-            .build()
-        val prefs = Prefs(context)
-        prefs.setWeeklyGoal(5)
-        // Ekran görüntüleri belirlenimli olsun: testte internetten veri çekilmez.
-        prefs.updateSettings { it.copy(onlineDiscovery = false) }
-        val repo = LibraryRepository(db, prefs)
-        runBlocking {
-            repo.seedIfEmpty()
-            val now = System.currentTimeMillis()
-            suspend fun ub(id: String, s: ReadingStatus, page: Int? = null, rating: Int? = null) =
-                db.userBookDao().upsert(UserBook(bookId = id, status = s.name, currentPage = page, rating = rating, updatedAt = now))
-            ub("kurk-mantolu-madonna", ReadingStatus.READING, page = 64)
-            ub("kucuk-prens", ReadingStatus.READ, rating = 5)
-            ub("hayvan-ciftligi", ReadingStatus.READ, rating = 4)
-            ub("simyaci", ReadingStatus.READ)
-            ub("hp-felsefe-tasi", ReadingStatus.READ, rating = 5)
-            ub("dogu-ekspresi", ReadingStatus.READ)
-            ub("tutunamayanlar", ReadingStatus.WANT)
-            ub("dune", ReadingStatus.WANT)
-            ub("anna-karenina", ReadingStatus.UNSURE)
-            val zone = ZoneId.systemDefault()
-            val today = LocalDate.now(zone)
-            val monday = today.with(java.time.DayOfWeek.MONDAY)
-            var d = monday.minusWeeks(2)
-            while (!d.isAfter(today)) {
-                if (d != today && d.dayOfWeek.value <= 5) {
-                    val start = d.atTime(21, 0).atZone(zone).toInstant().toEpochMilli()
-                    db.sessionDao().insert(
-                        ReadingSession(
-                            bookId = "kurk-mantolu-madonna",
-                            startedAt = start,
-                            endedAt = start + 20 * 60_000,
-                            minutes = 20,
-                            pagesRead = 12,
-                            endPage = 64,
-                            note = "Raif Efendi'nin defterini okumaya başladım",
-                            mood = 3,
-                        ),
-                    )
-                }
-                d = d.plusDays(1)
-            }
-            // V6/V7: raf, alıntı ve bu yıl bitirilmiş okumalar (Yılım ve yıllık hedef ekranları için).
-            val raf = repo.createShelf("Yaz tatili")!!
-            repo.setOnShelf("kucuk-prens", raf, true)
-            repo.addQuote("kucuk-prens", "İnsan yalnızca yüreğiyle iyi görebilir. Asıl görülmesi gereken gözle görülmez.", 72)
-            val yearStart = LocalDate.of(today.year, 1, 1)
-            listOf("kucuk-prens" to 10L, "hayvan-ciftligi" to 40L, "hp-felsefe-tasi" to 70L).forEach { (id, offset) ->
-                val start = yearStart.plusDays(offset).atTime(20, 0).atZone(zone).toInstant().toEpochMilli()
-                db.libraryDao().insertPeriod(com.kitapkaydir.app.data.ReadingPeriod(bookId = id, startedAt = start, finishedAt = start + 6 * 86_400_000L))
-            }
-            prefs.setYearlyGoal(12)
-        }
-        vm = AppViewModel(repo)
+        vm = ornekVeriliViewModel()
     }
 
     private fun shoot(name: String, waitText: String? = null, dark: Boolean = false, content: @Composable () -> Unit) {
@@ -246,4 +189,66 @@ class ScreenshotTest {
         repeat(20) { compose.mainClock.advanceTimeByFrame() }
         save("07-okuma-oturumu")
     }
+}
+
+/** Ekran görüntüsü ve mağaza görseli testlerinin ortak örnek verisi (V9.5'te ScreenshotTest'ten ayrıldı). */
+internal fun ornekVeriliViewModel(): AppViewModel {
+    val context = ApplicationProvider.getApplicationContext<Application>()
+    val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+        .allowMainThreadQueries()
+        .setQueryExecutor { it.run() }
+        .build()
+    val prefs = Prefs(context)
+    prefs.setWeeklyGoal(5)
+    // Ekran görüntüleri belirlenimli olsun: testte internetten veri çekilmez.
+    prefs.updateSettings { it.copy(onlineDiscovery = false) }
+    val repo = LibraryRepository(db, prefs)
+    runBlocking {
+        repo.seedIfEmpty()
+        val now = System.currentTimeMillis()
+        suspend fun ub(id: String, s: ReadingStatus, page: Int? = null, rating: Int? = null) =
+            db.userBookDao().upsert(UserBook(bookId = id, status = s.name, currentPage = page, rating = rating, updatedAt = now))
+        ub("kurk-mantolu-madonna", ReadingStatus.READING, page = 64)
+        ub("kucuk-prens", ReadingStatus.READ, rating = 5)
+        ub("hayvan-ciftligi", ReadingStatus.READ, rating = 4)
+        ub("simyaci", ReadingStatus.READ)
+        ub("hp-felsefe-tasi", ReadingStatus.READ, rating = 5)
+        ub("dogu-ekspresi", ReadingStatus.READ)
+        ub("tutunamayanlar", ReadingStatus.WANT)
+        ub("dune", ReadingStatus.WANT)
+        ub("anna-karenina", ReadingStatus.UNSURE)
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val monday = today.with(java.time.DayOfWeek.MONDAY)
+        var d = monday.minusWeeks(2)
+        while (!d.isAfter(today)) {
+            if (d != today && d.dayOfWeek.value <= 5) {
+                val start = d.atTime(21, 0).atZone(zone).toInstant().toEpochMilli()
+                db.sessionDao().insert(
+                    ReadingSession(
+                        bookId = "kurk-mantolu-madonna",
+                        startedAt = start,
+                        endedAt = start + 20 * 60_000,
+                        minutes = 20,
+                        pagesRead = 12,
+                        endPage = 64,
+                        note = "Raif Efendi'nin defterini okumaya başladım",
+                        mood = 3,
+                    ),
+                )
+            }
+            d = d.plusDays(1)
+        }
+        // V6/V7: raf, alıntı ve bu yıl bitirilmiş okumalar (Yılım ve yıllık hedef ekranları için).
+        val raf = repo.createShelf("Yaz tatili")!!
+        repo.setOnShelf("kucuk-prens", raf, true)
+        repo.addQuote("kucuk-prens", "İnsan yalnızca yüreğiyle iyi görebilir. Asıl görülmesi gereken gözle görülmez.", 72)
+        val yearStart = LocalDate.of(today.year, 1, 1)
+        listOf("kucuk-prens" to 10L, "hayvan-ciftligi" to 40L, "hp-felsefe-tasi" to 70L).forEach { (id, offset) ->
+            val start = yearStart.plusDays(offset).atTime(20, 0).atZone(zone).toInstant().toEpochMilli()
+            db.libraryDao().insertPeriod(com.kitapkaydir.app.data.ReadingPeriod(bookId = id, startedAt = start, finishedAt = start + 6 * 86_400_000L))
+        }
+        prefs.setYearlyGoal(12)
+    }
+    return AppViewModel(repo)
 }
