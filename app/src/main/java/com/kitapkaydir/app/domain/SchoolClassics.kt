@@ -9,6 +9,11 @@ import java.text.Normalizer
  * çok daha hızlı kaydeder.
  */
 object SchoolClassics {
+    // Düzenli ifadeler bir kez derlenir (norm her eser için çağrılır); diğer alanlardan önce kurulmalı.
+    private val ISARET = Regex("\\p{Mn}+")
+    private val HARF_DISI = Regex("[^a-z0-9 ]")
+    private val BOSLUK = Regex("\\s+")
+
 
     private data class Entry(val title: String, val author: String)
 
@@ -25,9 +30,9 @@ object SchoolClassics {
 
     fun norm(s: String): String =
         Normalizer.normalize(s.replace("İ", "i").replace("I", "ı").lowercase().replace('ı', 'i'), Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
-            .replace(Regex("[^a-z0-9 ]"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(ISARET, "")
+            .replace(HARF_DISI, " ")
+            .replace(BOSLUK, " ")
             .trim()
 
     private val memo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
