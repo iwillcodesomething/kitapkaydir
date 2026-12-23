@@ -43,7 +43,7 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 | V13.2 | Sayaçlarda tek eser, önizleme güncelliği (`1.1.2`) | `v13-2-surum` (PR #46) | ✅ çıkış 19/19, gerçek okur 0,633 / 0,879, duman 0 |
 | V14.1 | İçerik benzerliği: hibrit öneri motoru (`1.2.0`) | `v14-1-surum` (PR #47) | ✅ çıkış 19/19, gerçek okur 0,631 / 0,871, Türk okur 0,96 / 0,95 / 0,79, duman 0 |
 | V15.1 | İçerik vektörü kapsamı, benzer kitap kalite testi (`1.2.1`) | `v15-1-surum` (PR #48) | ✅ çıkış 19/19, gerçek okur 0,632 / 0,871, benzer kitap 25/27 |
-| V16.1 | İçerik tablosu boyutu ve yükleme (`1.2.2`) | `v16-1-surum` | ⏳ CI |
+| V16.1 | İçerik tablosu boyutu ve yükleme (`1.2.2`) | `v16-1-surum` (PR #49) | ✅ çıkış 19/19, APK 9,37 → 8,93 MB |
 
 ## Ölçüm geçmişi
 
