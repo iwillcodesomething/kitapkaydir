@@ -7,6 +7,21 @@ PKG=com.kitapkaydir.app
 OUT=preview-reports/r8-duman-raporu.md
 mkdir -p preview-reports
 adb wait-for-device
+# V12.1: öykünücü açıldıktan sonra Google Play hizmetleri bir süre bütün işlemciyi kullanır; bu sırada yazılım
+# çizimi (swiftshader) işlemci bulamaz ve uygulamanın kendi işi olmadan "Input dispatching timed out" görülür
+# (23.12.2026: ana iş parçacığı yalnız çizim iş parçacığını bekliyordu, uygulama işlemci listesinde yoktu).
+# Test başlamadan sistemin durulması beklenir: 1 dakikalık yük ortalaması çekirdek sayısının altına inene kadar,
+# en çok 180 sn. Kapı değişmez: tek çökme ya da ANR yine kırmızı.
+CEKIRDEK=$(adb shell nproc 2>/dev/null | tr -d '\r'); CEKIRDEK=${CEKIRDEK:-2}
+BEKLE_BAS=$(date +%s)
+while :; do
+  YUK=$(adb shell cat /proc/loadavg 2>/dev/null | awk '{print $1}')
+  GECEN=$(( $(date +%s) - BEKLE_BAS ))
+  if [ -n "$YUK" ] && awk -v y="$YUK" -v c="$CEKIRDEK" 'BEGIN{exit !(y < c)}'; then break; fi
+  [ "$GECEN" -ge 180 ] && break
+  sleep 5
+done
+DURULMA="${GECEN} sn bekledi, yük ${YUK:-?} (çekirdek $CEKIRDEK)"
 adb install -r "$APK" || { printf '# R8 duman testi\n\n- Kurulum BAŞARISIZ\n' > "$OUT"; exit 1; }
 adb logcat -c
 BASLA=$(date +%s%3N)
@@ -41,6 +56,7 @@ fi
 {
   echo "# R8 duman testi (yayın APK'sı, öykünücü API 34)"
   echo
+  echo "- Sistemin durulması: $DURULMA"
   echo "- Açılış (am start -W TotalTime): ${SURE:-?} ms"
   echo "- Açılıştan 8 sn sonra süreç: ${PID1:-YOK}"
   echo "- 800 rastgele olay (monkey, tohum 42 ve 7, 400'er): çıkış kodu $MONKEY_CIKIS, çökme/ANR $CRASH"
