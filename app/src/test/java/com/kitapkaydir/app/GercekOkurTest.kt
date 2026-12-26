@@ -38,13 +38,14 @@ class GercekOkurTest {
 
     private class Olcum {
         var n = 0; var r10 = 0.0; var r20 = 0.0; var hit10 = 0.0
-        var r100 = 0.0; var hit100 = 0.0; var p100 = 0.0; var tavanP100 = 0.0
+        var r100 = 0.0; var hit100 = 0.0; var p100 = 0.0; var tavanP100 = 0.0; var r30 = 0.0
         fun ekle(oneri: List<String>, gizli: Set<String>) {
             n++
             val h10 = oneri.take(10).count { it in gizli }
             r10 += h10.toDouble() / minOf(10, gizli.size)
             r20 += oneri.take(20).count { it in gizli }.toDouble() / minOf(20, gizli.size)
             if (h10 > 0) hit10 += 1.0
+            r30 += oneri.take(30).count { it in gizli }.toDouble() / minOf(30, gizli.size)
             // İlk 100 öneri (KARARLAR #69): gizlenenlerin kaçı bulundu, en az biri bulundu mu, 100 kartın ne kadarı okunmuş.
             val h100 = oneri.take(100).count { it in gizli }
             r100 += h100.toDouble() / minOf(100, gizli.size)
@@ -52,8 +53,8 @@ class GercekOkurTest {
             p100 += h100 / 100.0
             tavanP100 += minOf(100, gizli.size) / 100.0
         }
-        override fun toString() = ("okur %d · recall@10 %.3f · recall@20 %.3f · isabet@10 %.3f · recall@100 %.3f · isabet@100 %.3f · " +
-            "okunmuş payı@100 %.4f (tavan %.4f)").format(n, r10 / n, r20 / n, hit10 / n, r100 / n, hit100 / n, p100 / n, tavanP100 / n)
+        override fun toString() = ("okur %d · recall@10 %.3f · recall@20 %.3f · isabet@10 %.3f · recall@30 %.3f · recall@100 %.3f · isabet@100 %.3f · " +
+            "okunmuş payı@100 %.4f (tavan %.4f)").format(n, r10 / n, r20 / n, hit10 / n, r30 / n, r100 / n, hit100 / n, p100 / n, tavanP100 / n)
     }
 
     private fun olc(books: List<Book>, okurlar: List<List<String>>, model: Map<String, List<Pair<String, Double>>>): Olcum {
@@ -74,13 +75,37 @@ class GercekOkurTest {
         return o
     }
 
+    /**
+     * Popülerlik tabanı (V18, KARARLAR #105): kişiselleştirme yapmadan, test dışı okurlarda en çok okunan kitaplar
+     * (`okur_sayisi_ol.json.gz`, tools/okurveri/model_yarisi.py okur_sayisi_son). Aynı okurlar, aynı gizli kitaplar.
+     */
+    private fun populerlikTabani(books: List<Book>, okurlar: List<List<String>>, canon: Map<String, String>): Olcum {
+        val text = GZIPInputStream(javaClass.getResourceAsStream("/okur_sayisi_ol.json.gz")!!).bufferedReader().use { it.readText() }
+        val o = JSONObject(text).getJSONObject("counts")
+        val say = HashMap<String, Int>()
+        for (k in o.keys()) { val c = canon[k] ?: k; say[c] = (say[c] ?: 0) + o.getInt(k) }
+        val sira = books.filter { (canon[it.id] ?: it.id) == it.id && !it.adult }
+            .sortedWith(compareByDescending<Book> { say[it.id] ?: 0 }.thenByDescending { it.popularity }).map { it.id }
+        val olcum = Olcum()
+        for ((i, kitaplar) in okurlar.withIndex()) {
+            val karisik = kitaplar.shuffled(java.util.Random(1000L + i))
+            val gizliSayi = maxOf(2, karisik.size / 5)
+            val gizli = karisik.take(gizliSayi).toSet()
+            val okunan = karisik.drop(gizliSayi).toSet()
+            olcum.ekle(sira.filter { it !in okunan }.take(100), gizli)
+        }
+        return olcum
+    }
+
     @Test
     fun `gercek okurlarda gizlenen kitaplar bulunur`() {
         val books = CatalogInstaller.readAsset(ApplicationProvider.getApplicationContext<Application>())!!.books
-        val test = okurlar(books.map { it.id }.toHashSet(), com.kitapkaydir.app.domain.Works.canonical(books))
+        val canon = com.kitapkaydir.app.domain.Works.canonical(books)
+        val test = okurlar(books.map { it.id }.toHashSet(), canon)
         val modelsiz = olc(books, test, emptyMap())
         val modelli = olc(books, test, CoReadingModel.bundled)
-        val rapor = "# Gerçek okur ölçütü (Open Library, CC0)\n\n- Modelsiz motor: $modelsiz\n- Motor + eş-listeleme: $modelli\n"
+        val pop = populerlikTabani(books, test, canon)
+        val rapor = "# Gerçek okur ölçütü (Open Library, CC0)\n\n- Popülerlik tabanı (okunma sayısı): $pop\n- Modelsiz motor: $modelsiz\n- Motor + eş-listeleme: $modelli\n"
         File("build/outputs/screenshots").mkdirs()
         File("build/outputs/screenshots/gercek-okur-raporu.md").writeText(rapor)
         println(rapor)
@@ -95,5 +120,10 @@ class GercekOkurTest {
         assertTrue("Gerçek okur recall@100 ≥ 0,62 olmalı: $modelli", modelli.r100 / modelli.n >= 0.62)
         assertTrue("Gerçek okur isabet@100 ≥ 0,87 olmalı: $modelli", modelli.hit100 / modelli.n >= 0.87)
         assertTrue("Model, motoru recall@10'da en az 0,13 öne geçirmeli: $modelsiz → $modelli", modelli.r10 / modelli.n >= modelsiz.r10 / modelsiz.n + 0.13)
+        // V18 "çalışıyor" ölçütü 1–2 (docs/yol-haritasi/V18.md), okunma sayısına dayalı popülerliğe karşı.
+        // 26.12.2026 ölçümü: taban 0,338 / 0,594 / recall@30 0,156; motor 0,632 / 0,871 / 0,459.
+        assertTrue("Motor popülerliği recall@100'de en az 0,20 geçmeli: $pop → $modelli", modelli.r100 / modelli.n >= pop.r100 / pop.n + 0.20)
+        assertTrue("Motor popülerliği isabet@100'de en az 0,15 geçmeli: $pop → $modelli", modelli.hit100 / modelli.n >= pop.hit100 / pop.n + 0.15)
+        assertTrue("Motorun recall@30'u popülerliğin en az 2 katı olmalı: $pop → $modelli", modelli.r30 / modelli.n >= 2 * pop.r30 / pop.n)
     }
 }

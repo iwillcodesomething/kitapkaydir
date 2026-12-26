@@ -3,6 +3,8 @@
 Okur ayrımı tools/okurveri/README.md ile aynı (sha1 % 5: 0 test, 1 doğrulama). Modeller:
   rp3 <alfa> <beta> <liste_ag> <yazar_ag>   RP3β grafik yürüyüşü (Paudel ve ark. 2016)
   ease                                      EASE (es_listeleme.ease, uygulamadaki ayarlar)
+  okur_sayisi[_son]                         Popülerlik tabanı: her kitabı okuyan okur sayısı (kişiselleştirme yok).
+                                            _son → app/src/test/resources/okur_sayisi_ol.json.gz (GercekOkurTest tabanı)
 Ad "_son" ile biterse test hariç herkesle kurulur (uygulamaya girecek tablo), yoksa yalnız eğitim okurlarıyla.
 Çıktı <veri>/m_<ad>/coread_ol.json.gz; deste tablosu <veri>/m_taban'dan kopyalanır. Çıktılar depoya girmez.
 Kullanım: VERI=<klasör, lists.txt.gz ve m_taban içerir> python3 -I tools/okurveri/model_yarisi.py <model> [parametreler]
@@ -83,7 +85,13 @@ def yaz(ad, items, n):
 if __name__ == "__main__":
     ad = sys.argv[1]; p = [float(x) for x in sys.argv[2:]]
     okur, lst = (egitim, liste_eg) if not ad.endswith("_son") else tum_test
-    if ad.startswith("rp3"):
+    if ad.startswith("okur_sayisi"):
+        say = collections.Counter(b for ks in okur.values() for b in set(ks))
+        hedef = KOK / "app/src/test/resources/okur_sayisi_ol.json.gz" if ad.endswith("_son") else V / "okur_sayisi_egitim.json.gz"
+        with gzip.open(hedef, "wt", encoding="utf-8") as f:
+            json.dump({"version": 1, "readers": len(okur), "counts": dict(sorted(say.items()))}, f, separators=(",", ":"))
+        print(ad, len(okur), "okur,", len(say), "kitap →", hedef)
+    elif ad.startswith("rp3"):
         kit, W = rp3(okur, lst, *p)
         yaz(ad, tablo(kit, W), len(okur))
     elif ad.startswith("ease"):
