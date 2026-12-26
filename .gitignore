@@ -35,3 +35,9 @@ hosting/catalog/
 
 # build-local.sh çıktıları
 cikti/
+
+# Gerçek kullanıcı verisi herkese açık depoya girmez (docs/yol-haritasi/README.md).
+# Yerelde ölçüm için bu klasöre konabilir; CI'da gizli değişkenden yazılır.
+app/src/test/resources/gercek/
+*yedek*.json
+kor-liste*-anahtar*
