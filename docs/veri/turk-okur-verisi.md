@@ -22,5 +22,4 @@ yazanlarda sayfa açılamadı ya da lisans görünmüyordu.
    (Ekrem).
 2. **Ekrem'in Keşfet yanıtları ("İlgimi çeker / Bana göre değil"):** cihazda kalır, motor bunlardan öğrenir.
 
-Beklenen kazanç ölçülemez: elde uygun veri yok. Karşılaştırma için, Open Library'de eğitim okuru sayısını ikiye katlamak
-benzer kataloglarda recall@100'ü genellikle birkaç puan artırır; bu bir tahmindir, ölçüm değildir.
+Beklenen kazanç ölçülemez: elde uygun veri yok.
