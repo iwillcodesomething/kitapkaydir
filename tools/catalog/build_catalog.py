@@ -658,7 +658,7 @@ def resolve_openlibrary(entry: bm.Entry, cache: dict) -> dict | None:
 def seed_benchmarks(works: dict[str, m.WorkRow], cache: dict) -> dict[str, list[bm.Entry]]:
     """Kıyas listelerindeki eserleri havuzda bulur; yoksa Wikidata'da kimliğini çözer, o da yoksa Open Library.
     Dönen sözlük: eser kimliği → o esere karşılık gelen kıyas satırları (zorunlu alınır)."""
-    entries = bm.turk_okur() + bm.ekrem()
+    entries = bm.turk_okur() + bm.kapsam()
     by_author: dict[str, list[m.WorkRow]] = defaultdict(list)
     for w in works.values():
         for a in w.authors:
@@ -1028,7 +1028,7 @@ def build(limit: int, use_ol: bool) -> None:
 
 def benchmark_section(books: list[dict], sources_of: dict) -> list[str]:
     lines = []
-    for name, entries, target in (("Türk okur kıyas listesi", bm.turk_okur(), 180), ("Ekrem'in 39 seçimi", bm.ekrem(), 35)):
+    for name, entries, target in (("Türk okur kıyas listesi", bm.turk_okur(), 180), ("39 eserlik kapsam listesi", bm.kapsam(), 35)):
         found, missing = bm.coverage(entries, books)
         auto = [b for _, b in found if any(not s.startswith("tohum") for s in sources_of.get(b["id"], ([], None))[0])]
         curated = [b for _, b in found if sources_of.get(b["id"], ([], None))[1] == "curation"]

@@ -28,7 +28,7 @@ class CatalogBenchmarkTest(unittest.TestCase):
         lines = ["# Python katalog kabul raporu (gerçek asset)", "",
                  f"- Katalog: {len(cls.books)} (hedef 3000–5000)",
                  f"- Gelişim: {sum(b['category'] == 'gelisim' for b in cls.books)} (hedef ≥80)"]
-        for name, entries, minimum in [("Türk okur", bm.turk_okur(), 180), ("Ekrem", bm.ekrem(), 35)]:
+        for name, entries, minimum in [("Türk okur", bm.turk_okur(), 180), ("Kapsam", bm.kapsam(), 35)]:
             found, missing = bm.coverage(entries, cls.books)
             lines.append(f"## {name}: {len(found)}/{len(entries)} (hedef ≥{minimum})")
             lines.extend(f"- {e.title} — {e.author}" for e in missing)
@@ -60,7 +60,7 @@ class CatalogBenchmarkTest(unittest.TestCase):
             coverage.write_text(report, encoding="utf-8")
 
     def test_benchmark_coverage(self):
-        for entries, count, minimum in [(bm.turk_okur(), 200, 180), (bm.ekrem(), 39, 35)]:
+        for entries, count, minimum in [(bm.turk_okur(), 200, 180), (bm.kapsam(), 39, 35)]:
             self.assertEqual(len(entries), count)
             found, missing = bm.coverage(entries, self.books)
             print(f"{entries[0].source}: {len(found)}/{count}")

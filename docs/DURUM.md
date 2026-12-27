@@ -74,7 +74,7 @@ bildirimi (0.21.0), V9.3 arayüz ikinci tur (0.22.0), V9.4 akıcılık ve R8 (0.
 ## Açık işler / bilinen sorunlar
 
 - V1: 194/200 kıyas; altı eksik eser (Gulliver'in Gezileri, Görünmez Adam, Bin Muhteşem Güneş, Devlet, Prens, Steve Jobs) sonraki normal katalog zenginleştirmelerinde araştırılacak. Zorunlu 10 eserin tamamı ve Ekrem'in 39 seçimi mevcut.
-- V2 ölçüt 5: gerçek kullanıcı 10/19 — ikinci gerçek profil (oğlunun listesi) gelince yeniden değerlendirilecek; Fatih-Harbiye vb. eserlerin popülerlik/tema verisi zayıf. (Hedef ≥ 16/19 KARŞILANAMADI; 3 yaklaşım denendi, gerekçe KARARLAR #20 ve docs/surumler/V2.md.)
+- V2 ölçüt 5: gerçek kullanıcı 10/19 — ikinci gerçek profil (oğlunun listesi) gelince yeniden değerlendirilecek; bazı okunmuş eserlerin popülerlik/tema verisi zayıf. (Hedef ≥ 16/19 KARŞILANAMADI; 3 yaklaşım denendi, gerekçe KARARLAR #20 ve docs/surumler/V2.md.)
 - V3: widget cihazda denenmedi (Robolectric önizlemesi köşe yuvarlamasını çizmiyor); Ekrem'in 2–3 günlük denemesi bekleniyor.
 - V3: hatırlatma saati yalnızca süreli oturumlardan öğrenilir; hızlı kayıt (0 dk) medyana girmez.
 - Bağımsız denetim: yinelenen/İngilizce başlık/eksik zorunlu 0/0/0.

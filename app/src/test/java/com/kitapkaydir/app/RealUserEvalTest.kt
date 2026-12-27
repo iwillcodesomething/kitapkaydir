@@ -12,6 +12,7 @@ import com.kitapkaydir.app.domain.SchoolClassics
 import com.kitapkaydir.app.domain.Taste
 import com.kitapkaydir.app.domain.Themes
 import com.kitapkaydir.app.ui.L
+import org.junit.Assume
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,7 +22,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Gerçek kullanıcı değerlendirmesi (Faz 8): bir test kullanıcısının uygulamada verdiği yanıtlar (okudum, puan,
+ * Gerçek kullanıcı değerlendirmesi (Faz 8): bir gerçek kullanıcının uygulamada verdiği yanıtlar (özel dosyadan) (okudum, puan,
  * ilgimi çekmedi) gerçek katalogla yeniden kurulur ve motor ölçülür:
  *  - Okumuş olabileceklerin isabeti: okunan bir kitap gizlendiğinde, deste ilk 30 kartta onu gösterebiliyor mu?
  *  - Keşfet sıralaması: "ilgimi çekmedi" denen kitaplar destenin alt yarısında mı?
@@ -33,29 +34,20 @@ class RealUserEvalTest {
 
     private data class Pick(val title: String, val author: String, val status: ReadingStatus, val rating: Int? = null)
 
-    // Test kullanıcısının yedeğinden (22 Kasım 2026): yalnızca kitap adı, yazar ve yanıt.
-    private val picks = listOf(
-        Pick("Felsefe Taşı", "Rowling", ReadingStatus.READ), Pick("Sırlar Odası", "Rowling", ReadingStatus.READ),
-        Pick("Azkaban", "Rowling", ReadingStatus.READ), Pick("Ateş Kadehi", "Rowling", ReadingStatus.READ),
-        Pick("Zümrüdüanka", "Rowling", ReadingStatus.READ), Pick("Melez Prens", "Rowling", ReadingStatus.READ),
-        Pick("Fahrenheit 451", "Bradbury", ReadingStatus.READ), Pick("Hayvan Çiftliği", "Orwell", ReadingStatus.READ),
-        Pick("Küçük Prens", "Exupéry", ReadingStatus.READ), Pick("Sefiller", "Hugo", ReadingStatus.READ),
-        Pick("Fatih", "Safa", ReadingStatus.READ), Pick("Dev Şeftali", "Dahl", ReadingStatus.READ),
-        Pick("Çizgili Pijamalı", "Boyne", ReadingStatus.READ, 3), Pick("Harikalar Diyarında", "Carroll", ReadingStatus.READ, 1),
-        Pick("Tom Amca", "Stowe", ReadingStatus.READ, 3), Pick("Bin Dokuz Yüz Seksen Dört", "Orwell", ReadingStatus.READ, 5),
-        Pick("Çikoata Fabrikası", "Dahl", ReadingStatus.READ, 3), Pick("Cesur Yeni Dünya", "Huxley", ReadingStatus.READ, 4),
-        Pick("Cam Asansör", "Dahl", ReadingStatus.READ, 2),
-        Pick("Ucube", "Pratchett", ReadingStatus.NOT_INTERESTED), Pick("En Uzak Sahil", "Guin", ReadingStatus.NOT_INTERESTED),
-        Pick("Oz", "Baum", ReadingStatus.NOT_INTERESTED), Pick("Asteriks", "Goscinny", ReadingStatus.NOT_INTERESTED),
-        Pick("Yıldız Tozu", "Gaiman", ReadingStatus.NOT_INTERESTED), Pick("Hırçın Kız", "Shakespeare", ReadingStatus.NOT_INTERESTED),
-        Pick("Kent ve Köpekler", "Llosa", ReadingStatus.NOT_INTERESTED), Pick("Düşükdon", "Pilkey", ReadingStatus.NOT_INTERESTED),
-        Pick("Beni Asla Bırakma", "Ishiguro", ReadingStatus.NOT_INTERESTED), Pick("Macbeth", "Shakespeare", ReadingStatus.NOT_INTERESTED),
-        Pick("Aura", "Fuentes", ReadingStatus.NOT_INTERESTED), Pick("Mary Poppins", "Travers", ReadingStatus.NOT_INTERESTED),
-        Pick("Otomatik Piyano", "Vonnegut", ReadingStatus.NOT_INTERESTED), Pick("Saftirik", "Kinney", ReadingStatus.NOT_INTERESTED),
-        Pick("Dune Mesihi", "Herbert", ReadingStatus.NOT_INTERESTED), Pick("Shannara", "Brooks", ReadingStatus.NOT_INTERESTED),
-        Pick("Solaris", "Lem", ReadingStatus.NOT_INTERESTED), Pick("Kuzey Rüzgar", "MacDonald", ReadingStatus.NOT_INTERESTED),
-        Pick("Özel Bir Barış", "Knowles", ReadingStatus.NOT_INTERESTED), Pick("Ağızdaki Kuşlar", "Schweblin", ReadingStatus.NOT_INTERESTED),
-    )
+    /**
+     * Gerçek kullanıcı yanıtları kişisel veridir ve herkese açık depoya girmez (docs/yol-haritasi/README.md).
+     * Dosya (arama,yazar,durum,puan; # ile başlayan satırlar yorum): KITAPKAYDIR_GERCEK_KULLANICI ortam değişkeninin
+     * gösterdiği yol ya da yerelde `app/src/test/resources/gercek/kullanici-39.csv` (git dışı). Yoksa ölçüm atlanır.
+     */
+    private fun picks(): List<Pick>? {
+        val metin = System.getenv("KITAPKAYDIR_GERCEK_KULLANICI")?.let { File(it) }?.takeIf { it.isFile }?.readText()
+            ?: javaClass.getResourceAsStream("/gercek/kullanici-39.csv")?.bufferedReader()?.use { it.readText() }
+            ?: return null
+        return metin.lines().filter { it.isNotBlank() && !it.startsWith("#") }.drop(1).map { satir ->
+            val c = satir.split(',')
+            Pick(c[0].trim(), c[1].trim(), ReadingStatus.valueOf(c[2].trim()), c.getOrNull(3)?.trim()?.toIntOrNull())
+        }
+    }
 
     private fun n(s: String) = SchoolClassics.norm(s)
 
@@ -70,16 +62,24 @@ class RealUserEvalTest {
     @Test
     fun `gercek kullanici degerlendirmesi`() {
         L.override = "tr"
+        val secimler = picks()
+        if (secimler == null) {
+            File("build/outputs/screenshots/gercek-kullanici-raporu.md").apply { parentFile?.mkdirs() }
+                .writeText("# Gerçek kullanıcı değerlendirmesi\n\nATLANDI: gerçek kullanıcı dosyası yok (KITAPKAYDIR_GERCEK_KULLANICI). Kişisel veri depoda tutulmaz.\n")
+            println("RealUserEvalTest atlandı: gerçek kullanıcı dosyası yok.")
+            Assume.assumeTrue("gerçek kullanıcı dosyası yok (KITAPKAYDIR_GERCEK_KULLANICI)", false)
+            return
+        }
         val books = CatalogInstaller.readAsset(ApplicationProvider.getApplicationContext<Application>())!!.books
         val user = HashMap<String, UserBook>()
         val missing = ArrayList<String>()
-        for (p in picks) {
+        for (p in secimler) {
             val b = books.filter { n(it.author).contains(n(p.author)) && n(it.title).contains(n(p.title)) }.maxByOrNull { it.popularity }
             if (b == null) { missing += "${p.title} (${p.author})"; continue }
             user[b.id] = UserBook(bookId = b.id, status = p.status.name, rating = p.rating, updatedAt = 0)
         }
         val out = StringBuilder("# Gerçek kullanıcı değerlendirmesi\n\n")
-        out.appendLine("Katalogda eşleşen yanıt: ${user.size}/${picks.size}. Bulunamayan: ${missing.joinToString().ifEmpty { "—" }}\n")
+        out.appendLine("Katalogda eşleşen yanıt: ${user.size}/${secimler.size}. Bulunamayan: ${missing.joinToString().ifEmpty { "—" }}\n")
         val taste = Taste.build(books, user)
         out.appendLine("Profil: ${taste.likedThemes.take(8).joinToString { Themes.label(it.first) }} · sevilmeyen: ${taste.avoidedThemes.take(4).joinToString { Themes.label(it.first) }}\n")
 
