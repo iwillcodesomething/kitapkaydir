@@ -11,7 +11,7 @@
     mantıkla tüm önbellek yenilenir (~150 dk bütçe; büyük olasılıkla iki çalışma gerekir).
   - Uygulama: Room v3 (`MIGRATION_1_2`, `MIGRATION_2_3`), `CatalogInstaller.parse`, arama `AddBookScreen`
     içinde `foldForSearch().contains` (takma ad/bulanık eşleşme yok); `LibraryScreen` katlamasız arıyor.
-  - `RealUserEvalTest` 39 seçimi `contains` ile eşleştiriyor; "Çikoata Fabrikası" yazım hatası var (ekrem_39.csv'de
+  - `RealUserEvalTest` 39 seçimi `contains` ile eşleştiriyor; bir başlıkta yazım hatası var (kapsam listesinde
     doğru başlık kullanılmalı, düzeltme raporda belirtilmeli).
   - Gerileme eşikleri: `ReadSimulationTest` (500 kart ≥ 0.65 assert, V0 ölçümü %76/%79),
     `UserWalkthroughTest` (50 ekran ≥ 55 assert, V0 ölçümü 70).
@@ -23,7 +23,7 @@
   tetiklenmiyor → tetikleyiciye `v*` eklenmeli.
 
 ## Planlanan sonraki adımlar (sırayla)
-1. `tools/catalog/benchmarks/turk_okur_200.csv` (+ isteğe bağlı `ozgun_baslik` sütunu) ve `ekrem_39.csv`.
+1. `tools/catalog/benchmarks/turk_okur_200.csv` (+ isteğe bağlı `ozgun_baslik` sütunu) ve `kapsam_39.csv` (eski adı ekrem_39; 27.12.2026'dan beri yanıtsız eser listesi).
 2. `test_benchmark.py`: mevcut katalog üzerinde eksikleri ölç (yerelde koşar).
 3. Veri hattı: trwiki sorgusunda eşik düşürme + çocuk/genç ödülleri + Türk yazarlar + kıyas listesi yazarlarının
    eserleri (yazar QID çözümü → tek SPARQL); OL `ratings_count/readinglog_count/want_to_read_count` →

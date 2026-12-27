@@ -1,0 +1,14 @@
+name: Kişisel veri kontrolü
+
+# Gerçek kullanıcı verisi (yedek, profil, kör liste anahtarı) herkese açık depoya girmez.
+# Her push ve PR'da çalışır; birkaç saniye sürer.
+on:
+  push:
+  pull_request:
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/ci/kisisel_veri_kontrol.sh
