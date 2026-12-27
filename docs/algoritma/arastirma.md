@@ -90,7 +90,7 @@ Seçim gerekçesi: 8/4 (son hâlinde profille ilişkisiz eserde %20, persona kur
 Okuma: yeni motor tanınan kitap getiriyor ama zevke uyan kitap getirmiyor. Liste, 3 favori ve 30 kartlık zayıf bir
 profille üretildi; Ekrem'in gerçek puanları (22.12 yedeği) gösterdi ki en güçlü terim (eş-okuma) düşük puanı olumlu
 sayıyordu (KARARLAR #82). Sıradaki iş zevk modeli: puanlı yedekle 5★ gizleme ölçütü CI dışı kişisel kapı, "alakasız"
-yanıtlarının tema/yazar düzeyinde öğrenilmesi, ünlü ama zevke uzak klasiklerin (Şehnâme, Mantıku't-Tayr) tanınırlık
+yanıtlarının tema/yazar düzeyinde öğrenilmesi, ünlü ama zevke uzak bazı klasiklerin tanınırlık
 önselinden ayrılması.
 
 ## 7. Zevk modeli denemesi (22 Aralık 2026, KARARLAR #84)
