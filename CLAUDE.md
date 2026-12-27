@@ -43,7 +43,7 @@ Görev bitince **DURUM.md'yi güncellemeden iş bitmiş sayılmaz** (bkz. §6).
 
 Ölçüm testleri (raporlarını `onizleme-<dal>` sürümüne yükler):
 `ReadSimulationTest` (simulasyon-raporu.md), `UserWalkthroughTest` (kullanici-denemesi.md + ekran 20–22),
-`RealUserEvalTest` (gercek-kullanici-raporu.md — Ekrem'in gerçek 39 seçimi), `PersonaReportTest`, `LiveOnlineTest`
+`RealUserEvalTest` (gercek-kullanici-raporu.md — gerçek kullanıcı yanıtları depo dışında, `KITAPKAYDIR_GERCEK_KULLANICI`; yoksa atlanır), `PersonaReportTest`, `LiveOnlineTest`
 (yalnızca `LIVE_NETWORK=1`), `ScreenshotTest` (01–13 ekran görüntüleri).
 
 ## 4. Ortam notları (zaman kaybettiren tuzaklar)

@@ -66,13 +66,13 @@ class CatalogCoverageTest {
     fun `gomulu katalog kapsam ve denge`() {
         val books = requireNotNull(CatalogInstaller.readAsset(ApplicationProvider.getApplicationContext<Application>())).books
         val turk = rows("turk_okur_200")
-        val ekrem = rows("ekrem_39")
+        val kapsam = rows("kapsam_39")
         assertEquals(200, turk.size)
-        assertEquals(39, ekrem.size)
+        assertEquals(39, kapsam.size)
         val missingTurk = turk.filterNot { row -> books.any { matches(it, row.getValue("baslik_tr"), row.getValue("yazar"), false) } }
-        val missingEkrem = ekrem.filterNot { row -> books.any { matches(it, row.getValue("arama"), row.getValue("yazar"), true) } }
+        val missingKapsam = kapsam.filterNot { row -> books.any { matches(it, row.getValue("arama"), row.getValue("yazar"), true) } }
         val countTurk = turk.size - missingTurk.size
-        val countEkrem = ekrem.size - missingEkrem.size
+        val countKapsam = kapsam.size - missingKapsam.size
         val gelisim = books.count { it.category == "gelisim" }
         val required=rows("asla_dusmemeli")
         assertEquals(10,required.size)
@@ -87,17 +87,17 @@ class CatalogCoverageTest {
             appendLine("| Ölçüt | Hedef | Ölçülen |")
             appendLine("|---|---:|---:|")
             appendLine("| Türk okur | 180/200 | $countTurk/200 |")
-            appendLine("| Ekrem | 35/39 | $countEkrem/39 |")
+            appendLine("| Kapsam listesi | 35/39 | $countKapsam/39 |")
             appendLine("| Eser | 3000–5000 | ${books.size} |")
             appendLine("| Gelişim | 80 | $gelisim |")
             appendLine("## Eksik Türk okur eserleri")
             missingTurk.forEach { appendLine("- ${it.getValue("baslik_tr")} — ${it.getValue("yazar")}") }
             appendLine("| Asla düşmemeli | 10/10 | ${10-missingRequired.size}/10 |")
             missingRequired.forEach { appendLine("- Eksik zorunlu: ${it.getValue("baslik_tr")} — ${it.getValue("yazar")}") }
-            appendLine("## Eksik Ekrem eserleri")
-            missingEkrem.forEach { appendLine("- ${it.getValue("baslik_tr")} — ${it.getValue("yazar_tam")}") }
+            appendLine("## Eksik kapsam listesi eserleri")
+            missingKapsam.forEach { appendLine("- ${it.getValue("baslik_tr")} — ${it.getValue("yazar_tam")}") }
         }
         File("build/outputs/screenshots/katalog-kapsam-raporu.md").apply { parentFile?.mkdirs() }.writeText(report)
-        assertTrue(report, countTurk >= 180 && countEkrem >= 35 && books.size in 3000..5000 && gelisim >= 80 && missingRequired.isEmpty())
+        assertTrue(report, countTurk >= 180 && countKapsam >= 35 && books.size in 3000..5000 && gelisim >= 80 && missingRequired.isEmpty())
     }
 }

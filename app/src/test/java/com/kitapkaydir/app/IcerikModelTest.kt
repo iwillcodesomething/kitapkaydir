@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 
 /**
  * V14 (KARARLAR #101): içerik benzerliği bileşeni. Konu/tema/kitle tablosu uygulamayla gelir; eş-okuma verisinin az
- * kapsadığı zevki (Verne, Dahl) kendi okuduklarına benzeyen kitaplara taşır.
+ * kapsadığı zevki (ör. klasik macera, çocuk klasikleri) okurun kendi okuduklarına benzeyen kitaplara taşır.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
